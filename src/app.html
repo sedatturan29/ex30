@@ -62,25 +62,25 @@
   @media (max-width: 600px){ .dv-hero{gap:10px;padding:10px 12px} .dv-kw b,.dv-hs b{font-size:min(6.4vmin,36px)} .dv-kw i,.dv-hs i{font-size:13px} .dv-rib{min-width:28px} }
   .dv-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto auto auto;grid-auto-rows:minmax(0,1fr);gap:0;background:transparent}
   /* Yolculuk satırı */
-  .dv-band{grid-column:1/-1;background:rgba(16,22,27,.68);display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.3fr) repeat(3,minmax(0,1fr));align-items:end;gap:min(1.2vmin,10px) min(2.4vmin,22px);padding:min(1.6vmin,14px) min(3vmin,28px) min(1.4vmin,12px);box-shadow:inset .6vmin 0 0 #46525C,inset 0 -1px 0 var(--dv-line);container-type:inline-size}
+  @property --c{syntax:'<color>';inherits:true;initial-value:#59D68A}
+  .dv-band{grid-column:1/-1;background:rgba(16,22,27,.68);display:grid;grid-template-columns:minmax(0,1.4fr) repeat(5,minmax(0,1fr));align-items:end;gap:min(1.2vmin,10px) min(2vmin,18px);padding:min(1.6vmin,14px) min(2.6vmin,24px) min(1.4vmin,12px);box-shadow:inset .6vmin 0 0 #46525C,inset 0 -1px 0 var(--dv-line);container-type:inline-size}
   .dv-band.live{box-shadow:inset .6vmin 0 0 var(--dv-draw),inset 0 -1px 0 var(--dv-line)}
-  .dv-band .bl{display:flex;flex-direction:column;gap:.3em;min-width:0;align-self:center}
-  .dv-band .bl b{font-weight:700;font-size:min(3.4vmin,4cqw,28px);line-height:1.05}
-  .dv-band .bl span,.dv-band .bv span{font-size:min(2.2vmin,2.6cqw,17px);color:var(--dv-mut);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dv-band .bv span{font-size:min(2vmin,2.2cqw,16px);color:var(--dv-mut);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .dv-band .bv{display:flex;flex-direction:column;min-width:0}
-  .dv-band .bv b{font-weight:700;font-size:min(7.5vmin,7.6cqw,80px);line-height:.95;white-space:nowrap;font-variant-numeric:tabular-nums}
-  .dv-band .bv.main b{font-size:min(10vmin,10cqw,108px);transition:color .4s}
-  /* Ekonomi LED'i: anlık tüketim yolculuk ortalamasının altındaysa yeşil, üstündeyse kırmızı; fark büyüdükçe ortadan kenarlara açılır */
+  .dv-band .bv b{font-weight:700;font-size:min(6.4vmin,6.2cqw,68px);line-height:.95;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .dv-band .bv.main b{font-size:min(8.8vmin,8.4cqw,96px);transition:color .6s ease}
+  .dv-band .bv b.up{color:var(--dv-warn)} .dv-band .bv b.dn{color:var(--dv-regen)}
+  /* Ekonomi LED'i: anlık tüketim yolculuk ortalamasının altındaysa yeşil, üstündeyse kırmızı; fark büyüdükçe ortadan kenarlara yumuşakça açılır */
   .dv-eco{grid-column:1/-1;display:flex;align-items:center;gap:min(2vmin,16px);margin-top:min(.6vmin,6px)}
   .dv-led{flex:1;position:relative;height:min(1.8vmin,16px);border-radius:999px;background:rgba(8,11,14,.82);overflow:visible}
   .dv-led::before{content:"";position:absolute;inset:0;border-radius:inherit;background:repeating-linear-gradient(90deg,rgba(32,42,49,.85) 0 6px,rgba(8,11,14,.85) 6px 8px)}
   .dv-led .g{position:absolute;top:0;bottom:0;left:50%;width:0;border-radius:999px;--c:#59D68A;
-    background:repeating-linear-gradient(90deg,var(--c) 0 6px,transparent 6px 8px);box-shadow:0 0 12px 1px var(--c),0 0 3px var(--c);
-    transition:left .35s ease-out,width .35s ease-out,--c .35s}
+    background:repeating-linear-gradient(90deg,var(--c) 0 6px,transparent 6px 8px);box-shadow:0 0 14px 1px var(--c),0 0 4px var(--c);
+    transition:left 1.15s cubic-bezier(.22,1,.36,1),width 1.15s cubic-bezier(.22,1,.36,1),--c 1.25s ease,opacity .85s ease}
   .dv-led .mid{position:absolute;left:50%;top:-5px;bottom:-5px;width:2px;margin-left:-1px;background:var(--dv-fg);opacity:.45}
-  .dv-led.off .g{opacity:0}
+  .dv-led.off .g{opacity:0;left:50% !important;width:0 !important}
   .dv-eco .t{flex:none;font-size:min(2.2vmin,17px);color:var(--dv-mut);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
-  .dv-eco .t b{font-weight:700;color:var(--dv-fg);font-size:1.25em}
+  .dv-eco .t b{font-weight:700;color:var(--dv-fg);font-size:1.25em;transition:color 1.2s ease}
   /* Sıcaklık kutuları: alt hücrelerle aynı 1 px çizgili 2 satır (üstte 4 ana sıcaklık, altta 3 sıcaklık + 2 ısınma/soğuma göstergesi) */
   .dv-temps{grid-column:1/-1;background:transparent;display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:0;padding:0;container-type:inline-size}
   .dv-temps > :nth-child(-n+4){grid-column:span 5}
@@ -125,15 +125,17 @@
   #dv-tire.alt .dv-tires{display:none} #dv-tire:not(.alt) .v{display:none}
   .dv-tires span.warn{color:var(--dv-warn)} .dv-tires span.hot{color:var(--dv-hot)}
   .dv-stale{position:absolute;inset:auto 0 0 0;text-align:center;padding:1vmin;font-size:clamp(12px,2.6vmin,20px);color:var(--dv-warn)}
-  /* Dikey ve kareye yakın ekranlar (orta ekran, telefon dik): 3 sütun, yolculuk satırı iki katlı */
+  /* Dikey ve kareye yakın ekranlar (orta ekran, telefon dik): 3 sütun, yolculuk satırı 6 değer */
   @media (max-aspect-ratio: 1/1){
     .dv-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-    .dv-band{grid-template-columns:repeat(4,minmax(0,1fr));padding:min(2vmin,18px) min(3vmin,28px)}
-    .dv-band .bl{grid-column:1/-1;flex-direction:row;align-items:baseline;gap:2vmin}
-    .dv-band .bv b{font-size:min(7vmin,11cqw,88px)} .dv-band .bv.main b{font-size:min(9.5vmin,14cqw,116px)}
+    .dv-band{grid-template-columns:minmax(0,1.35fr) repeat(5,minmax(0,1fr));padding:min(1.8vmin,16px) min(2.4vmin,22px)}
+    .dv-band .bv b{font-size:min(6vmin,7.2cqw,68px)} .dv-band .bv.main b{font-size:min(8.2vmin,10cqw,92px)}
     #dv-tire{grid-column:span 2} #dv-tire .dv-tires{grid-template-columns:repeat(4,auto)}
   }
   @media (max-width: 600px){
+    .dv-band{grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 12px 10px;gap:10px 10px}
+    .dv-band .bv b{font-size:min(6.4vmin,28px)} .dv-band .bv.main b{font-size:min(7.8vmin,34px)}
+    .dv-band .bv span{font-size:12px}
     .dv-temps{grid-template-columns:repeat(3,minmax(0,1fr))}
     .dv-temps > :nth-child(n){grid-column:auto}
     .dv-temps .tt{padding:10px 12px}
@@ -2986,9 +2988,13 @@ const DV_RATE = [["avg","Batarya",1.2],["motor","Motor",3]];   // [anahtar, ad, 
 const dvGauge = (k,l) => `<div class="dv-g" id="dvg-${k}"><svg viewBox="-60 -56 120 66" aria-hidden="true"><path class="bg" d="M-48 0 A48 48 0 0 1 48 0"/><path class="fg" d=""/><line class="nd" x1="0" y1="0" x2="0" y2="-40"/><circle r="4"/></svg><b>–</b><span>${l} °C/dk</span></div>`;
 const DV_TROW = `<div class="dv-temps" id="dvTemps">${DV_TEMPS.map(([k,l])=>`<div class="tt" id="dvt-${k}"><b>–</b><span>${l}</span></div>`).join("")}${DV_RATE.map(([k,l])=>dvGauge(k,l)).join("")}</div>`;
 const DV_PED = `<div class="dv-ped" id="dvPed"><div class="dv-pv brk"><i>Fren</i><b id="dvBrkPct" class="off">–</b></div><div class="dv-rib dv-prib" id="dvPedRib" title="Fren %100 … 0 … %100 Gaz"><div class="f b"></div><div class="f g"></div><div class="z" style="left:50%"></div></div><div class="dv-pv gas"><b id="dvGasPct" class="off">–</b><i>Gaz</i></div></div>`;
-const DV_BAND = `<div class="dv-band" id="dv-band"><div class="bl"><b id="dvbName">Yolculuk</b><span id="dvbSub">bekleniyor</span></div>
-  <div class="bv main"><b id="dvbCons">–</b><span>kWh/100 km</span></div><div class="bv"><b id="dvbKm">–</b><span>km</span></div>
-  <div class="bv"><b id="dvbMin">–</b><span>dk</span></div><div class="bv"><b id="dvbNet">–</b><span id="dvbNetL">kWh net</span></div>
+const DV_BAND = `<div class="dv-band" id="dv-band">
+  <div class="bv main"><b id="dvbCons">–</b><span>kWh/100 km</span></div>
+  <div class="bv"><b id="dvbKm">–</b><span>km</span></div>
+  <div class="bv"><b id="dvbMin">–</b><span>dk</span></div>
+  <div class="bv"><b id="dvbSpd">–</b><span>ort. km/s</span></div>
+  <div class="bv"><b id="dvbAlt">–</b><span>net rakım (m)</span></div>
+  <div class="bv"><b id="dvbNet">–</b><span id="dvbNetL">kWh net</span></div>
   <div class="dv-eco"><span class="t">anlık <b id="dvInst">–</b></span><div class="dv-led off" id="dvLed"><div class="g"></div><div class="mid"></div></div><span class="t" id="dvEcoT">ortalama</span></div></div>`;
 function dvBuild(){
   $("dvGrid").innerHTML = DV_BAND + DV_TROW + DV_PED + DV_CELLS.map(([id,l],i)=> (id==="tire"
@@ -3030,13 +3036,15 @@ function dvTick(){
   dvEco(live ? s.inst : null, s.jt && s.jt.cons, live ? s.spd : null);
   { const j = s.jt, band=$("dv-band");
     band.classList.toggle("live", !!(j && j.live));
-    $("dvbName").textContent = !j ? "Yolculuk" : j.live ? "Şu anki yolculuk" : "Son yolculuk";
-    $("dvbSub").textContent = !j ? "araç hareket edince başlar" : j.live ? "otomatik, P'de ya da 5 dk durunca biter" : (j.start||"").slice(11,16)+" – "+(j.end||"").slice(11,16);
     $("dvbCons").textContent = j && j.cons!=null ? f1(j.cons,1) : "–";
     $("dvbKm").textContent = j ? f1(j.km,1) : "–";
     $("dvbMin").textContent = j && j.min!=null ? j.min : "–";
+    $("dvbSpd").textContent = j && j.avgSpd!=null ? f1(j.avgSpd,0) : "–";
+    { const el=$("dvbAlt"), a = j && j.altNet!=null ? Math.round(j.altNet) : null;
+      el.textContent = a==null ? "–" : (a>0 ? "+"+a : a<0 ? "−"+Math.abs(a) : "0");
+      el.className = a==null ? "" : a>=15 ? "up" : a<=-15 ? "dn" : ""; }
     $("dvbNet").textContent = j && j.net!=null ? f1(j.net,1) : "–";
-    $("dvbNetL").textContent = j && j.reg!=null ? `kWh net, rejen ${f1(j.reg,1)}` : "kWh net"; }
+    $("dvbNetL").textContent = j && j.reg!=null ? `kWh net · rejen ${f1(j.reg,1)}` : "kWh net"; }
   dvTemps(live ? s : {});
   paintPedalRow("dvBrkPct", "dvGasPct", "dvPedRib", live ? s : null);
   for (const [id,,fn2] of DV_CELLS){
@@ -3091,8 +3099,8 @@ function dvEco(inst, avg, spd){
   const led=$("dvLed"), g=led.firstElementChild, t=$("dvEcoT");
   const on = inst!=null && avg!=null && spd!=null && spd>=3;
   if (!on){ led.classList.add("off"); ecoS=null; t.textContent = avg!=null ? `ortalama ${f1(avg,1)}` : "ortalama –"; return; }
-  // yumuşatma: LED titremesin
-  const d0 = inst-avg; ecoS = ecoS==null ? d0 : ecoS + (d0-ecoS)*0.35;
+  // yumuşatma: anlık sıçramaları süzüp LED'i akıcı ve yumuşak hareket ettir
+  const d0 = inst-avg; ecoS = ecoS==null ? d0 : ecoS + (d0-ecoS)*0.14;
   const d=ecoS, w=Math.max(1.5, Math.min(1, Math.abs(d)/12)*50), c=ecoColor(d);
   led.classList.remove("off");
   g.style.setProperty("--c", c);

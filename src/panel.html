@@ -938,14 +938,19 @@ window.ex30Snap = () => { const n=v=>(v==null||!isFinite(v))?null:+v;
 // Android Auto ekranı için tek seferde gönderilen özet
 // ---- Yolculuk günlüğü: ana sayfadaki Yolculuklar sekmesi ve Sürüş ekranı buradan okur ----
 const tripKey = h => (h.baslangic||"")+"|"+(h.tur||"");
-function tripBrief(h, live){
+function tripBrief(h, live, liveAlt){
   const km = h.km_arac || h.km_gps, out=h.harcanan_kWh, reg=h.rejen_kWh;
-  return {live, key:tripKey(h), tur:h.tur, start:h.baslangic, end:h.bitis, min:h.surus_dk||h.sure_dk, km, cons:h.tuketim_kWh100, out, reg, net: out!=null&&reg!=null ? out-reg : null};
+  const a0 = h.irtifa_bas_m, a1 = liveAlt!=null ? liveAlt : h.irtifa_bit_m;
+  const altNet = (a0!=null && a1!=null && isFinite(a0) && isFinite(a1)) ? Math.round(a1 - a0) : null;
+  return {live, key:tripKey(h), tur:h.tur, start:h.baslangic, end:h.bitis, min:h.surus_dk||h.sure_dk, km, cons:h.tuketim_kWh100, avgSpd:h.ort_hiz_kmsa, altNet, out, reg, net: out!=null&&reg!=null ? out-reg : null};
 }
 // Sürüş ekranı: süren otomatik yolculuk; yoksa son biten yolculuk
 function journalNow(){
   try{
-    if (trips.auto && trips.auto.start) return tripBrief(summarizeAcc(trips.auto, Date.now()), true);
+    if (trips.auto && trips.auto.start){
+      const now = Date.now(), liveAlt = (geo.alt!=null && now-geo.altT<15000) ? geo.alt : trips.auto.altEnd;
+      return tripBrief(summarizeAcc(trips.auto, now), true, liveAlt);
+    }
     const h = (MIRROR ? store.get("tripHistory", []) : tripHist).at(-1); return h ? tripBrief(h, false) : null;
   }catch{ return null; }
 }
