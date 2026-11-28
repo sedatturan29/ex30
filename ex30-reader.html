@@ -57,7 +57,7 @@
   .dv-hs b small{font-size:.5em;font-weight:600;color:var(--dv-mut)}
   .dv-rng b.cold{color:var(--dv-regen)} .dv-rng b.warn{color:var(--dv-warn)} .dv-rng b.hot{color:var(--dv-hot)}
   @media (max-width: 600px){ .dv-hero{gap:10px;padding:10px 12px} .dv-kw b,.dv-hs b{font-size:min(6.4vmin,36px)} .dv-kw i,.dv-hs i{font-size:13px} .dv-rib{min-width:28px} }
-  .dv-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto auto;grid-auto-rows:minmax(0,1fr);gap:1px;background:var(--dv-line)}
+  .dv-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto auto auto;grid-auto-rows:minmax(0,1fr);gap:1px;background:var(--dv-line)}
   /* Yolculuk satırı */
   .dv-band{grid-column:1/-1;background:#161D22;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.3fr) repeat(3,minmax(0,1fr));align-items:end;gap:min(1.2vmin,10px) min(2.4vmin,22px);padding:min(1.6vmin,14px) min(3vmin,28px) min(1.4vmin,12px);box-shadow:inset .6vmin 0 0 #3A444C;container-type:inline-size}
   .dv-band.live{box-shadow:inset .6vmin 0 0 var(--dv-draw)}
@@ -96,6 +96,18 @@
   .dv-g b{font-weight:700;font-size:min(3.4vmin,3.2cqw,28px);line-height:1;margin-top:-.15em;color:var(--gc);font-variant-numeric:tabular-nums}
   .dv-g.idle .nd,.dv-g.idle circle{opacity:.45} .dv-g.idle b{color:var(--dv-mut)}
   @media (prefers-reduced-motion: reduce){ .dv-g .nd{transition:none} }
+  /* Gaz / Fren çizgisi: üstteki güç şeridiyle aynı dilde; sol kırmızı fren %, sağ yeşil gaz % */
+  .dv-ped{grid-column:1/-1;background:var(--dv-bg);display:flex;align-items:center;gap:min(2.2vmin,20px);padding:min(1.3vmin,12px) min(2.4vmin,24px)}
+  .dv-pv{display:flex;align-items:baseline;gap:.35em;line-height:1;flex:none;min-width:5.4em}
+  .dv-pv.gas{justify-content:flex-end}
+  .dv-pv i{font-style:normal;font-weight:500;font-size:min(2.1vmin,17px);color:var(--dv-mut)}
+  .dv-pv b{font-weight:700;font-size:min(4.6vmin,40px);font-variant-numeric:tabular-nums;transition:color .15s}
+  .dv-pv.brk b{color:var(--dv-hot)} .dv-pv.gas b{color:#59D68A}
+  .dv-pv b.off{color:var(--dv-mut)}
+  .dv-prib .f{transition:left .1s linear,width .1s linear}
+  .dv-prib .f.b{background:var(--dv-hot)} .dv-prib .f.g{background:#59D68A}
+  @media (max-width: 600px){ .dv-ped{gap:10px;padding:9px 12px} .dv-pv{min-width:4.4em} .dv-pv b{font-size:24px} .dv-pv i{font-size:13px} }
+  @media (prefers-reduced-motion: reduce){ .dv-prib .f{transition:none} }
   /* Değer hücreleri: yazı boyu hücre yüksekliğine ve genişliğine bağlı */
   .dv-c{background:var(--dv-bg);padding:0 min(2vmin,18px);display:flex;flex-direction:column;justify-content:center;gap:min(1vmin,8px);min-width:0;min-height:0;overflow:hidden;container-type:size}
   .dv-c .v{font-weight:700;font-size:min(46cqh,28cqw,90px);line-height:.95;white-space:nowrap;overflow:hidden;text-overflow:clip;font-variant-numeric:tabular-nums}
@@ -2770,18 +2782,27 @@ function pvHero(s){
   pp.style.display = pf.kw!=null ? "" : "none"; if (pf.kw!=null) pp.style.left=X(pf.kw)+"%";
   pn.style.display = pf.regen!=null && pf.regen<0 ? "" : "none"; if (pf.regen!=null) pn.style.left=X(pf.regen)+"%";
 }
-// Pedallar: gaz = motor torku / 343 Nm (yalnız çekişte), fren = fren basıncı / 60 bar
-function pvPedals(s){
-  const set=(sel,frac,txt)=>{ const el=document.querySelector(sel); el.querySelector("i").style.width=(frac==null?0:Math.max(0,Math.min(1,frac))*100)+"%"; el.querySelector("b").innerHTML=txt; };
-  // Gaz: gerçek pedal (VCU E301, PWM %) varsa o; bırakılmış ~%7 → 0, tam basış öğrenilir (en yüksek görülen değer). Yoksa torktan tahmin
-  let gas=null;
+// Gaz pedalı (0..1): gerçek pedal (VCU E301, PWM %) varsa o; bırakılmış ~%7 → 0, tam basış öğrenilir. Yoksa torktan tahmin
+function gasFrac(s){
   if (s?.ped!=null){ const rest=store.get("pedRest",7); let full=store.get("pedFull",null);
     if (s.ped>rest+20 && (full==null || s.ped>full)){ full=s.ped; store.set("pedFull", full); }
-    gas = (s.ped-rest)/((full ?? 87)-rest); }
-  else { const tq = s?.tqRaw ?? s?.tq; gas = tq!=null ? Math.max(0,tq)/343 : null; }
-  const br = s?.brake;
+    return Math.max(0, Math.min(1, (s.ped-rest)/((full ?? 87)-rest))); }
+  const tq = s?.tqRaw ?? s?.tq;
+  return tq!=null ? Math.max(0, Math.min(1, Math.max(0,tq)/343)) : null;
+}
+// Fren pedalı (0..1): fren basıncından (min 0 bar, maks en az 60 bar veya görülen en yüksek fren basıncı)
+function brkFrac(s){
+  const br = s?.brake; if (br==null || !isFinite(br)) return null;
+  if (br<=0.5) return 0;
+  const hi = Math.max(60, pf.brake || 60);
+  return Math.max(0, Math.min(1, br/hi));
+}
+// Pedallar: Performans yatay çubukları
+function pvPedals(s){
+  const set=(sel,frac,txt)=>{ const el=document.querySelector(sel); el.querySelector("i").style.width=(frac==null?0:Math.max(0,Math.min(1,frac))*100)+"%"; el.querySelector("b").innerHTML=txt; };
+  const gas = gasFrac(s), br = s?.brake;
   set(".pd.gas", gas, gas==null ? "–" : `${f1(gas*100,0)}<small>%</small>`);
-  set(".pd.brk", br!=null ? br/60 : null, br==null ? "–" : `${f1(br,0)}<small> bar</small>`);
+  set(".pd.brk", brkFrac(s), br==null ? "–" : `${f1(br,0)}<small> bar</small>`);
 }
 function pfMeters(s){
   const m=(lab,v,u,frac,peakFrac,sub,cls="")=>`<div class="pm"><div class="v ${cls}">${v}<small>${u}</small></div><div class="pmb"><i style="width:${frac==null?0:Math.max(0,Math.min(100,frac*100))}%"></i>${peakFrac!=null?`<b style="left:${Math.max(0,Math.min(99.5,peakFrac*100))}%"></b>`:""}</div><div class="l"><span>${lab}</span><span>${sub||""}</span></div></div>`;
@@ -2946,12 +2967,13 @@ const DV_TEMPS = [["avg","Batarya"],["cin","Soğutma suyu"],["motor","Motor"],["
 const DV_RATE = [["avg","Batarya",1.2],["motor","Motor",3]];   // [anahtar, ad, tam sapma °C/dk]
 const dvGauge = (k,l) => `<div class="dv-g" id="dvg-${k}"><svg viewBox="-60 -56 120 66" aria-hidden="true"><path class="bg" d="M-48 0 A48 48 0 0 1 48 0"/><path class="fg" d=""/><line class="nd" x1="0" y1="0" x2="0" y2="-40"/><circle r="4"/></svg><b>–</b><span>${l} °C/dk</span></div>`;
 const DV_TROW = `<div class="dv-temps" id="dvTemps">${DV_TEMPS.map(([k,l])=>`<div class="tt" id="dvt-${k}"><b>–</b><span>${l}</span></div>`).join("")}${DV_RATE.map(([k,l])=>dvGauge(k,l)).join("")}</div>`;
+const DV_PED = `<div class="dv-ped" id="dvPed"><div class="dv-pv brk"><i>Fren</i><b id="dvBrkPct" class="off">–</b></div><div class="dv-rib dv-prib" id="dvPedRib" title="Fren %100 … 0 … %100 Gaz"><div class="f b"></div><div class="f g"></div><div class="z" style="left:50%"></div></div><div class="dv-pv gas"><b id="dvGasPct" class="off">–</b><i>Gaz</i></div></div>`;
 const DV_BAND = `<div class="dv-band" id="dv-band"><div class="bl"><b id="dvbName">Yolculuk</b><span id="dvbSub">bekleniyor</span></div>
   <div class="bv main"><b id="dvbCons">–</b><span>kWh/100 km</span></div><div class="bv"><b id="dvbKm">–</b><span>km</span></div>
   <div class="bv"><b id="dvbMin">–</b><span>dk</span></div><div class="bv"><b id="dvbNet">–</b><span id="dvbNetL">kWh net</span></div>
   <div class="dv-eco"><span class="t">anlık <b id="dvInst">–</b></span><div class="dv-led off" id="dvLed"><div class="g"></div><div class="mid"></div></div><span class="t" id="dvEcoT">ortalama</span></div></div>`;
 function dvBuild(){
-  $("dvGrid").innerHTML = DV_BAND + DV_TROW + DV_CELLS.map(([id,l],i)=> (id==="tire"
+  $("dvGrid").innerHTML = DV_BAND + DV_TROW + DV_PED + DV_CELLS.map(([id,l],i)=> (id==="tire"
     ? `<div class="dv-c" id="dv-${id}"><div class="dv-tires"><span>–</span><span>–</span><span>–</span><span>–</span></div><div class="l">${l}</div></div>`
     : `<div class="dv-c" id="dv-${id}"><div class="v">–</div><div class="l">${l}</div></div>`)).join("");
 }
@@ -2998,6 +3020,14 @@ function dvTick(){
     $("dvbNet").textContent = j && j.net!=null ? f1(j.net,1) : "–";
     $("dvbNetL").textContent = j && j.reg!=null ? `kWh net, rejen ${f1(j.reg,1)}` : "kWh net"; }
   dvTemps(live ? s : {});
+  { const bf = live ? brkFrac(s) : null, gf = live ? gasFrac(s) : null;
+    const bp = bf!=null ? Math.round(bf*100) : null, gp = gf!=null ? Math.round(gf*100) : null;
+    const eb=$("dvBrkPct"), eg=$("dvGasPct"), pr=$("dvPedRib");
+    if (eb){ eb.textContent = bp==null ? "–" : "%"+bp; eb.classList.toggle("off", !bp); }
+    if (eg){ eg.textContent = gp==null ? "–" : "%"+gp; eg.classList.toggle("off", !gp); }
+    if (pr){ const [fb,fg] = pr.children;
+      if (bf!=null && bf>0){ const w=bf*50; fb.style.left=(50-w)+"%"; fb.style.width=w+"%"; } else fb.style.width="0";
+      if (gf!=null && gf>0){ fg.style.left="50%"; fg.style.width=(gf*50)+"%"; } else fg.style.width="0"; } }
   for (const [id,,fn2] of DV_CELLS){
     const el=$("dv-"+id); if (!el) continue;
     if (id==="tire"){ const sp=el.querySelectorAll(".dv-tires span"), t=s.tp||{};
