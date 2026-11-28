@@ -716,7 +716,7 @@
       </div>
       <div class="pv-bottom">
         <div class="pv-car"><svg id="pfCar" viewBox="0 0 400 490" aria-label="Araç şeması: batarya, sıvı hattı, motor ve tekerler"></svg></div>
-        <div class="pv-side"><svg id="pfG" viewBox="-130 -130 260 260" preserveAspectRatio="xMidYMid meet" aria-label="İvme dairesi"></svg></div>
+        <div class="pv-side"><svg id="pfG" viewBox="-158 -130 316 260" preserveAspectRatio="xMidYMid meet" aria-label="İvme dairesi"></svg></div>
       </div>
     </div>
     <div class="pv-foot">
@@ -2885,25 +2885,68 @@ function pfCar(s){
   $("pfCar").innerHTML=g;
 }
 const GV = {tx:0, ty:0, x:0, y:0, on:false};
+// Oturum boyunca G-metrede ulaşılan en yüksek ivme zarfı (72 açısal dilim = 5° çözünürlük)
+const G_BINS = 72;
+let pfEnv = new Float32Array(G_BINS);
+let pfSess = {up:0, dn:0, lt:0, rt:0};
+function pfRecordG(lon, lat){
+  if (lon==null || !isFinite(lon)) return;
+  const gx = -(lat!=null && isFinite(lat) ? lat : 0), gy = lon;
+  const r = Math.min(1.18, Math.hypot(gx, gy));
+  if (r < 0.03) return;
+  const ang = Math.atan2(gy, gx);
+  for (let i=0; i<G_BINS; i++){
+    const th = i * 2 * Math.PI / G_BINS;
+    const d = Math.atan2(Math.sin(th - ang), Math.cos(th - ang));
+    if (Math.abs(d) < 0.75){
+      const v = r * Math.pow(Math.cos(d), 5);
+      if (v > pfEnv[i]) pfEnv[i] = v;
+    }
+  }
+  if (gy < 0 && -gy > pfSess.up) pfSess.up = -gy;
+  if (gy > 0 && gy > pfSess.dn) pfSess.dn = gy;
+  if (gx < 0 && -gx > pfSess.lt) pfSess.lt = -gx;
+  if (gx > 0 && gx > pfSess.rt) pfSess.rt = gx;
+}
+function gEnvPath(env, S){
+  let peak = 0; for (let i=0;i<G_BINS;i++) if (env[i]>peak) peak=env[i];
+  if (peak < 0.03) return "";
+  const pts = [];
+  for (let i=0;i<G_BINS;i++){
+    const th = i * 2 * Math.PI / G_BINS, r = env[i] * S;
+    pts.push([r * Math.cos(th), r * Math.sin(th)]);
+  }
+  const m = (a,b) => [((a[0]+b[0])/2).toFixed(1), ((a[1]+b[1])/2).toFixed(1)];
+  const p0 = m(pts[G_BINS-1], pts[0]);
+  let d = `M${p0[0]} ${p0[1]}`;
+  for (let i=0;i<G_BINS;i++){
+    const p = pts[i], nxt = m(p, pts[(i+1)%G_BINS]);
+    d += ` Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${nxt[0]} ${nxt[1]}`;
+  }
+  return d + " Z";
+}
 function pfGCircle(s, live){
   const G = live ? pfGs(s) : {lon:null, lat:null}, S=100;
   // Hissedilen kuvvet yönünde: hızlanınca nokta aşağı (sürücü geriye itilir), frende yukarı, sağa dönüşte sola
   GV.on = G.lon!=null; if (GV.on){ GV.tx=-(G.lat??0)*S; GV.ty=G.lon*S; }
   if (GV.on && Date.now()-(pfGCircle.lt||0)>200){ pfGCircle.lt=Date.now(); pfTrail.push([GV.x, GV.y]); if (pfTrail.length>40) pfTrail.shift(); }
   if (!$("pfG").firstChild){
-    let g="";
+    let g=`<defs><radialGradient id="gEnvFill" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#D6C45C" stop-opacity=".08"/><stop offset="68%" stop-color="#EC5A4F" stop-opacity=".18"/><stop offset="100%" stop-color="#EC5A4F" stop-opacity=".32"/></radialGradient><filter id="gEnvGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
     for (const r of [0.25,0.5,0.75,1]) g+=`<circle r="${r*S}" fill="none" stroke="${r===1?"#2A333A":"#1F272D"}" stroke-width="${r===1?2:1.5}"/>`;
     g+=`<line x1="-100" y1="0" x2="100" y2="0" stroke="#1F272D" stroke-width="1.5"/><line x1="0" y1="-100" x2="0" y2="100" stroke="#1F272D" stroke-width="1.5"/>`;
     g+=`<text x="50" y="13" fill="#5D6870" font-size="11" text-anchor="middle">0,5</text><text x="98" y="13" fill="#5D6870" font-size="11" text-anchor="end">1 g</text>`;
-    g+=`<g id="gTrail"></g><circle id="gDot" r="9" fill="#ECEFEC"/>`;
-    g+=`<text id="gTot" x="-126" y="-112" fill="#ECEFEC" font-size="24" font-weight="700"></text>`;
-    g+=`<text id="gUp" x="0" y="-112" fill="#8E999F" font-size="12" font-weight="500" text-anchor="middle"></text><text id="gDn" x="0" y="122" fill="#8E999F" font-size="12" font-weight="500" text-anchor="middle"></text>`;
-    g+=`<text id="gLt" x="-128" y="-8" fill="#8E999F" font-size="12" font-weight="500" text-anchor="start"></text><text id="gRt" x="128" y="-8" fill="#8E999F" font-size="12" font-weight="500" text-anchor="end"></text>`;
+    g+=`<path id="gEnv" fill="url(#gEnvFill)" stroke="#F6E8EC" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" filter="url(#gEnvGlow)"/>`;
+    g+=`<g id="gTrail"></g><circle id="gDot" r="8.5" fill="#ECEFEC"/>`;
+    g+=`<text id="gTot" x="-152" y="-110" fill="#ECEFEC" font-size="24" font-weight="700"></text>`;
+    g+=`<text id="gUp" x="0" y="-112" fill="#A3AEB6" font-size="13" font-weight="600" text-anchor="middle"></text><text id="gDn" x="0" y="122" fill="#A3AEB6" font-size="13" font-weight="600" text-anchor="middle"></text>`;
+    g+=`<text id="gLt" x="-108" y="4" fill="#A3AEB6" font-size="13" font-weight="600" text-anchor="end"></text><text id="gRt" x="108" y="4" fill="#A3AEB6" font-size="13" font-weight="600" text-anchor="start"></text>`;
     $("pfG").innerHTML=g;
   }
-  const mx=(v)=>v!=null?f1(v,2):"–";
-  $("gUp").textContent=`fren maks ${mx(pf.gbrk)}`; $("gDn").textContent=`hızlanma maks ${mx(pf.gacc)}`;
-  $("gLt").textContent=`yanal ${mx(pf.glat)}`; $("gRt").textContent=`yanal ${mx(pf.glat)}`;
+  const mx=(v)=>v>0.02?f1(v,2):"–";
+  $("gUp").textContent=`fren ${mx(pfSess.up)}`; $("gDn").textContent=`hızlanma ${mx(pfSess.dn)}`;
+  $("gLt").textContent=`sol ${mx(pfSess.lt)}`; $("gRt").textContent=`sağ ${mx(pfSess.rt)}`;
+  const ep = gEnvPath(pfEnv, S);
+  const envEl = $("gEnv"); if (envEl){ envEl.setAttribute("d", ep); envEl.style.opacity = ep ? "1" : "0"; }
   $("gTrail").innerHTML = pfTrail.length>1 ? pfTrail.map((p,i)=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${2+i/14}" fill="#ECEFEC" fill-opacity="${(i/pfTrail.length*0.3).toFixed(2)}"/>`).join("") : "";
 }
 // G noktası her karede hedefe yumuşak kayar (sıçramadan)
@@ -2937,7 +2980,7 @@ function pfTick(){
   let s=null; try{ s = panelWin && panelWin.ex30Snap ? holdSnap(panelWin.ex30Snap()) : null; }catch{}
   const live = s && s.t && Date.now()-s.t<5000;
   if (s) pfUpdatePeaks(s);
-  if (live){ pfAccel(s); const G=pfGs(s); let ch=false;
+  if (live){ pfAccel(s); const G=pfGs(s); pfRecordG(G.lon, G.lat); let ch=false;
     if (G.lon!=null && G.lon>0 && (pf.gacc==null||G.lon>pf.gacc)){ pf.gacc=G.lon; ch=true; }
     if (G.lon!=null && G.lon<0 && (pf.gbrk==null||-G.lon>pf.gbrk)){ pf.gbrk=-G.lon; ch=true; }
     if (G.lat!=null && (pf.glat==null||Math.abs(G.lat)>pf.glat)){ pf.glat=Math.abs(G.lat); ch=true; }
@@ -2948,7 +2991,7 @@ function pfTick(){
 }
 setInterval(pfTick, 250);
 $("pfReset").onclick=()=>{ const b=$("pfReset"); if (!b.dataset.ok){ b.dataset.ok="1"; b.textContent="Emin misiniz?"; setTimeout(()=>{ delete b.dataset.ok; b.textContent="Rekorları sıfırla"; },3000); return; }
-  delete b.dataset.ok; b.textContent="Rekorları sıfırla"; pfTrail=[]; pf={since:Date.now()}; store.set("perfPeaks",pf); pfTick(); };
+  delete b.dataset.ok; b.textContent="Rekorları sıfırla"; pfTrail=[]; pfEnv.fill(0); pfSess={up:0,dn:0,lt:0,rt:0}; pf={since:Date.now()}; store.set("perfPeaks",pf); pfTick(); };
 
 
 // =====================================================================
@@ -3310,7 +3353,8 @@ window.ex30MirrorState = () => { try{ ensurePanel(); const p = panelWin && panel
   let chg = null;
   if (c){ const sm=c.samples, step=Math.max(1, Math.ceil(sm.length/240));
     chg = {start:c.start, eIn:c.eIn, pts: sm.filter((x,i)=>i%step===0 || i===sm.length-1).map(x=>[x.soc, x.P, x.avg, x.t])}; }
-  return {p, tab, chg, last: last ? {P:last.P, soc:last.soc, avg:last.avg} : null, nS: sessions.length, tr: tRing.slice(-40)}; }catch{ return null; } };
+  const gEnv = Array.from(pfEnv, v => Math.round(v*100)/100);
+  return {p, tab, chg, last: last ? {P:last.P, soc:last.soc, avg:last.avg} : null, nS: sessions.length, tr: tRing.slice(-40), gEnv, gSess: pfSess}; }catch{ return null; } };
 let mirrorFollow = false, mirrorNS = -1;
 window.ex30MirrorFollow = on => { mirrorFollow = !!on; };
 window.ex30MirrorApply = s => { try{
@@ -3321,6 +3365,8 @@ window.ex30MirrorApply = s => { try{
     if (s.last){ hist.length=0; hist.push(Object.assign({t:Date.now()}, s.last)); }
     if (s.nS !== mirrorNS){ mirrorNS = s.nS; sessions = store.get("sessions", []); }
     if (s.tr){ tRing.length=0; tRing.push(...s.tr); }
+    if (s.gEnv && s.gEnv.length===G_BINS){ if (!s.gEnv.some(Boolean)){ pfEnv.fill(0); pfSess={up:0,dn:0,lt:0,rt:0}; } else for (let i=0;i<G_BINS;i++) if (s.gEnv[i]>pfEnv[i]) pfEnv[i]=s.gEnv[i]; }
+    if (s.gSess){ for (const k of ["up","dn","lt","rt"]) if (s.gSess[k]>pfSess[k]) pfSess[k]=s.gSess[k]; }
     if (mirrorFollow && s.tab && s.tab!==tab && MIRROR_TABS.includes(s.tab)) goTab(s.tab);
     if (tab==="charge") renderCharge();
   } else { const f=$("panelFrame").contentWindow; f && f.ex30MirrorApply && f.ex30MirrorApply(s); }
