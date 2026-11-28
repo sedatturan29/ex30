@@ -971,6 +971,18 @@ function autoStatus(t){ try{ window.AndroidBle && AndroidBle.publish(JSON.string
 const obdHold = () => store.get("obdHold", false);
 let autoGot = false;   // telefon adaptörü otomatik mi aldı (orta ekran bağlanınca bırakılır)
 setInterval(()=>{ if (!window.AndroidCar && linkSt.up && chW && autoGot){ autoGot=false; log("Orta ekran bağlandı: OBD adaptörü orta ekrana bırakılıyor"); disconnect(); } }, 3000);
+// Uygulamaya tıklanınca ya da ekran öne gelince: bekleme sürelerini sıfırla, adaptör ve telefon bağlantısını hemen kontrol et
+window.ex30Open = () => {
+  try{
+    if (!autoMode()) return;
+    if (!window.AndroidCar && LINK && !linkSt.up && typeof LINK.reconnect==="function") { try{ LINK.reconnect(); }catch{} }
+    if (chW){ return; }
+    if (obdHold()){ autoStatus("OBD otomatik bağlanması durduruldu; Bağlan'a basınca devam eder."); return; }
+    if (autoBusy) return;
+    log("Uygulama açıldı: bağlantı yeniden kontrol ediliyor");
+    autoFails=0; clearTimeout(autoTimer); ex30AutoConnect();
+  }catch{}
+};
 window.ex30AutoConnect = async () => {
   if (autoBusy || chW || !window.AndroidBle || !navigator.bluetooth || !navigator.bluetooth.lastDevice) return;
   if (obdHold()){ autoStatus((window.AndroidCar?"Araç verileriyle kayıt sürüyor. ":"")+"OBD otomatik bağlanması durduruldu; Bağlan'a basınca devam eder."); return; }
@@ -3364,7 +3376,7 @@ document.addEventListener("click", e => {
 });
 $("btnSend").onclick = async () => { const c=$("cmd").value.trim(); if(!c) return; const was=!!pollTimer||inPoll; await pausePolling(); const r=await send(c,5000); log(c+" → "+r.replace(/\s+/g," ")); if(was && chW) startPolling(); };
 $("cmd").onkeydown = e => { if (e.key==="Enter") $("btnSend").click(); };
-document.addEventListener("visibilitychange", ()=>{ if (document.visibilityState==="visible" && !chW) checkEnv(); });
+document.addEventListener("visibilitychange", ()=>{ if (document.visibilityState==="visible" && !chW) checkEnv(); if (document.visibilityState==="visible") try{ window.ex30Open && ex30Open(); }catch{} });
 document.addEventListener("visibilitychange", async ()=>{ if (document.visibilityState==="visible" && chW && !wake){ try{ wake=await navigator.wakeLock?.request("screen"); }catch{} } });
 window.addEventListener("resize", ()=>{ renderAll(); if (tab==="panel") sizePanel(); });
 if (active.trip) geoStart();

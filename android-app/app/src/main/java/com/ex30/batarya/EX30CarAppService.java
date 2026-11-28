@@ -24,6 +24,7 @@ public class EX30CarAppService extends CarAppService {
             {
                 getLifecycle().addObserver((androidx.lifecycle.LifecycleEventObserver) (src, ev) -> {
                     if (ev == androidx.lifecycle.Lifecycle.Event.ON_CREATE) WebHost.onCarStart(getCarContext());
+                    else if (ev == androidx.lifecycle.Lifecycle.Event.ON_START) WebHost.onCarShow();
                     else if (ev == androidx.lifecycle.Lifecycle.Event.ON_DESTROY) WebHost.onCarStop();
                 });
             }

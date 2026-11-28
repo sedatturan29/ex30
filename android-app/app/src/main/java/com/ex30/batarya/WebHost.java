@@ -72,6 +72,12 @@ final class WebHost {
         w.web.evaluateJavascript("window.ex30AutoConnect&&ex30AutoConnect()", null);
     }
 
+    /** Uygulamaya (yeniden) tıklandı ya da ekran öne geldi: bağlantı düzenini hemen yeniden kontrol et. */
+    static void onCarShow() {
+        WebHost w = inst;
+        if (w != null) w.h.post(() -> w.web.evaluateJavascript("window.ex30Open&&ex30Open()", null));
+    }
+
     /** Android Auto oturumu kapandı. Bağlantı sürüyorsa okumaya devam edilir (araç kapanınca biter). */
     static void onCarStop() {
         carSession = false;
