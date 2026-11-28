@@ -40,18 +40,25 @@ android {
     }
     lint { checkReleaseBuilds false; abortOnError false }
 
-    // Sabit imza: yeni sürümler eskisinin üzerine kaldırmadan kurulabilsin
+    // Sabit imza: anahtar ve şifre repoda tutulmaz, CI'da GitHub Secrets üzerinden verilir
     signingConfigs {
         fixed {
-            storeFile file('ex30.keystore')
-            storePassword ''
-            keyAlias 'ex30'
-            keyPassword ''
+            def ks = file(System.getenv("EX30_KEYSTORE_FILE") ?: "ex30.keystore")
+            if (ks.exists() && System.getenv("EX30_STORE_PASSWORD")) {
+                storeFile ks
+                storePassword System.getenv("EX30_STORE_PASSWORD")
+                keyAlias System.getenv("EX30_KEY_ALIAS") ?: "ex30"
+                keyPassword System.getenv("EX30_KEY_PASSWORD") ?: System.getenv("EX30_STORE_PASSWORD")
+            }
         }
     }
     buildTypes {
-        debug { signingConfig signingConfigs.fixed }
-        release { signingConfig signingConfigs.fixed; minifyEnabled false }
+        def hasFixed = signingConfigs.fixed.storeFile != null && signingConfigs.fixed.storeFile.exists()
+        debug { if (hasFixed) signingConfig signingConfigs.fixed }
+        release {
+            if (hasFixed) signingConfig signingConfigs.fixed
+            minifyEnabled false
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

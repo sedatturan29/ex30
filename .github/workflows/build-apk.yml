@@ -29,9 +29,26 @@ jobs:
           rm -f android-app/app/src/main/assets/*.html
           cp ex30-reader.html android-app/app/src/main/assets/
 
+      - name: İmza anahtarını hazırla
+        env:
+          EX30_KEYSTORE_BASE64: ${{ secrets.EX30_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$EX30_KEYSTORE_BASE64" ]; then
+            printf '%s' "$EX30_KEYSTORE_BASE64" | base64 -d > android-app/app/ex30.keystore
+          fi
+
       - name: EX30 Reader derle
         working-directory: android-app
+        env:
+          EX30_KEYSTORE_FILE: ex30.keystore
+          EX30_STORE_PASSWORD: ${{ secrets.EX30_STORE_PASSWORD }}
+          EX30_KEY_ALIAS: ${{ secrets.EX30_KEY_ALIAS }}
+          EX30_KEY_PASSWORD: ${{ secrets.EX30_KEY_PASSWORD }}
         run: gradle assemblePhoneDebug bundleCarRelease bundlePlayRelease --no-daemon --stacktrace
+
+      - name: İmza anahtarını temizle
+        if: always()
+        run: rm -f android-app/app/ex30.keystore
 
       - name: APK'yı adlandır
         run: |
