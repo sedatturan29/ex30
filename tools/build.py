@@ -25,6 +25,10 @@ for w in (500, 700):
         f = root / f"src/fonts/barlow-semi-condensed-{sub}-{w}-normal.woff2"
         faces.append("@font-face{font-family:'EX30 Gauge';font-style:normal;font-weight:%d;font-display:block;src:url(data:font/woff2;base64,%s) format('woff2');unicode-range:%s}" % (w, base64.b64encode(f.read_bytes()).decode(), rng))
 app = app.replace("/*@FONTS@*/", "\n".join(faces))
+bg_land = base64.b64encode((root / "src/bg-land.webp").read_bytes()).decode()
+bg_port = base64.b64encode((root / "src/bg-port.webp").read_bytes()).decode()
+bg_css = f":root{{--bg-img:url(data:image/webp;base64,{bg_land})}}@media (max-aspect-ratio:1/1){{:root{{--bg-img:url(data:image/webp;base64,{bg_port})}}}}"
+app = app.replace("/*@BG@*/", bg_css)
 
 marker = "</body>"
 i = app.rfind(marker)
