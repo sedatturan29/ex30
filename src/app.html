@@ -828,7 +828,7 @@
 // =====================================================================
 //  EX30 / Geely SEA BMS: istek 29-bit 1DD01635, cevap 1EC6AE80
 // =====================================================================
-const INIT = ["ATZ","ATE0","ATL0","ATS0","ATH1","ATAL","ATST64","ATAT1","ATSP7",
+const INIT = ["ATZ","ATE0","ATL0","ATS0","ATH1","ATAL","ATST19","ATAT2","ATSP7",
   "ATSHD01635","ATCP1D","ATCRA1EC6AE80","ATFCSH1DD01635","ATFCSD300000","ATFCSM1"];
 const u16 = d => d.length>=2 ? d[d.length-2]*256 + d[d.length-1] : NaN;
 const PIDS = [
@@ -889,8 +889,8 @@ function saveSessions(now){
 //  BLE ELM327 taşıma
 // =====================================================================
 let dev=null, chW=null, chN=null, buf="", waiter=null, busy=Promise.resolve(), wake=null, manual=false;
-// Yazma biçimi: bazı Bluetooth yığınları (ör. orta ekran) cevapsız yazmaları düşürebilir; işe yarayan biçim hatırlanır
-let writeAck = store.get("bleWriteAck", !!window.AndroidCar);   // orta ekranda onaylı yazmayla başla
+// Yazma biçimi: önce hızlı onaysız yazma denenir; Bluetooth yığını düşürürse el sıkışma onaylı yazmaya geçer ve hatırlar
+let writeAck = store.get("bleWriteAck2", false);
 const enc = new TextEncoder(), dec = new TextDecoder();
 function onNotify(e){
   buf += dec.decode(e.target.value);
@@ -1060,7 +1060,7 @@ async function connect(all=false, auto=false){
       if (phoneHolds){ linkSend({k:"release"}); log("Telefon adaptöre bağlı: bırakması istendi"); }
       throw Object.assign(new Error(phoneHolds ? "Telefondaki EX30 Reader adaptöre bağlıydı; adaptör aynı anda iki cihazla konuşmaz. Telefondan bırakması istendi, birkaç saniye sonra tekrar Bağlan'a basın." : "Adaptör komutlara cevap vermedi ("+tries.join(", ")+"). Adaptörü çıkarıp takın; telefonda ya da başka bir yerde Car Scanner gibi bir uygulama bağlıysa kapatın."), {step:"elm"});
     }
-    store.set("bleWriteAck", writeAck);
+    store.set("bleWriteAck2", writeAck);
     await sleep(300);
     for (const c of INIT.slice(1)){ let r = await send(c, 2000); if (/TIMEOUT/.test(r)) r = await send(c, 2500); log(c+" → "+r.replace(/\s+/g," ")); }
     setStep("elm","ok", (elmId.match(/ELM\S*\s*v?[\d.]+/i)||[elmId.replace(/\s+/g," ").slice(0,30)])[0]);
@@ -1184,7 +1184,7 @@ const r2 = v => v==null||!isFinite(v) ? null : Math.round(v*100)/100;
 let panelWin = null, lastPanelFeed = 0;
 async function restoreBms(){ if (!chW) return; for (const c of ["ATCP1D","ATSHD01635","ATCRA1EC6AE80","ATFCSH1DD01635"]) await send(c); }
 window.EX30_HOST = {
-  register(w){ panelWin = w; setTimeout(()=>{ try{ while (evPre.length) panelWin.ex30Ev(evPre.shift(),"uygulama"); }catch{} }, 0); stopPolling(); try{ w.ex30Perf && w.ex30Perf(tab==="perf"); }catch{} },
+  register(w){ panelWin = w; setTimeout(()=>{ try{ while (evPre.length) panelWin.ex30Ev(evPre.shift(),"uygulama"); }catch{} }, 0); stopPolling(); try{ w.ex30Perf && w.ex30Perf(tab==="perf"); w.ex30Drive && w.ex30Drive(tab==="drive"); }catch{} },
   connected: () => !!chW,
   send: (c, t) => send(c, t),
   suffix: () => reqSuffix,
@@ -1419,7 +1419,7 @@ async function runFinder(){
     }
     prog.value=n-a+1; $("ufInfo").textContent=`${tx.slice(4)} soruluyor · ${found.length} ünite cevap verdi`;
   }
-  await send("ATST64"); await restoreBms();
+  await send("ATST19"); await restoreBms();
   finding=false; $("ufBtn").textContent="Üniteleri bul"; $("ufBtn").className="";
   if (found.length){ const m={}; for (const u of units) m[u.tx]=u; for (const u of found) m[u.tx]=u; units=Object.values(m); store.set("units", units); }
   $("ufInfo").textContent=`Bitti: ${found.length} ünite cevap verdi. Bilinmeyenler için kod tarayıcıda üniteyi seçip tarayın.`;
@@ -1894,7 +1894,7 @@ async function csRun(plan, label){
       s.rows.sort((x,y)=>x.did.localeCompare(y.did)); saveScans();
     }
   } finally {
-    await send("ATST64"); await restoreBms();
+    await send("ATST19"); await restoreBms();
     const stopped=csJob.stop, absent=csJob.absent||[]; csJob=null; $("csAll").textContent="Bilinen aralıkları tara"; $("csDeep").textContent="0000–FFFF tara (uzun, kaldığı yerden sürer)";
     const abs = absent;
     $("csInfo").textContent = `${label} ${stopped?"durduruldu (kaldığı yerden sürer)":"bitti"}: ${found} yeni kod.${abs.length?" Cevap vermeyen ünite: "+abs.join(", ")+" (bu araçta yok ya da adresi farklı; sonra tekrar denenir).":""} Şimdi "Okumaları izle"yi açıp değerlerin değiştiği durumları (sürüş, şarj, klima) yaşatın.`;
@@ -3121,7 +3121,7 @@ function goTab(t){ tab=t;
   if (t==="drive"){ ensurePanel(); setTimeout(()=>{ dvSize(); dvTick(); }, 0); }
   if (t==="perf"){ setTimeout(()=>{ dvSize("pv"); pfTick(); }, 0); }
   if (t==="perf") ensurePanel();
-  try{ panelWin && panelWin.ex30Perf && panelWin.ex30Perf(t==="perf"); }catch{}
+  try{ panelWin && panelWin.ex30Perf && panelWin.ex30Perf(t==="perf"); panelWin && panelWin.ex30Drive && panelWin.ex30Drive(t==="drive"); }catch{}
   document.body.classList.toggle("panelmode", t==="panel");
   if (t==="panel"){ ensurePanel(); sizePanel(); }
   for (const x of document.querySelectorAll("nav button")) x.classList.toggle("act", x.dataset.tab===t);
