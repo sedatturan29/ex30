@@ -1,7 +1,10 @@
 package com.ex30.batarya;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 
@@ -17,6 +20,9 @@ public class MainActivity extends Activity {
     static final int REQ_LINK = 14;
 
     private WebHost host;
+    private volatile boolean foreground;
+    private volatile long lastResumeMs;
+    private boolean switchingDrive;
 
     /** ReaderService'ten: bağlantı açık/kapalı. */
     static void setKeepAlive(boolean on) { WebHost.setKeepAlive(on); }
@@ -66,6 +72,57 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == AutoStart.REQ_ASSOC) AutoStart.onActivityResult(this, resultCode, data);
         if (requestCode == REQ_FILE && host != null) host.onFileResult(resultCode, data);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        foreground = true;
+        switchingDrive = false;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        foreground = true;
+        lastResumeMs = SystemClock.elapsedRealtime();
+        if (host != null) host.onActivityResume();
+    }
+
+    @Override
+    protected void onPause() {
+        lastResumeMs = SystemClock.elapsedRealtime();
+        super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        foreground = false;
+        super.onStop();
+    }
+
+    /**
+     * Orta ekranda (AAOS) EX30 Reader öndeyken araç harekete geçer / sürüş vitesine alınırsa
+     * sürüşte açık kalabilen EX30 Sürüş (CarAppActivity) ekranına kendiliğinden geçer.
+     */
+    void openDriveScreen() {
+        runOnUiThread(() -> {
+            if (switchingDrive || isFinishing() || isDestroyed()) return;
+            if (!foreground && SystemClock.elapsedRealtime() - lastResumeMs > 2500) return;
+            if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) return;
+            Intent i = new Intent();
+            i.setClassName(getPackageName(), "androidx.car.app.activity.CarAppActivity");
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            if (i.resolveActivity(getPackageManager()) == null) return;
+            switchingDrive = true;
+            try {
+                startActivity(i);
+                WebHost.onCarStart(this);
+                finish();
+            } catch (Throwable ignored) {
+                switchingDrive = false;
+            }
+        });
     }
 
     @Override

@@ -258,6 +258,11 @@ final class WebHost {
         if (carBridge != null) carBridge.setActivity(a);
     }
 
+    /** Ekran öne geldi: araç zaten sürüşteyse EX30 Sürüş'e devretmeyi kontrol et. */
+    void onActivityResume() {
+        if (carBridge != null) carBridge.checkUxNow();
+    }
+
     /** Telefon ekranı kapandı: bağlantı ya da Android Auto sürüyorsa WebView yaşamaya devam eder. */
     void detach(Activity a) {
         if (act != a) return;

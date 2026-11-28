@@ -100,6 +100,8 @@ public class CarBridge {
     private final Handler main = new Handler(Looper.getMainLooper());
     private Car car;
     private CarPropertyManager cpm;
+    private Object uxMgr;
+    private Object uxListener;
     private boolean started;
 
     CarBridge(android.content.Context ctx, WebView web) {
@@ -114,7 +116,48 @@ public class CarBridge {
             List<String> missing = new ArrayList<>();
             for (String p : RUNTIME_PERMS) if (a.checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) missing.add(p);
             if (!missing.isEmpty()) a.requestPermissions(missing.toArray(new String[0]), REQ_CAR);
+            checkUxNow();
         });
+    }
+
+    /** Sürüş başladığında öndeki EX30 Reader ekranını EX30 Sürüş'e devret. */
+    @JavascriptInterface
+    public void openDrive() { triggerDrive(); }
+
+    private void triggerDrive() {
+        Activity a = act;
+        if (a instanceof MainActivity) ((MainActivity) a).openDriveScreen();
+    }
+
+    private void hookUx() {
+        try {
+            if (car == null) return;
+            uxMgr = car.getCarManager("uxrestriction");
+            if (uxMgr == null) return;
+            Class<?> lCls = Class.forName("android.car.drivingstate.CarUxRestrictionsManager$OnUxRestrictionsChangedListener");
+            uxListener = java.lang.reflect.Proxy.newProxyInstance(lCls.getClassLoader(), new Class<?>[]{lCls}, (p, m, args) -> {
+                if ("onUxRestrictionsChanged".equals(m.getName()) && args != null && args.length > 0 && isUxRestricted(args[0])) {
+                    triggerDrive();
+                }
+                return null;
+            });
+            uxMgr.getClass().getMethod("registerListener", lCls).invoke(uxMgr, uxListener);
+            checkUxNow();
+        } catch (Throwable ignored) { }
+    }
+
+    void checkUxNow() {
+        try {
+            if (uxMgr == null) return;
+            Object cur = uxMgr.getClass().getMethod("getCurrentCarUxRestrictions").invoke(uxMgr);
+            if (isUxRestricted(cur)) triggerDrive();
+        } catch (Throwable ignored) { }
+    }
+
+    private static boolean isUxRestricted(Object r) {
+        if (r == null) return false;
+        try { return Boolean.TRUE.equals(r.getClass().getMethod("isRequiresDistractionOptimization").invoke(r)); }
+        catch (Throwable ignored) { return false; }
     }
 
     private void js(final String code) { main.post(() -> web.evaluateJavascript(code, null)); }
@@ -149,6 +192,7 @@ public class CarBridge {
         try {
             if (car != null) return;
             car = Car.createCar(ctx);
+            hookUx();
             cpm = (CarPropertyManager) car.getCarManager(Car.PROPERTY_SERVICE);
             if (cpm == null) { status("Araç servisi yok"); return; }
             List<CarPropertyConfig> configs = cpm.getPropertyList();
@@ -208,6 +252,15 @@ public class CarBridge {
             o.put("name", name != null ? name : "0x" + Integer.toHexString(id));
             o.put("area", v.getAreaId());
             Object x = v.getValue();
+            // Orta ekranda EX30 Reader öndeyken sürüş vitesine (D/R) geçilirse ya da araç hareket ederse EX30 Sürüş'e geç
+            if (x instanceof Number) {
+                if (id == 289408000 || id == 289408001) {
+                    int g = ((Number) x).intValue();
+                    if (g == 2 || g >= 8) triggerDrive();
+                } else if ((id == 291504647 || id == 291504648) && Math.abs(((Number) x).floatValue()) > 0.5f) {
+                    triggerDrive();
+                }
+            }
             if (x instanceof Number || x instanceof Boolean || x instanceof String) o.put("value", x);
             else if (x instanceof Object[]) { JSONArray a = new JSONArray(); for (Object e : (Object[]) x) a.put(e); o.put("value", a); }
             else if (x instanceof byte[]) { StringBuilder sb = new StringBuilder(); for (byte b : (byte[]) x) sb.append(String.format("%02X", b)); o.put("value", sb.toString()); }
@@ -262,8 +315,11 @@ public class CarBridge {
     }
 
     private void disconnect() {
+        try { if (uxMgr != null) uxMgr.getClass().getMethod("unregisterListener").invoke(uxMgr); } catch (Throwable ignored) { }
         try { if (cpm != null) cpm.unregisterCallback(callback); } catch (Throwable ignored) { }
         try { if (car != null) car.disconnect(); } catch (Throwable ignored) { }
+        uxMgr = null;
+        uxListener = null;
         cpm = null;
         car = null;
     }
