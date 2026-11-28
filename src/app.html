@@ -326,18 +326,8 @@
   .pm .pmb{position:relative;height:min(1.1vmin,9px);background:rgba(10,14,18,.74);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);border-radius:9px;margin-top:.8vmin;overflow:hidden}
   .pm .pmb i{position:absolute;left:0;top:0;bottom:0;background:var(--dv-fg);border-radius:9px;transition:width .2s}
   .pm .pmb b{position:absolute;top:0;bottom:0;width:2px;background:var(--dv-draw)}
-  /* Pedallar: i20 N tarzı yatay çubuklar */
-  .pv-pedals{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:0 min(4vmin,36px);padding:min(1.6vmin,14px) min(3vmin,28px)}
-  .pd{display:grid;grid-template-columns:auto 1fr min(9vmin,74px);align-items:center;gap:min(1.8vmin,14px)}
-  .pd .k{font-size:min(2.4vmin,19px);font-weight:600;color:var(--dv-mut);width:3.2em}
-  .pd .pdb{position:relative;height:min(3.4vmin,28px);border-radius:6px;overflow:hidden;
-    background:linear-gradient(90deg,rgba(24,31,37,.76) calc(100% - 3px),transparent 0) 0 0/10% 100% repeat-x}
-  .pd .pdb i{position:absolute;left:0;top:0;bottom:0;width:0;transition:width .12s linear;
-    -webkit-mask:linear-gradient(90deg,#000 calc(100% - 3px),transparent 0) 0 0/10% 100% repeat-x;mask:linear-gradient(90deg,#000 calc(100% - 3px),transparent 0) 0 0/10% 100% repeat-x}
-  .pd.gas .pdb i{background:linear-gradient(90deg,#3F9E6A,#59D68A 60%,#B7F0A8)}
-  .pd.brk .pdb i{background:linear-gradient(90deg,#A8352D,#EC5A4F 60%,#FF9A8C)}
-  .pd b{font-size:min(4vmin,34px);font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
-  .pd b small{font-size:.5em;color:var(--dv-mut);font-weight:500}
+  /* Pedallar: Sürüş ekranıyla aynı ortadan sıfırlı Fren % ← 0 → Gaz % çizgisi */
+  .pv-pedals{flex:none}
   .pv-bottom{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:0;background:transparent}
   .pv-car,.pv-side{background:rgba(11,15,19,.58);box-shadow:inset 0 0 0 .5px var(--dv-line);min-height:0;display:flex;align-items:center;justify-content:center;padding:min(0.6vmin,6px)}
   .pv-car svg,.pv-side svg{width:100%;height:100%;max-height:100%}
@@ -351,7 +341,7 @@
   @media (max-aspect-ratio: 4/5){
     .pv-bottom{grid-template-columns:1fr;grid-template-rows:minmax(0,1.85fr) minmax(0,1fr)}
   }
-  @media (max-width: 600px){ .pv-meters{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px} .pv-pedals{grid-template-columns:1fr;row-gap:8px} .pv-hero{grid-template-columns:auto auto} .pv-hs{display:none} }
+  @media (max-width: 600px){ .pv-meters{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px} .pv-hero{grid-template-columns:auto auto} .pv-hs{display:none} }
   .pv-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px}
   .pv-foot .note{margin:0;flex:1}
   body.mirror .pv-foot{display:none}
@@ -717,9 +707,10 @@
         <div class="pv-rib" id="pvRib"><div class="f n"></div><div class="f p"></div><div class="z"></div><b class="pk n"></b><b class="pk p"></b><span class="lo">rejen −80</span><span class="hi">200 kW çekiş</span></div>
       </div>
       <div class="pv-meters" id="pfMeters"></div>
-      <div class="pv-pedals" id="pvPedals">
-        <div class="pd gas"><span class="k">Gaz</span><div class="pdb"><i></i></div><b>–</b></div>
-        <div class="pd brk"><span class="k">Fren</span><div class="pdb"><i></i></div><b>–</b></div>
+      <div class="dv-ped pv-pedals" id="pvPedals">
+        <div class="dv-pv brk"><i>Fren</i><b id="pvBrkPct" class="off">–</b></div>
+        <div class="dv-rib dv-prib" id="pvPedRib" title="Fren %100 … 0 … %100 Gaz"><div class="f b"></div><div class="f g"></div><div class="z" style="left:50%"></div></div>
+        <div class="dv-pv gas"><b id="pvGasPct" class="off">–</b><i>Gaz</i></div>
       </div>
       <div class="pv-bottom">
         <div class="pv-car"><svg id="pfCar" viewBox="0 0 400 490" aria-label="Araç şeması: batarya, sıvı hattı, motor ve tekerler"></svg></div>
@@ -2819,13 +2810,18 @@ function brkFrac(s){
   const hi = Math.max(60, pf.brake || 60);
   return Math.max(0, Math.min(1, br/hi));
 }
-// Pedallar: Performans yatay çubukları
-function pvPedals(s){
-  const set=(sel,frac,txt)=>{ const el=document.querySelector(sel); el.querySelector("i").style.width=(frac==null?0:Math.max(0,Math.min(1,frac))*100)+"%"; el.querySelector("b").innerHTML=txt; };
-  const gas = gasFrac(s), br = s?.brake;
-  set(".pd.gas", gas, gas==null ? "–" : `${f1(gas*100,0)}<small>%</small>`);
-  set(".pd.brk", brkFrac(s), br==null ? "–" : `${f1(br,0)}<small> bar</small>`);
+// Pedallar: Sürüş ve Performans ekranlarında ortak Fren % ← 0 → Gaz % çizgisi
+function paintPedalRow(brkId, gasId, ribId, s){
+  const bf = s ? brkFrac(s) : null, gf = s ? gasFrac(s) : null;
+  const bp = bf!=null ? Math.round(bf*100) : null, gp = gf!=null ? Math.round(gf*100) : null;
+  const eb=$(brkId), eg=$(gasId), pr=$(ribId);
+  if (eb){ eb.textContent = bp==null ? "–" : "%"+bp; eb.classList.toggle("off", !bp); }
+  if (eg){ eg.textContent = gp==null ? "–" : "%"+gp; eg.classList.toggle("off", !gp); }
+  if (pr){ const [fb,fg] = pr.children;
+    if (bf!=null && bf>0){ const w=bf*50; fb.style.left=(50-w)+"%"; fb.style.width=w+"%"; } else fb.style.width="0";
+    if (gf!=null && gf>0){ fg.style.left="50%"; fg.style.width=(gf*50)+"%"; } else fg.style.width="0"; }
 }
+function pvPedals(s){ paintPedalRow("pvBrkPct", "pvGasPct", "pvPedRib", s); }
 function pfMeters(s){
   const m=(lab,v,u,frac,peakFrac,sub,cls="")=>`<div class="pm"><div class="v ${cls}">${v}<small>${u}</small></div><div class="pmb"><i style="width:${frac==null?0:Math.max(0,Math.min(100,frac*100))}%"></i>${peakFrac!=null?`<b style="left:${Math.max(0,Math.min(99.5,peakFrac*100))}%"></b>`:""}</div><div class="l"><span>${lab}</span><span>${sub||""}</span></div></div>`;
   const bt=s?.avg ?? s?.batT, mt=s?.motor, X=s?.x||{};
@@ -3042,14 +3038,7 @@ function dvTick(){
     $("dvbNet").textContent = j && j.net!=null ? f1(j.net,1) : "–";
     $("dvbNetL").textContent = j && j.reg!=null ? `kWh net, rejen ${f1(j.reg,1)}` : "kWh net"; }
   dvTemps(live ? s : {});
-  { const bf = live ? brkFrac(s) : null, gf = live ? gasFrac(s) : null;
-    const bp = bf!=null ? Math.round(bf*100) : null, gp = gf!=null ? Math.round(gf*100) : null;
-    const eb=$("dvBrkPct"), eg=$("dvGasPct"), pr=$("dvPedRib");
-    if (eb){ eb.textContent = bp==null ? "–" : "%"+bp; eb.classList.toggle("off", !bp); }
-    if (eg){ eg.textContent = gp==null ? "–" : "%"+gp; eg.classList.toggle("off", !gp); }
-    if (pr){ const [fb,fg] = pr.children;
-      if (bf!=null && bf>0){ const w=bf*50; fb.style.left=(50-w)+"%"; fb.style.width=w+"%"; } else fb.style.width="0";
-      if (gf!=null && gf>0){ fg.style.left="50%"; fg.style.width=(gf*50)+"%"; } else fg.style.width="0"; } }
+  paintPedalRow("dvBrkPct", "dvGasPct", "dvPedRib", live ? s : null);
   for (const [id,,fn2] of DV_CELLS){
     const el=$("dv-"+id); if (!el) continue;
     if (id==="tire"){ const sp=el.querySelectorAll(".dv-tires span"), t=s.tp||{};
