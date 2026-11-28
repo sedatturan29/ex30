@@ -29,6 +29,8 @@ bg_land = base64.b64encode((root / "src/bg-land.webp").read_bytes()).decode()
 bg_port = base64.b64encode((root / "src/bg-port.webp").read_bytes()).decode()
 bg_css = f":root{{--bg-img:url(data:image/webp;base64,{bg_land})}}@media (max-aspect-ratio:1/1){{:root{{--bg-img:url(data:image/webp;base64,{bg_port})}}}}"
 app = app.replace("/*@BG@*/", bg_css)
+logo_b64 = base64.b64encode((root / "src/logo-white.png").read_bytes()).decode()
+app = app.replace("__LOGO__", f"data:image/png;base64,{logo_b64}")
 
 marker = "</body>"
 i = app.rfind(marker)

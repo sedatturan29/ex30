@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E1215">
 <title>EX30 Reader</title>
+<link rel="icon" type="image/png" href="__LOGO__">
 <style>
   /*@BG@*/
   :root{--bg:#0A0E11;--card:rgba(12,17,21,.72);--line:rgba(255,255,255,.11);--fg:#ECEFEC;--mut:#A3AEB6;--acc:#ECEFEC;--hot:#EC5A4F;--ok:#6F9484;--warn:#EFA43A;--bad:#EC5A4F}
@@ -16,8 +17,9 @@
   @media (max-aspect-ratio:1/1){ body::before{background-position:center 46%} }
   header,main{position:relative;z-index:1}
   header{position:sticky;top:0;background:rgba(10,14,18,.80);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:3;border-bottom:1px solid var(--line)}
-  .bar{display:flex;align-items:center;gap:10px;padding:12px 14px 8px}
-  .bar h1{font-size:19px;margin:0;flex:1;font-weight:700;letter-spacing:.01em}
+  .bar{display:flex;align-items:center;gap:10px;padding:10px 14px 8px}
+  .bar h1{margin:0;flex:1;display:flex;align-items:center;min-width:0}
+  .brand-logo{height:38px;width:auto;display:block;filter:drop-shadow(0 1px 4px rgba(0,0,0,.45))}
   #btnSet{padding:8px 12px}
   #btnSet.act{background:var(--fg);color:#12171B}
   #btnSet{font-size:16px} #btnSet .lbl{font-size:14px} @media (max-width:420px){ #btnSet .lbl{display:none} }
@@ -408,12 +410,12 @@
   body.panelmode #banner{display:none !important}
   /* telefon yatay: başlık ve sekmeler sıkışık, kutular küçük */
   @media (orientation:landscape) and (max-height:520px){
-    .bar{padding:6px 12px 4px} .bar h1{font-size:15px} nav{padding:0 12px 6px} nav button{padding:5px 10px;font-size:13px}
+    .bar{padding:6px 12px 4px} .brand-logo{height:28px} nav{padding:0 12px 6px} nav button{padding:5px 10px;font-size:13px}
     main{padding:10px} .grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
     .tile{padding:8px 10px} .tile .v{font-size:22px} .tile.big .v{font-size:34px} canvas{height:170px}
   }
   @media (min-width:1500px){ main{max-width:1500px} }
-  @media (max-width:420px){ .bar h1{font-size:15px} .tile .v{font-size:24px} .tile.big .v{font-size:40px} }
+  @media (max-width:420px){ .brand-logo{height:32px} .tile .v{font-size:24px} .tile.big .v{font-size:40px} }
   /* Arka plan görseli üzerinde sayı ve etiket okunabilirliği */
   .dv-kw b,.dv-hs b,.dv-c .v,.dv-temps .tt b,.dv-band .bv b,.dv-pv b,.pv-hv b,.pm .v,.pd b,.tile .v,.al-c .v,.jr-sum b,.jr-row .c,.jr-now .c{text-shadow:0 1px 8px rgba(0,0,0,.78)}
   .dv-c .l,.dv-temps span,.dv-band span,.pm .l,.tile .k,.al-c .l{text-shadow:0 1px 4px rgba(0,0,0,.65)}
@@ -422,7 +424,7 @@
 <body>
 <header>
   <div class="bar">
-    <h1>EX30 Reader</h1>
+    <h1><img class="brand-logo" src="__LOGO__" alt="EX30 Reader"></h1>
     <span id="pill" class="pill">Bağlı değil</span>
     <span id="lkChip" class="pill lk" hidden></span>
     <span class="leds" id="leds" aria-label="Durum ışıkları">
