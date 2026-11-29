@@ -463,6 +463,7 @@ async function useEcu(tx, rx){
   curEcu = key;
 }
 let maskOff=false, maskOk=false, maskFails=0;
+window.ex30Mask = () => maskOff ? "çalışmadı (eski yönteme dönüldü)" : maskOk ? "çalışıyor" : "henüz denenmedi";
 const maskFits = rx => !maskOff && pcfg.mask!==false && ((parseInt(rx,16) & 0x1FD01FFF)>>>0) === 0x1EC00E80;
 function maskCheck(out){
   if (curRx!=="MASK") return;
