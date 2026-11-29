@@ -186,7 +186,9 @@ public class CarBridge {
         });
     }
 
-    void onPermissionResult() { connect(); }
+    void onPermissionResult() { main.post(() -> { disconnect(); connect(); }); }   // izin sonradan verildiyse eski (boş) bağlantıyı bırakıp yeniden abone ol
+
+    private int retryN = 0;
 
     private void connect() {
         try {
@@ -230,6 +232,10 @@ public class CarBridge {
                 scheduleFlush();
             } catch (Throwable ignored) { }
             status(n + " araç özelliği okunuyor");
+            if (n == 0 && started && retryN++ < 30) {
+                // İzin yok ya da araç servisi henüz hazır değil: bağlantıyı bırakıp 10 sn sonra yeniden dene
+                main.postDelayed(() -> { if (started) { disconnect(); connect(); } }, 10_000);
+            } else if (n > 0) retryN = 0;
         } catch (Throwable e) {
             status("Araç verisine bağlanılamadı: " + e);
         }
