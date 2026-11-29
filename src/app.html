@@ -994,7 +994,7 @@ async function connect(all=false, auto=false){
   for (const k in stepState) delete stepState[k]; renderSteps();
   setPill("busy","Cihaz aranıyor"); setStep("pick","run","Açılan listeden IOS-Vlink ya da Android-Vlink'i seçin");
   try{
-    const filters = [{namePrefix:"IOS-Vlink"},{namePrefix:"iOS-Vlink"},{namePrefix:"Android-Vlink"},{namePrefix:"V-LINK"},{namePrefix:"vLinker"},{namePrefix:"OBD"},{namePrefix:"Vgate"},
+    const filters = [{namePrefix:"IOS-Vlink"},{namePrefix:"iOS-Vlink"},{namePrefix:"Android-Vlink"},{namePrefix:"V-LINK"},{namePrefix:"vLinker"},{namePrefix:"OBD"},{namePrefix:"Vgate"},{namePrefix:"iCar"},
       ...SERVICES.map(u=>({services:[u]}))];
     try{
       dev = auto ? navigator.bluetooth.lastDevice() : await navigator.bluetooth.requestDevice(all ? {acceptAllDevices:true, optionalServices:SERVICES} : {filters, optionalServices:SERVICES});
@@ -1073,6 +1073,7 @@ async function connect(all=false, auto=false){
       if (parseDid(r1,"491B")){ reqSuffix="1"; log("Tek-cevap modu açık ("+Math.round(ms)+" ms)"); }
       else log("Tek-cevap modu desteklenmiyor, normal modda devam");
     }
+    try{ const st = await send("STI", 1200); log("STI → "+st.replace(/\s+/g," ").slice(0,40)); }catch{}
     if (carOk) setStep("car","ok","Bağlantı tamam, Canlı sekmesine geçiliyor");
     else setStep("car","warn", "Araç cevap vermedi ("+lastR.replace(/\s+/g," ").slice(0,30)+"). Aracı açın, ekran açık olsun; bir dakika içinde kendiliğinden tekrar denenir.");
     setPill("on","Bağlı");

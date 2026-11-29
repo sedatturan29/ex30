@@ -248,6 +248,8 @@ let modT = [];   // EE83 modül sıcaklıkları
 const beN = d => { let v=0; for (const x of d) v=v*256+x; return v; };
 // Performans / Sürüş hızlandırması: sürüşte veya Performans ekranında aday/OBC kodları kısılır → ~2–3 kat hızlı okuma
 let perfMode=false, driveMode=false;
+const HOT_UNITS = new Set(["1DD01601","1DD01701"]);
+const curTx = id => { const x = pcfg.sources && pcfg.sources[id]; return x && x.tx ? String(x.tx).toUpperCase() : ""; };
 const DRIVE_FAST = new Set(["cur","volt","rpm","torque","vspd","brk0","brk1","ped"]);
 const PERF_FAST = new Set(["cur","volt","rpm","torque","vspd","brk0","brk1","w_fl","w_fr","w_rl","w_rr","ped","lacc"]);
 const OBC_ONLY = new Set(["obcT","obcTb","obcTc","obcInV","obcInA","obcOutV","obcOutKw","acV","acA","acT1","acT2","acLife","lastChW","lastChWh","gridV"]);
@@ -449,12 +451,23 @@ function parseDid(resp, did, rxA){
   }
   return null;
 }
-let curEcu = "", curCp = "", curFc = "", fcInit = false;
+let curEcu = "", curCp = "", curFc = "", fcInit = false, curRx = "";
 async function useEcu(tx, rx){
   const key=tx+"/"+rx; if (curEcu===key) return;
   if (curCp!==tx.slice(0,2)){ await send("ATCP"+tx.slice(0,2)); curCp=tx.slice(0,2); }
-  await send("ATSH"+tx.slice(2)); await send("ATCRA"+rx);
+  await send("ATSH"+tx.slice(2));
+  // Geniş alım filtresi: bilinen beş ünitenin cevap adresleri tek maskeyle geçer; ünite değişiminde yalnızca ATSH gönderilir.
+  // Maske bu adaptörde hiç çalışmazsa ünite başına ATCRA'ya dönülür.
+  if (maskFits(rx)){ if (curRx!=="MASK"){ await send("ATCF1EC00E80"); await send("ATCM1FD01FFF"); curRx="MASK"; } }
+  else if (curRx!==rx){ await send("ATCRA"+rx); curRx=rx; }
   curEcu = key;
+}
+let maskOff=false, maskOk=false, maskFails=0;
+const maskFits = rx => !maskOff && pcfg.mask!==false && ((parseInt(rx,16) & 0x1FD01FFF)>>>0) === 0x1EC00E80;
+function maskCheck(out){
+  if (curRx!=="MASK") return;
+  if (Object.values(out).some(Boolean)){ if (!maskOk) log("Geniş alım filtresi çalışıyor (ünite geçişi tek komut)"); maskOk=true; maskFails=0; return; }
+  if (!maskOk && ++maskFails>=3){ maskOff=true; curEcu=""; curRx=""; log("Geniş alım filtresi bu adaptörde çalışmadı, ünite başına filtreye dönüldü"); }
 }
 // Flow Control başlığı (ATFCSH) yalnızca çok çerçeveli (ISO-TP) ya da çoklu DID okunurken gönderilir: tek çerçeveli geçişte 1 BLE turu kazanılır
 async function ensureFc(tx){
@@ -467,7 +480,7 @@ async function ensureFc(tx){
 let hostPaused=false, loopBusy=false;
 async function startEmbedded(){
   if (!HOST || running || hostPaused || !HOST.connected()) return;
-  chW={host:true}; suffix=HOST.suffix(); curEcu=""; curCp=""; curFc=""; fcInit=false;
+  chW={host:true}; suffix=HOST.suffix(); curEcu=""; curCp=""; curFc=""; fcInit=false; curRx="";
   setPill("on","Bağlı"); $("btnConn").textContent="Kes";
   if (!logSess || logSess.src!=="obd") logStart("obd");
   loop();
@@ -475,8 +488,8 @@ async function startEmbedded(){
 // Bağlantı elle kesildiğinde araç duruyorsa otomatik yolculuk o an biter (OBD sökülüp araç kapanınca kapanmamış kalmasın)
 function endAutoIfStill(){ try{ const v = carSpeed().v ?? (lastS ? lastS.vs : null); if (trips.auto && trips.auto.lastMove && (v==null || v<=0.5) && Date.now()-trips.auto.lastMove > 5000){ log("Bağlantı kesildi, araç duruyor: otomatik yolculuk bitti"); endAuto(); } }catch{} }
 function stopEmbedded(){ endAutoIfStill(); running=false; chW=null; logStop(); setPill("","Bağlı değil"); $("btnConn").textContent="Bağlan"; }
-window.ex30Pause = async () => { hostPaused=true; running=false; while (loopBusy) await sleep(30); curEcu=""; curCp=""; curFc=""; fcInit=false; };
-window.ex30Resume = () => { hostPaused=false; curEcu=""; curCp=""; curFc=""; fcInit=false; startEmbedded(); };
+window.ex30Pause = async () => { hostPaused=true; running=false; while (loopBusy) await sleep(30); curEcu=""; curCp=""; curFc=""; fcInit=false; curRx=""; };
+window.ex30Resume = () => { hostPaused=false; curEcu=""; curCp=""; curFc=""; fcInit=false; curRx=""; startEmbedded(); };
 if (HOST){
   document.body.classList.add("embed");
   setInterval(()=>{ if (!HOST.connected()){ if (chW) stopEmbedded(); } else if (!running && !hostPaused) startEmbedded(); }, 1000);
@@ -497,7 +510,7 @@ async function connect(){
     chN.addEventListener("characteristicvaluechanged", onNotify); await chN.startNotifications();
     setPill("busy","Başlatılıyor");
     for (const c of INIT){ const r=await send(c, c==="ATZ"?4000:2000); if (c==="ATZ") await sleep(400); log(c+" → "+r.replace(/\s+/g," ")); }
-    curEcu=""; curCp=""; curFc=""; fcInit=false; await useEcu(BMS.tx, BMS.rx);
+    curEcu=""; curCp=""; curFc=""; fcInit=false; curRx=""; await useEcu(BMS.tx, BMS.rx);
     const r1 = await send("22491B1"); suffix = parseDid(r1,"491B") ? "1" : ""; log("Tek-cevap modu: "+(suffix?"açık":"kapalı"));
     setPill("on","Bağlı"); $("btnConn").textContent="Kes";
     try{ wake = await navigator.wakeLock?.request("screen"); }catch{}
@@ -590,6 +603,7 @@ async function readEcu(txA, rxA, dids){   // → {did: bayt dizisi | null}
   // Yalnızca ünitenin diğer kodları cevap verirken susan kodlar sayılır (araç uykudaysa hiçbiri atlanmaz)
   if (misses.length && Object.values(out).some(Boolean)) for (const d of misses){ const m = missMap[ek+d] || (missMap[ek+d]={n:0, skipUntil:0});
     if (++m.n>=3){ m.skipUntil = cycle+60; m.n=0; log(`${UNIT_NAMES[txA]||txA.slice(4)} ${d} cevap vermiyor, bir süre atlanacak`); } }
+  maskCheck(out);
   for (const d of new Set(dids)){ const key=(UNIT_NAMES[txA]||txA.slice(4))+" "+d; const x=didStat[key]||(didStat[key]={n:0,ok:0,bos:0,atla:0,bayt:null}); x.n++;
     if (out[d]){ x.ok++; x.bayt=out[d].length; } else if (!todoHad(ek,d)) x.atla++; else x.bos++; }
   return out;
@@ -599,38 +613,46 @@ window.ex30Multi = () => Object.fromEntries(Object.entries(multiSt).map(([k,s])=
 const srcVal = (s, b, signed) => { const st=+s.start||0, ln=Math.min(4, Math.max(1,+s.len||1)); if (b.length < st+ln) return null;   // cevap kısaysa 0 değil boş (eksik cevap sıfır gibi görünmesin)
   let v=0; for (let i=0;i<ln;i++) v=v*256+(b[st+i]??0);
   if (signed && v >= 2**(8*ln-1)) v -= 2**(8*ln); return v*(+s.scale||1) + (+s.offset||0); };
+function brakeAvg(){ const bk=[vals.brk0,vals.brk1,vals.brk2,vals.brk3].filter(x=>x!=null && isFinite(x)); vals.brake = bk.length ? bk.reduce((a,b)=>a+b,0)/bk.length : null; }
 async function loopBody(){
   while (running && chW){
     cycle++; const fast = pcfg.interval < 1000;
     // 1) Bu turda okunacaklar, ünite ünite
     const groups = new Map();   // "tx/rx" → {tx, rx, items:[{did, apply}]}
-    const add = (txA, rxA, did, apply) => { const k=txA+"/"+rxA; let g=groups.get(k); if (!g) groups.set(k, g={tx:txA, rx:rxA, items:[]}); g.items.push({did, apply}); };
+    const FS = driveMode ? DRIVE_FAST : perfMode ? PERF_FAST : null;
+    // Sıcak: ekranın gaz/fren üniteleri (VCU, şasi); ılık: ekranın diğer hızlı değerleri; yavaş: geri kalanı
+    const tier = id => !FS || !FS.has(id) ? "s" : (HOT_UNITS.has(curTx(id)) ? "h" : "w");
+    const add = (txA, rxA, did, apply, id) => { const t = tier(id), k=txA+"/"+rxA+"/"+t; let g=groups.get(k); if (!g) groups.set(k, g={tx:txA, rx:rxA, t, items:[]}); g.items.push({did, apply}); };
     for (const p of BMS_PIDS){
       const ev = effEvery(p.id, p.every);
       if (ev===0 || ((fast || p.slow || perfMode || driveMode) && cycle % ev !== 0 && vals[p.id]!=null)) continue;
-      add(BMS.tx, BMS.rx, p.did, b => { raw[p.id]=b; const v=p.f(b); vals[p.id]=isFinite(v)?v:null; });
+      add(BMS.tx, BMS.rx, p.did, b => { raw[p.id]=b; const v=p.f(b); vals[p.id]=isFinite(v)?v:null; }, p.id);
     }
     const defs = CUSTOM_KEYS.map(([k])=>[k, pcfg.sources[k]]).filter(([,s])=>s && /^[0-9A-F]{8}$/i.test(s.tx||"") && /^[0-9A-F]{8}$/i.test(s.rx||"") && /^[0-9A-F]{4}$/i.test(s.did||""));
     defs.sort((a,b)=>(a[1].tx+a[1].rx).localeCompare(b[1].tx+b[1].rx));
     for (const [k,s] of defs){
       const ev = effEvery(k, Math.max(1, +s.every||5));
       if (ev===0 || (cycle % ev !== 0 && vals[k]!=null)) continue;
-      add(s.tx.toUpperCase(), s.rx.toUpperCase(), s.did.toUpperCase(), b => { vals[k]=srcVal(s,b,!!s.signed); raw[k]=b; valT[k]=Date.now(); });
+      add(s.tx.toUpperCase(), s.rx.toUpperCase(), s.did.toUpperCase(), b => { vals[k]=srcVal(s,b,!!s.signed); raw[k]=b; valT[k]=Date.now(); }, k);
     }
     for (const e of extras){
       const ev = effEvery(e.id, Math.max(1, +e.every||3));
       if (ev===0 || (cycle % ev !== 0 && vals[e.id]!=null)) continue;
-      add(e.tx.toUpperCase(), e.rx.toUpperCase(), e.did.toUpperCase(), b => { vals[e.id]=srcVal(e,b,e.signed); raw[e.id]=b; });
+      add(e.tx.toUpperCase(), e.rx.toUpperCase(), e.did.toUpperCase(), b => { vals[e.id]=srcVal(e,b,e.signed); raw[e.id]=b; }, e.id);
     }
     // 2) Oku ve uygula
-    for (const g of groups.values()){
+    const readG = async g => { const res = await readEcu(g.tx, g.rx, g.items.map(i=>i.did)); for (const it of g.items){ const b=res[it.did]; if (b) it.apply(b); } };
+    const all=[...groups.values()], hot=all.filter(g=>g.t==="h"), rest=all.filter(g=>g.t==="w").concat(all.filter(g=>g.t==="s"));
+    // Gaz/fren tüm turu beklemesin: her gruptan önce sıcak üniteler yeniden okunur ve ekran güncellenir
+    for (const g of rest){
       if (!running) break;
-      const res = await readEcu(g.tx, g.rx, g.items.map(i=>i.did));
-      for (const it of g.items){ const b=res[it.did]; if (b) it.apply(b); }
+      if (hot.length){ for (const h of hot){ if (running) await readG(h); } brakeAvg(); sample(true); }
+      if (running) await readG(g);
     }
+    for (const h of hot){ if (running) await readG(h); }
     // 3) 12 V akü: adaptörün kendi ölçümü
     if (running && (cycle % (perfMode?60:20) === 0 || vals.v12==null)){ const m=/(\d+\.\d+)\s*V?/i.exec(await send("ATRV")); const v=m?parseFloat(m[1]):NaN; if (v>=6 && v<=16.5) vals.v12=v; }
-    const bk=[vals.brk0,vals.brk1,vals.brk2,vals.brk3].filter(x=>x!=null && isFinite(x)); vals.brake = bk.length ? bk.reduce((a,b)=>a+b,0)/bk.length : null;
+    brakeAvg();
     sample(true);
     if (pcfg.interval && !perfMode && !driveMode) await sleep(pcfg.interval); else await sleep(0);
   }
