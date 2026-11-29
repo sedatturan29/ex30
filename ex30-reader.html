@@ -3115,6 +3115,8 @@ function dvTick(){
   }
 }
 setInterval(dvTick, 300);
+// Yeni OBD turu gelince Sürüş ekranını hemen çiz (300 ms beklemeden); en fazla 20 kez/sn
+let dvSmpT=0; window.ex30OnSample = () => { if (tab!=="drive") return; const n=performance.now(); if (n-dvSmpT<50) return; dvSmpT=n; try{ dvTick(); }catch{} };
 // ---- Sıcaklık satırı ve ısınma/soğuma hızı ----
 const tempCls = (k,v) => v==null ? "" : k==="avg" ? (v<10?"cold":v>45?"hot":v>38?"warn":"") : k==="max" ? (v>45?"hot":"") : k==="cout" ? (v>65?"warn":"") : k==="motor" ? (v>110?"hot":v>90?"warn":"") : "";
 const rateRing = {avg:[], motor:[]};
@@ -3689,6 +3691,7 @@ let modT = [];   // EE83 modül sıcaklıkları
 const beN = d => { let v=0; for (const x of d) v=v*256+x; return v; };
 // Performans / Sürüş hızlandırması: sürüşte veya Performans ekranında aday/OBC kodları kısılır → ~2–3 kat hızlı okuma
 let perfMode=false, driveMode=false;
+const DRIVE_FAST = new Set(["cur","volt","rpm","torque","vspd","brk0","brk1","ped"]);
 const PERF_FAST = new Set(["cur","volt","rpm","torque","vspd","brk0","brk1","w_fl","w_fr","w_rl","w_rr","ped","lacc"]);
 const OBC_ONLY = new Set(["obcT","obcTb","obcTc","obcInV","obcInA","obcOutV","obcOutKw","acV","acA","acT1","acT2","acLife","lastChW","lastChWh","gridV"]);
 const EXP_KEYS = new Set(["mdcv","minv","mtq2","mtq3","mrpm2","mlim","mx363","mx314","mx315","mx341","h28","h29","h30","h31","h32","h33","acp","pump","pump2","fan","vlvA","vlvR","mcool","mt1","mt2","mt3","dcdcT","dcSet","socd","bsup","csocMax","csocMin","lifeDis","lifeChg","igm","csum","soh2","soh","odo","modAvg"]);
@@ -3698,7 +3701,9 @@ const effEvery = (id, ev) => {
   const mov = isMovingNow();
   if (OBC_ONLY.has(id) && mov && !isChargingNow()) return 0;   // sürüşte AC/OBC ünitesini atla
   if (perfMode) return PERF_FAST.has(id) ? 1 : (OBC_ONLY.has(id) ? Math.max(40, ev) : EXP_KEYS.has(id) ? Math.max(25, ev) : Math.max(10, ev));
-  if (driveMode || mov) return OBC_ONLY.has(id) ? Math.max(40, ev) : (EXP_KEYS.has(id) ? Math.max(20, ev) : ev);
+  // Sürüş ekranı: gaz, fren, güç ve hız her turda; diğerleri seyrek (tur kısalır, gaz/fren daha sık yenilenir)
+  if (driveMode) return DRIVE_FAST.has(id) ? 1 : (OBC_ONLY.has(id) ? Math.max(40, ev) : EXP_KEYS.has(id) ? Math.max(25, ev) : Math.max(8, ev));
+  if (mov) return OBC_ONLY.has(id) ? Math.max(40, ev) : (EXP_KEYS.has(id) ? Math.max(20, ev) : ev);
   return ev;
 };
 window.ex30Perf = on => { perfMode=!!on; };
@@ -4070,7 +4075,7 @@ async function loopBody(){
     if (running && (cycle % (perfMode?60:20) === 0 || vals.v12==null)){ const m=/(\d+\.\d+)\s*V?/i.exec(await send("ATRV")); const v=m?parseFloat(m[1]):NaN; if (v>=6 && v<=16.5) vals.v12=v; }
     const bk=[vals.brk0,vals.brk1,vals.brk2,vals.brk3].filter(x=>x!=null && isFinite(x)); vals.brake = bk.length ? bk.reduce((a,b)=>a+b,0)/bk.length : null;
     sample(true);
-    if (pcfg.interval && !perfMode) await sleep(pcfg.interval); else await sleep(0);
+    if (pcfg.interval && !perfMode && !driveMode) await sleep(pcfg.interval); else await sleep(0);
   }
 }
 
@@ -4221,10 +4226,20 @@ function brakeEst(now, vs, P){
 }
 function aaosSoc(){ const l=aaos("EV_BATTERY_LEVEL"), c=aaos("EV_CURRENT_BATTERY_CAPACITY"); return l!=null && c ? l/c*100 : null; }
 function batTemp(){ return vals.avg ?? aaos("EV_BATTERY_AVERAGE_TEMPERATURE"); }
+// Gaz/fren yenileme aralığı: ardışık iki okuma arasındaki süre (ekrandaki gecikmenin OBD payı)
+const pedL={ped:[], brk:[], last:{}, logT:0};
+function pedLat(now){
+  for (const [k,key] of [["ped","ped"],["brk0","brk"]]){ const t=valT[k]; if (!t) continue; const l=pedL.last[k];
+    if (l && t!==l){ const a=pedL[key]; a.push(t-l); if (a.length>60) a.shift(); } pedL.last[k]=t; }
+  if (now-pedL.logT > 60000 && pedL.ped.length>10 && isMovingNow()){ pedL.logT=now; const st=a=>{ const x=[...a].sort((p,q)=>p-q); return `ort ${Math.round(x.reduce((p,q)=>p+q,0)/x.length)} ms, en kötü ${Math.round(x[Math.floor(x.length*0.95)])} ms`; };
+    log(`Gaz/fren yenileme: gaz ${st(pedL.ped)}; fren ${pedL.brk.length?st(pedL.brk):"–"}; istek ort ${Math.round(avgReq())} ms (${driveMode?"Sürüş":perfMode?"Performans":"normal"} modu)`); }
+}
+window.ex30PedLat = () => { const m=a=>a.length?Math.round(a.reduce((p,q)=>p+q,0)/a.length):null; return {gaz:m(pedL.ped), fren:m(pedL.brk), istek:Math.round(avgReq())}; };
 function sample(fromLoop){
   if (REMOTE.on) return;   // veriler orta ekrandan geliyor: yolculuk, kayıt ve şarj hesabı orada yapılıyor
   const now=Date.now();
   if (fromLoop){ lastSampleT=now; speed.cyc.push(now); while (speed.cyc.length && now-speed.cyc[0]>10000) speed.cyc.shift(); }
+  if (fromLoop){ pedLat(now); try{ HOST && window.parent.ex30OnSample && window.parent.ex30OnSample(); }catch{} }
   // OBD bağlıyken batarya gücü BMS'den (daha hassas); bağlı değilken eski OBD değerleri değil aracın kendi verisi kullanılır
   const obdP = running && vals.volt!=null && vals.cur!=null;
   // Güç: aracın kendi değeri taze (<2,5 sn) ise o (saniyede onlarca ölçüm, zaman damgalı); değilse BMS (V×I, ~1,6 sn'de bir). İki kaynağın enerji toplamı kayıtlarda %1 içinde aynı.

@@ -3112,6 +3112,8 @@ function dvTick(){
   }
 }
 setInterval(dvTick, 300);
+// Yeni OBD turu gelince Sürüş ekranını hemen çiz (300 ms beklemeden); en fazla 20 kez/sn
+let dvSmpT=0; window.ex30OnSample = () => { if (tab!=="drive") return; const n=performance.now(); if (n-dvSmpT<50) return; dvSmpT=n; try{ dvTick(); }catch{} };
 // ---- Sıcaklık satırı ve ısınma/soğuma hızı ----
 const tempCls = (k,v) => v==null ? "" : k==="avg" ? (v<10?"cold":v>45?"hot":v>38?"warn":"") : k==="max" ? (v>45?"hot":"") : k==="cout" ? (v>65?"warn":"") : k==="motor" ? (v>110?"hot":v>90?"warn":"") : "";
 const rateRing = {avg:[], motor:[]};
