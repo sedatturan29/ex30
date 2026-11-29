@@ -886,7 +886,7 @@ function saveSessions(now){
 // =====================================================================
 //  BLE ELM327 taşıma
 // =====================================================================
-let dev=null, chW=null, chN=null, buf="", waiter=null, busy=Promise.resolve(), wake=null, manual=false;
+let extraN=[]; let dev=null, chW=null, chN=null, buf="", waiter=null, busy=Promise.resolve(), wake=null, manual=false;
 // Yazma biçimi: önce hızlı onaysız yazma denenir; Bluetooth yığını düşürürse el sıkışma onaylı yazmaya geçer ve hatırlar
 let writeAck = store.get("bleWriteAck2", false);
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -1019,18 +1019,22 @@ async function connect(all=false, auto=false){
     for (const sv of SERVICES){
       let svc; try{ svc = await gatt.getPrimaryService(sv); }catch{ continue; }
       seen.push(String(svc.uuid).slice(0,8));
-      let w=null,n=null;
-      for (const c of await svc.getCharacteristics()){
-        if (!n && (c.properties.notify||c.properties.indicate)) n=c;
+      let w=null,n=null; const cs=await svc.getCharacteristics(), nots=[];
+      log("Kanallar: "+cs.map(c=>String(c.uuid).slice(4,8)+"("+["read","write","writeWithoutResponse","notify","indicate"].filter(k=>c.properties[k]).map(k=>({read:"r",write:"w",writeWithoutResponse:"wn",notify:"n",indicate:"i"})[k]).join("")+")").join(" "));
+      for (const c of cs){
+        if (c.properties.notify||c.properties.indicate) nots.push(c);
         if (!w && (c.properties.write||c.properties.writeWithoutResponse)) w=c;
       }
-      if (w && n){ chW=w; chN=n; break; }
+      // Bazı adaptörlerde yazma kanalı da bildirim verir; cihazın listeleme sırası değişebilir. Yazma kanalından farklı olanı tercih et, diğerlerini de dinle.
+      n = nots.find(c=>c!==w) || nots[0] || null;
+      if (w && n){ chW=w; chN=n; extraN = nots.filter(c=>c!==n); break; }
     }
     if (!chW||!chN) throw Object.assign(new Error(seen.length ? "Servis var ama yazma/okuma kanalı yok ("+seen.join(", ")+")" : "Bilinen OBD servisi yok. Bu cihaz BLE OBD adaptörü olmayabilir."), {step:"svc"});
     setStep("svc","ok", String(chW.service.uuid).slice(0,8));
     setStep("notify","run");
     chN.addEventListener("characteristicvaluechanged", onNotify);
     try{ await chN.startNotifications(); }catch(e){ throw Object.assign(new Error("Bildirimler açılamadı: "+e.message), {step:"notify"}); }
+    for (const c of extraN){ try{ c.addEventListener("characteristicvaluechanged", onNotify); await c.startNotifications(); log("Ek bildirim kanalı açıldı: "+String(c.uuid).slice(4,8)); }catch(e){ log("Ek bildirim kanalı açılamadı: "+e.message); } }
     setStep("notify","ok");
     log("Bağlandı: "+(dev.name||"OBD"));
     setPill("busy","Başlatılıyor"); setStep("elm","run","Adaptör ayarlanıyor");
