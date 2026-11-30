@@ -3078,8 +3078,17 @@ const DV_CELLS = [
   ["grade","Eğim",                s=>[s.grade==null?"–":(Math.abs(s.grade)<0.8?"":s.grade>0?"↗ ":"↘ ")+"%"+f1(Math.abs(s.grade),1), "", s.grade==null?"":s.grade>=3?"warn":s.grade<=-3?"cold":"",
     s.grade==null?"Eğim · hareket edince":Math.abs(s.grade)<0.8?"Eğim · düz yol":s.grade>0?"Eğim · yokuş yukarı":"Eğim · yokuş aşağı"]],
   ["slip", "Patinaj (arka − ön)", s=>[s.slip==null?"–":(s.slip>0?"+":"")+f1(s.slip,1), "km/s", s.slip!=null&&Math.abs(s.slip)>=3?"warn":""]],
+  ["rngw", "Menzil (WLTP)",       s=>{ const k=dvKwh(s); return [k!=null?f1(k*100/WLTP_CONS,0):"–", "km", "", "Menzil · WLTP tüketimiyle ("+String(WLTP_CONS).replace(".",",")+" kWh/100 km)"]; }],
+  ["rngv", "Menzil (ort. hız)",   s=>{ const k=dvKwh(s), j=s.jt, v = j && j.min>=3 && j.km>0.5 ? j.km/(j.min/60) : null;
+    if (k==null || v==null) return ["–","km","", "Menzil · yolculuğun ortalama hızına göre (3 dk sürüşten sonra)"];
+    const c=consAt(v); return [f1(k*100/c,0), "km", "", `Menzil · ort. ${f1(v,0)} km/s hızda ≈ ${f1(c,1)} kWh/100 km`]; }],
   ["tire", "Lastikler (psi)",     null],
 ];
+// EX30 Single Motor Extended Range: WLTP 476 km, kullanılabilir ~64 kWh → batarya tarafında ~13,45 kWh/100 km (WLTP ortalama hızı ~46,5 km/s).
+// Başka hızda tüketim: WLTP + (hava direnci farkı)/verim. Bu model 30.11'deki soğuk havada 74 km/s'lik sürüşün düz yol karşılığını (~16,4) tutturdu.
+const WLTP_CONS = 13.45;
+const consAt = v => { const F = x => 0.5*1.2*0.28*2.25*(x/3.6)**2; return Math.max(11, WLTP_CONS + (F(v)-F(46.5))*100000/3.6e6/0.88); };
+const dvKwh = s => s.kwhLeft ?? (s.socAny!=null && (s.kwhCap ?? cfg.capNew) ? s.socAny/100*(s.kwhCap ?? cfg.capNew) : null);
 // Yolculuk bandı: ilk satırdan sonra, tüm genişlikte. Süren otomatik yolculuk; yoksa son yolculuk.
 // Sıcaklık kutuları: üst satırda Batarya, Soğutma suyu, Motor, En sıcak hücre; alt satırda Güç devresi, Kabin, Dış + 2 ısınma/soğuma göstergesi
 const DV_TEMPS = [["avg","Batarya"],["cin","Soğutma suyu"],["motor","Motor"],["max","En sıcak hücre"],["cout","Güç devresi"],["cab","Kabin"],["out","Dış"]];
