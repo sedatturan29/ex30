@@ -913,6 +913,11 @@ function send(cmd, timeout=3000){
   busy = p.catch(()=>{});
   return p;
 }
+// OBD okuma önceliği: telefonda açık sekme ya da araç ekranında (Android Auto / EX30 Sürüş) açık sayfa
+let carPage=null;
+function applyReadMode(){ try{ if (!panelWin) return; const d = tab==="drive" || carPage==="drive", p = !d && (tab==="perf" || carPage==="perf");
+  panelWin.ex30Perf && panelWin.ex30Perf(p); panelWin.ex30Drive && panelWin.ex30Drive(d); }catch{} }
+window.ex30CarPage = p => { carPage = p || null; applyReadMode(); };
 // ----- Bağlantı ekranı: ortam kontrolleri ve adım adım bağlantı -----
 const STEPS = [
   ["pick","Cihaz seçildi"],["gatt","Bluetooth bağlantısı kuruldu"],["svc","OBD servisi bulundu"],
@@ -1203,7 +1208,7 @@ const r2 = v => v==null||!isFinite(v) ? null : Math.round(v*100)/100;
 let panelWin = null, lastPanelFeed = 0;
 async function restoreBms(){ if (!chW) return; for (const c of ["ATCP1D","ATSHD01635","ATCRA1EC6AE80","ATFCSH1DD01635"]) await send(c); }
 window.EX30_HOST = {
-  register(w){ panelWin = w; setTimeout(()=>{ try{ while (evPre.length) panelWin.ex30Ev(evPre.shift(),"uygulama"); }catch{} }, 0); stopPolling(); try{ w.ex30Perf && w.ex30Perf(tab==="perf"); w.ex30Drive && w.ex30Drive(tab==="drive"); }catch{} },
+  register(w){ panelWin = w; setTimeout(()=>{ try{ while (evPre.length) panelWin.ex30Ev(evPre.shift(),"uygulama"); }catch{} }, 0); stopPolling(); try{ applyReadMode(); }catch{} },
   connected: () => !!chW,
   send: (c, t) => send(c, t),
   suffix: () => reqSuffix,
@@ -1562,9 +1567,6 @@ const TESTS = [
      const now=Date.now(), ks=Object.keys(cv.v), sh=x=>{ const t=JSON.stringify(x); return t.length>90?t.slice(0,90)+"…":t; };
      const kat=cv.v["_OZELLIK_KATALOG@0"]; const ln=ks.filter(k=>/TIRE|^0x/.test(k)).sort().map(k=>`${k} = ${sh(cv.v[k])} (${Math.round((now-(cv.t[k]||0))/1000)} sn önce)`);
      return `Toplam ${ks.length} özellik. Lastik ve bilinmeyen özellikler:\n`+(ln.length?ln.join("\n"):"yok")+`\n\nAracın özellik kataloğu (ad [bölge:sonuç]; hata varsa değer okunamamıştır):\n`+(kat||"gelmedi (orta ekranda uygulamayı yeniden aç)")+`\n\nTüm adlar: `+ks.map(k=>k.split("@")[0]).filter((x,j,a)=>a.indexOf(x)===j).sort().join(", "); }},
-  {id:"klima", t:"Klima kapalı / açık", why:"Klima basıncı ve 5 klima sıcaklığının hangi kod olduğunu ayırmak.",
-   how:["İki uygulama adaptöre aynı anda bağlanamaz; bu yüzden peş peşe yap, araç dururken ve klima ayarı değişmeden.","Car Scanner'da 'All sensors' listesini paylaş (bu sabahki gibi) ve saati not et.","Car Scanner'ı kapat, hemen EX30 Reader'da bu adımda Ölç'e bas (1 dakika içinde).","Klimayı aç (soğutma), 2 dk bekle ve iki adımı tekrarla.","Paylaştığın Car Scanner listelerini Claude'a gönder."],
-   read:tsList(TV,["413A","4A28","4A29","4A30","4A31","4A32","4A33","4A34","D901","D911","D912","D913","D922","D923","E349","E34A"]), n:2, ms:1500},
   {id:"acsarj", t:"AC şarj", why:"Şebeke gerilimi, OBC akımı, pilot sinyali ve soket sıcaklıklarını kesinleştirmek.",
    how:["AC şarj başlayınca Ölç'e bas.","10 dakika sonra tekrar Ölç'e bas.","Car Scanner'daki şebeke gerilimi, şebeke akımı, pilot % ve OBC A akımını nota yaz (uygunsa)."],
    read:tsList(TC,["EE00","EE02","EE04","EE06","EE07","EE09","EE0A","EE0B","EE0C","EE0D","EE0E","EE0F","EE11","EE12","EE13","EE17","EE18","EE19","EE1A","EE1B","EE1C","EE1F","EE22","EE24","EE28","EE2A","EE2D","EE2F","EE30","EE31","EE32","EE50","EE51","EE62","EE65","EE66","EE67","EE68","EE69","EE6A","EE6B","EE6C","EE6D","EE71","EE72","EE73","EE74","EE75","EE76","EE77","EE78","EE79","EE7A","EEE0","EEE1","EEE2"])
@@ -3197,7 +3199,7 @@ function goTab(t){ tab=t;
   if (t==="drive"){ ensurePanel(); setTimeout(()=>{ dvSize(); dvTick(); }, 0); }
   if (t==="perf"){ setTimeout(()=>{ dvSize("pv"); pfTick(); }, 0); }
   if (t==="perf") ensurePanel();
-  try{ panelWin && panelWin.ex30Perf && panelWin.ex30Perf(t==="perf"); panelWin && panelWin.ex30Drive && panelWin.ex30Drive(t==="drive"); }catch{}
+  applyReadMode();
   document.body.classList.toggle("panelmode", t==="panel");
   if (t==="panel"){ ensurePanel(); sizePanel(); }
   for (const x of document.querySelectorAll("nav button")) x.classList.toggle("act", x.dataset.tab===t);

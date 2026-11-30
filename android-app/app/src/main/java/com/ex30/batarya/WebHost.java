@@ -82,7 +82,16 @@ final class WebHost {
     }
 
     /** Android Auto oturumu kapandı. Bağlantı sürüyorsa okumaya devam edilir (araç kapanınca biter). */
+    /** Araç ekranında (Android Auto / orta ekran EX30 Sürüş) hangi sayfa açık: OBD okuma önceliği buna göre ayarlanır. */
+    static void carPage(String p) {
+        WebHost w = inst;
+        if (w == null) return;
+        final String js = "window.ex30CarPage&&ex30CarPage(" + (p == null ? "null" : org.json.JSONObject.quote(p)) + ")";
+        w.h.post(() -> w.web.evaluateJavascript(js, null));
+    }
+
     static void onCarStop() {
+        carPage(null);
         carSession = false;
         autoReq = false;
         maybeRelease();

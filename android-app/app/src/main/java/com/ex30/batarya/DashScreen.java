@@ -79,8 +79,8 @@ public class DashScreen extends Screen {
         super(ctx);
         try { ctx.getCarService(AppManager.class).setSurfaceCallback(cb); } catch (Throwable ignored) { }
         getLifecycle().addObserver((LifecycleEventObserver) (s, e) -> {
-            if (e == Lifecycle.Event.ON_START) { h.removeCallbacks(tick); h.post(tick); }
-            else if (e == Lifecycle.Event.ON_STOP) h.removeCallbacks(tick);
+            if (e == Lifecycle.Event.ON_START) { h.removeCallbacks(tick); h.post(tick); WebHost.carPage(page); }
+            else if (e == Lifecycle.Event.ON_STOP) { h.removeCallbacks(tick); WebHost.carPage(null); }
             else if (e == Lifecycle.Event.ON_DESTROY) detach();
         });
     }
@@ -133,6 +133,7 @@ public class DashScreen extends Screen {
 
     void show(String p) {
         page = p;
+        WebHost.carPage(p);
         if (mirror == null) return;
         applyFollow();
         if (!"follow".equals(p)) mirror.evaluateJavascript("goTab('" + p + "');window.scrollTo(0,0)", null);
