@@ -73,6 +73,9 @@ final class WebHost {
     }
 
     /** Uygulamaya (yeniden) tıklandı ya da ekran öne geldi: bağlantı düzenini hemen yeniden kontrol et. */
+    /** EX30 Surus (arac uygulama ekrani) su an gorunur mu */
+    static volatile boolean carVisible = false;
+
     static void onCarShow() {
         WebHost w = inst;
         if (w != null) w.h.post(() -> w.web.evaluateJavascript("window.ex30Open&&ex30Open()", null));

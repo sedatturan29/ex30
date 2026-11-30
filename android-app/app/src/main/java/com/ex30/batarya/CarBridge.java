@@ -129,6 +129,22 @@ public class CarBridge {
         if (a instanceof MainActivity) ((MainActivity) a).openDriveScreen();
     }
 
+    /** Arac durup surus kisitlamasi kalkinca: EX30 Surus'e kendiliginden gecildiyse ve o ekran ondeyse tam uygulamaya geri don. */
+    private void backToFull() {
+        if (!MainActivity.autoDrive) return;
+        main.postDelayed(() -> {
+            try {
+                if (!MainActivity.autoDrive || !WebHost.carVisible || uxMgr == null) return;
+                Object cur = uxMgr.getClass().getMethod("getCurrentCarUxRestrictions").invoke(uxMgr);
+                if (isUxRestricted(cur)) return;
+                MainActivity.autoDrive = false;
+                android.content.Intent i = new android.content.Intent(ctx, MainActivity.class);
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                ctx.startActivity(i);
+            } catch (Throwable ignored) { }
+        }, 1500);
+    }
+
     private void hookUx() {
         try {
             if (car == null) return;
@@ -136,8 +152,9 @@ public class CarBridge {
             if (uxMgr == null) return;
             Class<?> lCls = Class.forName("android.car.drivingstate.CarUxRestrictionsManager$OnUxRestrictionsChangedListener");
             uxListener = java.lang.reflect.Proxy.newProxyInstance(lCls.getClassLoader(), new Class<?>[]{lCls}, (p, m, args) -> {
-                if ("onUxRestrictionsChanged".equals(m.getName()) && args != null && args.length > 0 && isUxRestricted(args[0])) {
-                    triggerDrive();
+                if ("onUxRestrictionsChanged".equals(m.getName()) && args != null && args.length > 0) {
+                    if (isUxRestricted(args[0])) triggerDrive();
+                    else backToFull();
                 }
                 return null;
             });
