@@ -865,7 +865,7 @@ const store = {
   set(k,v){ if (/mirror/.test(location.hash) || window.ex30Replay) return; try{ syncBump(k,v); localStorage.setItem("ex30."+k, JSON.stringify(v)); }catch{} }
 };
 // Eşitlenen ayarlar değişince zaman damgası (telefon ↔ orta ekran: yeni olan kazanır)
-const SYNC_KEYS = ["cfg","panel","tg","panelExtras","units"];
+const SYNC_KEYS = ["cfg","panel","tg","panelExtras","units","stations"];
 function syncBump(k, v){ if (!SYNC_KEYS.includes(k)) return; if (window.__cfgApplied) throw 0;   // alınan ayarlar yenilemeden önce eskisiyle ezilmesin
   const nm=x=>{ try{ const o=JSON.parse(JSON.stringify(x)); if (o && typeof o==="object") delete o.last; return JSON.stringify(o); }catch{ return ""; } };
   let ov=null; try{ ov=JSON.parse(localStorage.getItem("ex30."+k)); }catch{} if (nm(ov)!==nm(v)) localStorage.setItem("ex30.syncT", String(Date.now())); }
@@ -2273,9 +2273,35 @@ function renderJournal(list){
   }
   $("cjList").innerHTML = html;
 }
+// Şarj istasyonu hazır ayarları: ad + AC ve DC kWh fiyatı (telefon ve orta ekran arasında eşitlenir)
+const stations = () => { const a=store.get("stations",[]); return Array.isArray(a)?a:[]; };
+const saveStations = a => store.set("stations", a);   // eşitlenen anahtar: değişince orta ekran/telefon da alır
+const isDc = s => { try{ return summarize(s).peakIn > 22; }catch{ return false; } };
+const stPrice = (st, s) => { const dc=isDc(s); return dc ? (st.dc ?? st.ac) : (st.ac ?? st.dc); };
+function stEditor(){
+  const v = n => n==null ? "" : String(n).replace(".",",");
+  return `<details class="st-ed"><summary>İstasyonları düzenle</summary>
+    ${stations().map((st,i)=>`<div class="row" data-st="${i}">
+      <input data-sf="n" value="${String(st.n).replace(/"/g,"&quot;")}" style="width:130px">
+      <label>AC <input inputmode="decimal" data-sf="ac" value="${v(st.ac)}" style="width:60px"></label>
+      <label>DC <input inputmode="decimal" data-sf="dc" value="${v(st.dc)}" style="width:60px"></label> TL/kWh
+      <button class="sec mini" data-stsave="${i}">Kaydet</button><button class="sec mini" data-stdel="${i}">Sil</button></div>`).join("")}
+    <div class="row" data-st="new"><input data-sf="n" placeholder="İstasyon adı" style="width:130px">
+      <label>AC <input inputmode="decimal" data-sf="ac" placeholder="ör. 9,9" style="width:60px"></label>
+      <label>DC <input inputmode="decimal" data-sf="dc" placeholder="ör. 14,5" style="width:60px"></label> TL/kWh
+      <button class="sec mini" data-stsave="new">Ekle</button></div>
+    <p class="note" style="margin:4px 0 0">Fiyat değişince buradan güncelle; yeni seçimlerde geçerli olur, eski şarjların fiyatı değişmez.</p></details>`;
+}
+function stSave(key){
+  const row=document.querySelector(`[data-st="${key}"]`); if (!row) return;
+  const g=f=>{ let r=(row.querySelector(`[data-sf="${f}"]`).value||"").trim(); if (f==="n") return r.slice(0,40); if (r.includes(",")) r=r.replace(/\./g,"").replace(",","."); const x=parseFloat(r); return r===""||!(x>0&&x<200) ? null : Math.round(x*100)/100; };
+  const st={n:g("n"), ac:g("ac"), dc:g("dc")}; if (!st.n || (st.ac==null && st.dc==null)) { alert("İstasyon adı ve en az bir fiyat gerekli"); return; }
+  const a=stations(); if (key==="new") a.push(st); else a[+key]=st; a.sort((p,q)=>p.n.localeCompare(q.n,"tr")); saveStations(a); renderCharge();
+}
 function cjEditor(s, x){
   const v = n => n==null ? "" : String(n).replace(".",",");
   return `<div class="cj-ed" data-ed="${s.id}">
+    ${stations().length?`<div class="row"><label>İstasyon <select data-stpick="${s.id}"><option value="">seç…</option>${stations().map((st,i)=>`<option value="${i}" ${s.meta.note===st.n?"selected":""}>${st.n} · ${fmt(stPrice(st,s),2)} TL (${isDc(s)?"DC":"AC"})</option>`).join("")}</select></label></div>`:""}
     <div class="row">
       <label>İstasyonun verdiği <input inputmode="decimal" data-f="gridKwh" value="${v(s.meta.gridKwh)}" placeholder="${fmt(s.eIn*1.07,1)}"> kWh</label>
       <label>kWh fiyatı <input inputmode="decimal" data-f="price" value="${v(s.meta.price)}" placeholder="${v(store.get("lastPrice",null))||"ör. 12,50"}"> TL</label>
@@ -2290,6 +2316,7 @@ function cjEditor(s, x){
       ${x.cost!=null&&x.m.dSoc>0?`<b>Şarj yüzdesi başına</b><span>${tl(x.cost/x.m.dSoc)}</span>`:""}
       ${x.tlKm!=null?`<b>Km başına</b><span>${tlKr(x.tlKm)} · ${fmt(x.tlKm*100,0)} TL/100 km · bu şarjla yaklaşık ${fmt(s.eIn/avgCons().kwhKm,0)} km</span>`:""}
     </div>
+    ${stEditor()}
     <div class="row"><button class="sec mini" data-cjcurve="${s.id}">Eğriyi göster</button><button class="sec mini" data-csv="${s.id}">CSV</button><button class="sec mini" data-del="${s.id}">Sil</button></div>
   </div>`;
 }
@@ -3317,8 +3344,15 @@ $("chgAuto").checked = cfg.chgAuto;
 $("chgAuto").onchange = () => { cfg.chgAuto=$("chgAuto").checked; saveCfg(); };
 $("chgBtn").onclick = () => active.charge ? stopSession("charge") : startSession("charge", {auto:false});
 $("chgPick").onchange = () => renderCharge();
+$("cjList").addEventListener("change", e => {
+  const sp=e.target.closest("[data-stpick]"); if (!sp || sp.value==="") return;
+  const s=sessions.find(x=>x.id===sp.dataset.stpick), st=stations()[+sp.value], ed=document.querySelector(`[data-ed="${sp.dataset.stpick}"]`); if (!s||!st||!ed) return;
+  const p=stPrice(st,s); ed.querySelector('[data-f="price"]').value = p!=null ? String(p).replace(".",",") : ""; ed.querySelector('[data-f="note"]').value = st.n;
+});
 $("cjList").addEventListener("click", e => {
   const sv=e.target.closest("[data-cjsave]"); if (sv){ cjSave(sv.dataset.cjsave); return; }
+  const ss2=e.target.closest("[data-stsave]"); if (ss2){ stSave(ss2.dataset.stsave); return; }
+  const sd=e.target.closest("[data-stdel]"); if (sd){ const a=stations(); const st=a[+sd.dataset.stdel]; if (st && confirm(st.n+" silinsin mi?")){ a.splice(+sd.dataset.stdel,1); saveStations(a); renderCharge(); } return; }
   const cv=e.target.closest("[data-cjcurve]"); if (cv){ $("chgPick").value=cv.dataset.cjcurve; renderCharge(); $("chgChartCard").scrollIntoView({behavior:"smooth"}); return; }
   if (e.target.closest(".cj-ed")) return;
   const r=e.target.closest("[data-cj]"); if (r){ cjOpen = cjOpen===r.dataset.cj ? null : r.dataset.cj; renderCharge(); }
