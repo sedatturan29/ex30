@@ -891,6 +891,9 @@ function onNotify(e){
   buf += dec.decode(e.target.value);
   if (buf.includes(">") && waiter){ const r = buf.replace(/>/g,"").trim(); buf=""; const w=waiter; waiter=null; w(r); }
 }
+// Komut yollamadan geç gelen cevabı bekle (boş satır yollamak son komutu tekrarlatır, onu istemiyoruz)
+function waitLate(ms){ return new Promise(res=>{ if (buf.includes(">")){ const r=buf.replace(/>/g,"").trim(); buf=""; res(r); return; }
+  const t=setTimeout(()=>{ waiter=null; res(""); }, ms); waiter=r=>{ clearTimeout(t); res(r); }; }); }
 function send(cmd, timeout=3000){
   const p = busy.then(()=>new Promise(async res=>{
     if (!chW){ res("NOT CONNECTED"); return; }
@@ -1049,7 +1052,7 @@ async function connect(all=false, auto=false){
       const cmd = attempt===0 ? "ATI" : attempt%2 ? "ATWS" : "ATZ";
       const t0=performance.now(); elmId = await send(cmd, attempt===0 ? 1500 : 3000);
       tries.push(cmd+"→"+(elmId.replace(/\s+/g," ").slice(0,24)||"boş")+" "+Math.round(performance.now()-t0)+"ms"); log(cmd+" → "+elmId.replace(/\s+/g," "));
-      if (attempt===0 && /ELM|v\d/i.test(elmId)){ await send("ATD", 1500); break; }
+      if (attempt===0 && /ELM|v\d/i.test(elmId)){ const t1=performance.now(), rd=await send("ATD", 3000); log("ATD → "+rd.replace(/\s+/g," ")+" ("+Math.round(performance.now()-t1)+" ms)"); break; }
       if (!/ELM|OK|v\d/i.test(elmId)){ const r=await send("ATI", 1500); if (/ELM|v\d/i.test(r)) elmId=r; else await sleep(300); }
     }
     log("Adaptör el sıkışması "+Math.round(performance.now()-tH)+" ms: "+tries.join(", "));
@@ -1061,7 +1064,17 @@ async function connect(all=false, auto=false){
     }
     store.set("bleWriteAck2", writeAck);
     await sleep(300);
-    for (const c of INIT.slice(1)){ let r = await send(c, 2000); if (/TIMEOUT/.test(r)) r = await send(c, 2500); log(c+" → "+r.replace(/\s+/g," ")); }
+    // Ayar komutları: cevap geç gelirse aynı komutu hemen tekrar yollamak adaptörü keser ("STOPPED");
+    // önce geç gelen cevabı bekle, STOPPED gelirse kısa bekleyip bir kez daha dene. Çoğu başarısızsa adaptörü sıfırlayıp baştan al.
+    const initRun = async () => { let bad=0;
+      for (const c of INIT.slice(1)){ const t1=performance.now(); let r = await send(c, 3500);
+        if (/TIMEOUT/.test(r)){ r = "(geç) "+await waitLate(2000); }
+        if (/STOPPED|TIMEOUT|^\(geç\) *$/.test(r)){ await sleep(400); r = await send(c, 3500); }
+        if (/STOPPED|TIMEOUT|NOT CONNECTED/.test(r)) bad++;
+        log(c+" → "+r.replace(/\s+/g," ")+" ("+Math.round(performance.now()-t1)+" ms)"); }
+      return bad; };
+    let bad = await initRun();
+    if (bad > 2 && chW){ log("Adaptör ayarları tutmadı ("+bad+" komut); adaptör sıfırlanıyor (ATZ)"); await sleep(500); const rz=await send("ATZ", 4000); log("ATZ → "+rz.replace(/\s+/g," ")); await sleep(1000); bad = await initRun(); }
     setStep("elm","ok", (elmId.match(/ELM\S*\s*v?[\d.]+/i)||[elmId.replace(/\s+/g," ").slice(0,30)])[0]);
     setStep("car","run","Batarya sıcaklığı isteniyor");
     let carOk=false, lastR="";
