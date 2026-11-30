@@ -244,9 +244,11 @@ public class CarBridge {
             try {
                 JSONObject o = new JSONObject();
                 o.put("id", -1); o.put("name", "_OZELLIK_KATALOG"); o.put("area", 0); o.put("value", cat.toString());
-                String j = o.toString();
+                final String j = o.toString();
                 synchronized (batch) { if (batch.length() > 0) batch.append(','); batch.append(j); sendLink(j, "_OZELLIK_KATALOG@0"); }
                 scheduleFlush();
+                // telefon sonradan bağlanırsa da alsın diye katalog birkaç kez yeniden yollanır
+                for (long d : new long[]{30_000, 120_000, 600_000}) main.postDelayed(() -> { if (started) sendLink(j, "_OZELLIK_KATALOG@0"); }, d);
             } catch (Throwable ignored) { }
             status(n + " araç özelliği okunuyor");
             if (n == 0 && started && retryN++ < 30) {
