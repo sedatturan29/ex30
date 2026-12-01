@@ -448,6 +448,7 @@ function parseDid(resp, did, rxA){
     if (p && p.slice(0,6)==="62"+did){ const b=[]; for (let k=6;k+1<p.length;k+=2) b.push(parseInt(p.slice(k,k+2),16)); if (b.length) return b; } }
   for (const raw of resp.toUpperCase().split(/[\r\n]+/)){
     const ln = raw.replace(/[^0-9A-F]/g,""), key="62"+did, i=ln.indexOf(key); if (i<0) continue;
+    if (rxA && /^(1E|18)[0-9A-F]{6}/.test(ln) && !ln.startsWith(rxA)) continue;   // başka ünitenin çerçevesi (geniş alım filtresi açıkken)
     let hex = ln.slice(i+key.length);
     if (i>=2){ const n=(parseInt(ln.slice(i-2,i),16)&0x0F)-3; if (n>0 && n*2<=hex.length) hex=hex.slice(0,n*2); }
     const b=[]; for (let k=0;k+1<hex.length;k+=2) b.push(parseInt(hex.slice(k,k+2),16));
@@ -462,17 +463,29 @@ async function useEcu(tx, rx){
   await send("ATSH"+tx.slice(2));
   // Geniş alım filtresi: bilinen beş ünitenin cevap adresleri tek maskeyle geçer; ünite değişiminde yalnızca ATSH gönderilir.
   // Maske bu adaptörde hiç çalışmazsa ünite başına ATCRA'ya dönülür.
-  if (maskFits(rx)){ if (curRx!=="MASK"){ await send("ATCF1EC00E80"); await send("ATCM1FD01FFF"); curRx="MASK"; } }
-  else if (curRx!==rx){ await send("ATCRA"+rx); curRx=rx; }
+  if (maskFits(rx) && curRx!=="MASK"){
+    const r1=await send("ATCF1EC00E80"), r2=await send("ATCM1FD01FFF");
+    if (/\?|ERROR/.test(r1+r2)){ maskOff=true; log("Adaptör geniş alım filtresini kabul etmedi ("+(r1+" "+r2).replace(/\s+/g," ").trim()+"), ünite başına filtre kullanılıyor"); }
+    else curRx="MASK";
+  }
+  if (!(curRx==="MASK" && maskFits(rx)) && curRx!==rx){ await send("ATCRA"+rx); curRx=rx; }
   curEcu = key;
 }
-let maskOff=false, maskOk=false, maskFails=0;
+let maskOff=false, maskOk=false, maskFails=0, maskTrial=0;
 window.ex30Mask = () => maskOff ? "çalışmadı (eski yönteme dönüldü)" : maskOk ? "çalışıyor" : "henüz denenmedi";
 const maskFits = rx => !maskOff && pcfg.mask!==false && ((parseInt(rx,16) & 0x1FD01FFF)>>>0) === 0x1EC00E80;
+// Maskeyle hiç cevap gelmezse önce ünite başına filtreyle karşılaştırılır: orada cevap gelirse maske bozuktur (kapalı kalır),
+// orada da gelmezse araç uykudadır (maske suçlu değil, geri açılır)
 function maskCheck(out){
-  if (curRx!=="MASK") return;
-  if (Object.values(out).some(Boolean)){ if (!maskOk) log("Geniş alım filtresi çalışıyor (ünite geçişi tek komut)"); maskOk=true; maskFails=0; return; }
-  if (!maskOk && ++maskFails>=3){ maskOff=true; curEcu=""; curRx=""; log("Geniş alım filtresi bu adaptörde çalışmadı, ünite başına filtreye dönüldü"); }
+  const got = Object.values(out).some(Boolean);
+  if (curRx==="MASK"){
+    if (got){ if (!maskOk) log("Geniş alım filtresi çalışıyor (ünite geçişi tek komut)"); maskOk=true; maskFails=0; return; }
+    if (!maskOk && ++maskFails>=3){ maskOff=true; maskTrial=1; curEcu=""; curRx=""; }
+    return;
+  }
+  if (!maskTrial) return;
+  if (got){ maskTrial=0; log("Geniş alım filtresi bu adaptörde çalışmadı, ünite başına filtreye dönüldü"); return; }
+  if (++maskTrial>3){ maskTrial=0; maskOff=false; maskFails=0; curEcu=""; }
 }
 // Flow Control başlığı (ATFCSH) yalnızca çok çerçeveli (ISO-TP) ya da çoklu DID okunurken gönderilir: tek çerçeveli geçişte 1 BLE turu kazanılır
 async function ensureFc(tx){
@@ -485,7 +498,7 @@ async function ensureFc(tx){
 let hostPaused=false, loopBusy=false;
 async function startEmbedded(){
   if (!HOST || running || hostPaused || !HOST.connected()) return;
-  chW={host:true}; suffix=HOST.suffix(); curEcu=""; curCp=""; curFc=""; fcInit=false; curRx="";
+  chW={host:true}; suffix=HOST.suffix(); curEcu=""; curCp=""; curFc=""; fcInit=false; curRx=""; maskOff=false; maskOk=false; maskFails=0; maskTrial=0;
   setPill("on","Bağlı"); $("btnConn").textContent="Kes";
   if (!logSess || logSess.src!=="obd") logStart("obd");
   loop();

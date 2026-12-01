@@ -3,7 +3,7 @@ const fs = require("fs"), path = require("path");
 const read = f => fs.readFileSync(path.join(__dirname, "..", "src", f), "utf8");
 // "function ad(" ya da "const ad =" ile başlayan tanımı, ilk satırdaki girintiye göre bitişine kadar alır
 function grab(src, name){
-  let i = src.search(new RegExp("^(?:function " + name + "\\(|const " + name + " *=)", "m"));
+  let i = src.search(new RegExp("^(?:(?:async )?function " + name + "\\(|const " + name + " *=)", "m"));
   if (i < 0) return null;
   // tek satırlık tanım (parantezleri satır içinde kapanan) → o satır
   const eol = src.indexOf("\n", i), line = src.slice(i, eol < 0 ? src.length : eol);

@@ -894,6 +894,21 @@ function onNotify(e){
   buf += dec.decode(e.target.value);
   if (buf.includes(">") && waiter){ const r = buf.replace(/>/g,"").trim(); buf=""; const w=waiter; waiter=null; w(r); }
 }
+// Ayar komutlarını yollar (io: send, waitLate, sleep, log); tutmayan komut sayısını döndürür.
+// Geç cevapta aynı komut hemen tekrar yollanmaz (adaptörü keser, "STOPPED"): önce geç cevap beklenir; STOPPED/cevapsızsa bir kez daha denenir.
+async function runInit(cmds, io){ let bad=0;
+  for (const c of cmds){ const t1=Date.now(); let r = await io.send(c, 3500);
+    if (/TIMEOUT/.test(r)) r = "(geç) "+await io.waitLate(2000);
+    if (/STOPPED|TIMEOUT|^\(geç\) *$/.test(r)){ await io.sleep(400); r = await io.send(c, 3500); }
+    if (/STOPPED|TIMEOUT|NOT CONNECTED|\?/.test(r)) bad++;
+    io.log(c+" → "+String(r).replace(/\s+/g," ")+" ("+(Date.now()-t1)+" ms)"); }
+  return bad; }
+// El sıkışma başarısızsa bir sonraki bağlanmada hangi seri kanal önce denensin: E78'de HİÇ cevap yoksa E78 atlanır; E78 cevap verip tutmadıysa
+// ya da telefon adaptörü tutuyorsa tercih değişmez; öteki kanalda da olmadıysa E78'e dönülür
+function svcSkipNext(usedSvc, e78, tries, phoneHolds, cur){
+  if (!usedSvc || phoneHolds) return cur;
+  if (usedSvc!==e78) return false;
+  return (tries||[]).length && tries.every(t=>/→(boş|TIMEOUT|NO DATA)/.test(t)) ? true : cur; }
 // Komut yollamadan geç gelen cevabı bekle (boş satır yollamak son komutu tekrarlatır, onu istemiyoruz)
 function waitLate(ms){ return new Promise(res=>{ if (buf.includes(">")){ const r=buf.replace(/>/g,"").trim(); buf=""; res(r); return; }
   const t=setTimeout(()=>{ waiter=null; res(""); }, ms); waiter=r=>{ clearTimeout(t); res(r); }; }); }
@@ -1066,7 +1081,10 @@ async function connect(all=false, auto=false){
       if (!/ELM|OK|v\d/i.test(elmId)){ const r=await send("ATI", 1500); if (/ELM|v\d/i.test(r)) elmId=r; else await sleep(300); }
     }
     log("Adaptör el sıkışması "+Math.round(performance.now()-tH)+" ms: "+tries.join(", "));
-    if (!/ELM|OK|v\d/i.test(elmId) && usedSvc){ const skip = usedSvc===SVC_E78; store.set("svcSkipE78", skip); log("Bu kanalda el sıkışma olmadı; sonraki bağlanmada "+(skip?"18F0":"e7810a71")+" kanalı denenecek"); }
+    if (!/ELM|OK|v\d/i.test(elmId)){
+      const holds = window.AndroidCar && typeof phoneObdT!=="undefined" && Date.now()-phoneObdT < 12000, cur = store.get("svcSkipE78", false), nx = svcSkipNext(usedSvc, SVC_E78, tries, holds, cur);
+      if (nx!==cur){ store.set("svcSkipE78", nx); log("Bu kanalda el sıkışma olmadı; sonraki bağlanmada "+(nx?"18F0":"e7810a71")+" kanalı denenecek"); }
+    }
     store.set("lastHandshake", `${new Date().toLocaleString("tr-TR")} · ${window.AndroidCar?"orta ekran":"telefon"} · ${Math.round(performance.now()-tH)} ms\n${tries.join("\n")}`);
     if (!/ELM|OK|v\d/i.test(elmId)){
       const phoneHolds = window.AndroidCar && typeof phoneObdT!=="undefined" && Date.now()-phoneObdT < 12000;
@@ -1077,16 +1095,12 @@ async function connect(all=false, auto=false){
     await sleep(300);
     // Ayar komutları: cevap geç gelirse aynı komutu hemen tekrar yollamak adaptörü keser ("STOPPED");
     // önce geç gelen cevabı bekle, STOPPED gelirse kısa bekleyip bir kez daha dene. Çoğu başarısızsa adaptörü sıfırlayıp baştan al.
-    const initRun = async () => { let bad=0;
-      for (const c of INIT.slice(1)){ const t1=performance.now(); let r = await send(c, 3500);
-        if (/TIMEOUT/.test(r)){ r = "(geç) "+await waitLate(2000); }
-        if (/STOPPED|TIMEOUT|^\(geç\) *$/.test(r)){ await sleep(400); r = await send(c, 3500); }
-        if (/STOPPED|TIMEOUT|NOT CONNECTED/.test(r)) bad++;
-        log(c+" → "+r.replace(/\s+/g," ")+" ("+Math.round(performance.now()-t1)+" ms)"); }
-      return bad; };
-    let bad = await initRun();
-    if (bad > 2 && chW){ log("Adaptör ayarları tutmadı ("+bad+" komut); adaptör sıfırlanıyor (ATZ)"); await sleep(500); const rz=await send("ATZ", 4000); log("ATZ → "+rz.replace(/\s+/g," ")); await sleep(1000); bad = await initRun(); }
-    setStep("elm","ok", (elmId.match(/ELM\S*\s*v?[\d.]+/i)||[elmId.replace(/\s+/g," ").slice(0,30)])[0]);
+    const io = {send, waitLate, sleep, log};
+    let bad = await runInit(INIT.slice(1), io);
+    if (bad > 2 && chW){ log("Adaptör ayarları tutmadı ("+bad+" komut); adaptör sıfırlanıyor (ATZ)"); await sleep(500); const rz=await send("ATZ", 4000); log("ATZ → "+rz.replace(/\s+/g," ")); await sleep(1000); bad = await runInit(INIT.slice(1), io); }
+    const elmName = (elmId.match(/ELM\S*\s*v?[\d.]+/i)||[elmId.replace(/\s+/g," ").slice(0,30)])[0];
+    if (bad > 2){ log("Adaptör ayarları sıfırlamadan sonra da tutmadı ("+bad+" komut)"); setStep("elm","warn", elmName+" · "+bad+" ayar komutu tutmadı; araç cevabı gelmeyebilir"); }
+    else setStep("elm","ok", elmName);
     setStep("car","run","Batarya sıcaklığı isteniyor");
     let carOk=false, lastR="";
     for (let i=0;i<3 && !carOk;i++){ lastR = await send("22491B"); carOk = !!parseDid(lastR,"491B"); if(!carOk) await sleep(700); }
