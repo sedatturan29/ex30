@@ -137,11 +137,14 @@ public class CarBridge {
                 if (!MainActivity.autoDrive || !WebHost.carVisible || uxMgr == null) return;
                 Object cur = uxMgr.getClass().getMethod("getCurrentCarUxRestrictions").invoke(uxMgr);
                 if (!Boolean.FALSE.equals(UxState.restricted(cur))) return;   // yalnızca kısıtlamanın kalktığı KESİNSE dön
-                MainActivity.autoDrive = false;
                 android.content.Intent i = new android.content.Intent(ctx, MainActivity.class);
                 i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 ctx.startActivity(i);
-            } catch (Throwable ignored) { }
+                MainActivity.autoDrive = false;   // yalnızca açılış başarılıysa
+            } catch (Throwable t) {
+                android.util.Log.w("EX30Car", "tam uygulamaya dönülemedi", t);
+                jsLog("Tam uygulamaya dönülemedi: " + t);
+            }
         }, 1500);
     }
 
@@ -162,7 +165,10 @@ public class CarBridge {
             });
             uxMgr.getClass().getMethod("registerListener", lCls).invoke(uxMgr, uxListener);
             checkUxNow();
-        } catch (Throwable ignored) { }
+        } catch (Throwable t) {
+            android.util.Log.w("EX30Car", "sürüş kısıtlaması dinlenemiyor", t);
+            jsLog("Sürüş kısıtlaması dinlenemiyor (" + t + "); EX30 Sürüş'e otomatik geçiş kapalı");
+        }
     }
 
     void checkUxNow() {
@@ -212,9 +218,24 @@ public class CarBridge {
         });
     }
 
-    void onPermissionResult() { main.post(() -> { disconnect(); connect(); }); }   // izin sonradan verildiyse eski (boş) bağlantıyı bırakıp yeniden abone ol
+    void onPermissionResult() { main.post(() -> { retryN = 0; disconnect(); connect(); }); }   // izin sonradan verildiyse eski (boş) bağlantıyı bırakıp yeniden abone ol
 
     private int retryN = 0;
+    /** Her bağlanmada artar: eski bağlanmaların gecikmeli katalog gönderimleri yenisinin üzerine yazmasın */
+    private int catalogGen = 0;
+    private static final int MAX_RETRY = 30;
+
+    /** 0 özellik okunduysa ya da bağlanılamadıysa 10 sn sonra yeniden dene; hak bitince kayda yaz */
+    private void scheduleRetry(int n) {
+        if (!started) return;
+        if (CarStatus.shouldRetry(n, retryN, MAX_RETRY)) {
+            retryN++;
+            main.postDelayed(() -> { if (started) { disconnect(); connect(); } }, 10_000);
+        } else if (n <= 0) {
+            jsLog("Araç verisi " + MAX_RETRY + " denemede alınamadı; yeniden denenmeyecek (uygulamayı yeniden açınca tekrar denenir)");
+            android.util.Log.w("EX30Car", "araç verisi alınamadı, deneme hakkı bitti");
+        }
+    }
 
     private void connect() {
         try {
@@ -222,9 +243,11 @@ public class CarBridge {
             car = Car.createCar(ctx);
             hookUx();
             cpm = (CarPropertyManager) car.getCarManager(Car.PROPERTY_SERVICE);
-            if (cpm == null) { status("Araç servisi yok"); return; }
+            if (cpm == null) { status("Araç servisi yok"); disconnect(); scheduleRetry(0); return; }
             List<CarPropertyConfig> configs = cpm.getPropertyList();
             int n = 0;
+            final int gen = ++catalogGen;
+            java.util.LinkedHashMap<String, Integer> errs = new java.util.LinkedHashMap<>();
             StringBuilder cat = new StringBuilder();
             for (CarPropertyConfig cfg : configs) {
                 int id = cfg.getPropertyId();
@@ -234,7 +257,8 @@ public class CarBridge {
                     float want = FAST.contains(NAMES.get(id)) ? 50f : 5f;
                     rate = Math.max(cfg.getMinSampleRate(), Math.min(cfg.getMaxSampleRate(), want));
                 }
-                try { cpm.registerCallback(callback, id, rate); n++; } catch (Throwable ignored) { }
+                try { cpm.registerCallback(callback, id, rate); n++; }
+                catch (Throwable t) { errs.merge(t.getClass().getSimpleName(), 1, Integer::sum); }
                 try {
                     int[] areas = cfg.getAreaIds();
                     if (areas == null || areas.length == 0) areas = new int[]{0};
@@ -248,7 +272,7 @@ public class CarBridge {
                         } catch (Throwable t) { rs.append(a).append(":").append(t.getClass().getSimpleName()).append(" "); }
                     }
                     cat.append(nm).append(" [").append(rs.toString().trim()).append("]\n");
-                } catch (Throwable ignored) { }
+                } catch (Throwable t) { errs.merge("katalog:" + t.getClass().getSimpleName(), 1, Integer::sum); }
             }
             try {
                 JSONObject o = new JSONObject();
@@ -257,15 +281,18 @@ public class CarBridge {
                 synchronized (batch) { if (batch.length() > 0) batch.append(','); batch.append(j); sendLink(j, "_OZELLIK_KATALOG@0"); }
                 scheduleFlush();
                 // telefon sonradan bağlanırsa da alsın diye katalog birkaç kez yeniden yollanır
-                for (long d : new long[]{30_000, 120_000, 600_000}) main.postDelayed(() -> { if (started) sendLink(j, "_OZELLIK_KATALOG@0"); }, d);
-            } catch (Throwable ignored) { }
-            status(n + " araç özelliği okunuyor");
-            if (n == 0 && started && retryN++ < 30) {
-                // İzin yok ya da araç servisi henüz hazır değil: bağlantıyı bırakıp 10 sn sonra yeniden dene
-                main.postDelayed(() -> { if (started) { disconnect(); connect(); } }, 10_000);
-            } else if (n > 0) retryN = 0;
+                for (long d : new long[]{30_000, 120_000, 600_000}) main.postDelayed(() -> { if (started && gen == catalogGen) sendLink(j, "_OZELLIK_KATALOG@0"); }, d);
+            } catch (Throwable t) { android.util.Log.w("EX30Car", "katalog gönderilemedi", t); }
+            String st = CarStatus.summary(n, errs);
+            status(st);
+            if (!errs.isEmpty()) jsLog(st);
+            // İzin yok ya da araç servisi henüz hazır değil: bağlantıyı bırakıp 10 sn sonra yeniden dene
+            if (n > 0) retryN = 0; else { disconnect(); scheduleRetry(0); }
         } catch (Throwable e) {
             status("Araç verisine bağlanılamadı: " + e);
+            jsLog("Araç verisine bağlanılamadı: " + e);
+            disconnect();
+            scheduleRetry(0);
         }
     }
 
