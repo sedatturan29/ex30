@@ -2285,9 +2285,11 @@ function stEditor(){
       <button class="sec mini" data-stsave="new">Ekle</button></div>
     <p class="note" style="margin:4px 0 0">Fiyat değişince buradan güncelle; yeni seçimlerde geçerli olur, eski şarjların fiyatı değişmez.</p></details>`;
 }
+// kWh fiyatı: "9,9" / "12.5" / "1.234,5"; boş, metin, negatif ya da 200 TL üstü → null
+function parsePrice(t){ let r=String(t ?? "").trim(); if (r.includes(",")) r=r.replace(/\./g,"").replace(",","."); const x=parseFloat(r); return r==="" || !(x>0 && x<200) ? null : Math.round(x*100)/100; }
 function stSave(key){
   const row=document.querySelector(`[data-st="${key}"]`); if (!row) return;
-  const g=f=>{ let r=(row.querySelector(`[data-sf="${f}"]`).value||"").trim(); if (f==="n") return r.slice(0,40); if (r.includes(",")) r=r.replace(/\./g,"").replace(",","."); const x=parseFloat(r); return r===""||!(x>0&&x<200) ? null : Math.round(x*100)/100; };
+  const g=f=>{ const r=(row.querySelector(`[data-sf="${f}"]`).value||"").trim(); return f==="n" ? r.slice(0,40) : parsePrice(r); };
   const st={n:g("n"), ac:g("ac"), dc:g("dc")}; if (!st.n || (st.ac==null && st.dc==null)) { alert("İstasyon adı ve en az bir fiyat gerekli"); return; }
   const a=stations(); if (key==="new") a.push(st); else a[+key]=st; a.sort((p,q)=>p.n.localeCompare(q.n,"tr")); saveStations(a); renderCharge();
 }
@@ -3112,8 +3114,8 @@ const DV_CELLS = [
 // Kalan kWh de aynı kaynaktan geldiği için menzil ≈ şarj yüzdesi × 476 km olur.
 let WLTP_CONS = 13.45;
 const wltpUpd = s => { const c = s && s.kwhCap ? s.kwhCap : cfg.capNew; if (c > 40 && c < 90) WLTP_CONS = Math.round(c/476*10000)/100; };
-const consAt = v => { const F = x => 0.5*1.2*0.28*2.25*(x/3.6)**2; return Math.max(11, WLTP_CONS + (F(v)-F(46.5))*100000/3.6e6/0.88); };
-const dvKwh = s => s.kwhLeft ?? (s.socAny!=null && (s.kwhCap ?? cfg.capNew) ? s.socAny/100*(s.kwhCap ?? cfg.capNew) : null);
+const consAt = v => { if (!Number.isFinite(v)) return WLTP_CONS; const F = x => 0.5*1.2*0.28*2.25*(x/3.6)**2; return Math.max(11, WLTP_CONS + (F(v)-F(46.5))*100000/3.6e6/0.88); };
+const dvKwh = s => { const k = s.kwhLeft ?? (s.socAny!=null && (s.kwhCap ?? cfg.capNew) ? s.socAny/100*(s.kwhCap ?? cfg.capNew) : null); return k!=null && k>=0 ? k : null; };
 // Yolculuk bandı: ilk satırdan sonra, tüm genişlikte. Süren otomatik yolculuk; yoksa son yolculuk.
 // Sıcaklık kutuları: üst satırda Batarya, Soğutma suyu, Motor, En sıcak hücre; alt satırda Güç devresi, Kabin, Dış + 2 ısınma/soğuma göstergesi
 const DV_TEMPS = [["avg","Batarya"],["cin","Soğutma suyu"],["motor","Motor"],["max","En sıcak hücre"],["cout","Güç devresi"],["cab","Kabin"],["out","Dış"]];

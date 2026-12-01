@@ -23,6 +23,9 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Kenar durum testleri
+        run: node --test tests/*.test.js
+
       - name: Tek HTML'yi oluştur ve uygulamaya kopyala
         run: |
           python3 tools/build.py
