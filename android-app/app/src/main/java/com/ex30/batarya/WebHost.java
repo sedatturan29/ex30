@@ -301,7 +301,10 @@ final class WebHost {
     }
 
     void onPermissionResult(int requestCode) {
-        if (requestCode == CarBridge.REQ_CAR) {
+        if (requestCode == MainActivity.REQ_FIRST) {
+            if (carBridge != null) carBridge.onPermissionResult();
+            ble.onPermissionResult();
+        } else if (requestCode == CarBridge.REQ_CAR) {
             if (carBridge != null) carBridge.onPermissionResult();
         } else if (requestCode == MainActivity.REQ_BLE) {
             ble.onPermissionResult();

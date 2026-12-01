@@ -1040,7 +1040,8 @@ async function connect(all=false, auto=false){
     setStep("gatt","ok");
     setStep("svc","run");
     chW=chN=null; const seen=[];
-    const svcOrder = store.get("svcSkipE78", false) ? SERVICES.slice(1).concat([SVC_E78]) : SERVICES;
+    // iCar Pro 2S yalnızca e7810a71 kanalında çalışıyor (18F0 her komuta STOPPED/cevapsız); kanal atlama kapatıldı, E78 her zaman önce
+    const svcOrder = SERVICES;
     for (const sv of svcOrder){
       let svc; try{ svc = await gatt.getPrimaryService(sv); }catch{ continue; }
       usedSvc = sv;
@@ -1084,7 +1085,7 @@ async function connect(all=false, auto=false){
     log("Adaptör el sıkışması "+Math.round(performance.now()-tH)+" ms: "+tries.join(", "));
     if (!/ELM|OK|v\d/i.test(elmId)){
       const holds = window.AndroidCar && typeof phoneObdT!=="undefined" && Date.now()-phoneObdT < 12000, cur = store.get("svcSkipE78", false), nx = svcSkipNext(usedSvc, SVC_E78, tries, holds, cur);
-      if (nx!==cur){ store.set("svcSkipE78", nx); log("Bu kanalda el sıkışma olmadı; sonraki bağlanmada "+(nx?"18F0":"e7810a71")+" kanalı denenecek"); }
+      if (nx!==cur) log("Bu kanalda el sıkışma olmadı ("+String(usedSvc).slice(0,8)+")");
     }
     store.set("lastHandshake", `${new Date().toLocaleString("tr-TR")} · ${window.AndroidCar?"orta ekran":"telefon"} · ${Math.round(performance.now()-tH)} ms\n${tries.join("\n")}`);
     if (!/ELM|OK|v\d/i.test(elmId)){

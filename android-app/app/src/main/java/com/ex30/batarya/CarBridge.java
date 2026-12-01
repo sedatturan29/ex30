@@ -31,7 +31,7 @@ public class CarBridge {
     static final int REQ_CAR = 12;
 
     /** Kullanıcının onaylaması gereken izinler (diğerleri kurulumda verilir). */
-    private static final String[] RUNTIME_PERMS = {
+    static final String[] RUNTIME_PERMS = {
             "android.car.permission.CAR_ENERGY",
             "android.car.permission.CAR_SPEED",
             "android.car.permission.CAR_TIRES_3P",
@@ -115,7 +115,7 @@ public class CarBridge {
         if (a != null && started) main.post(() -> {
             List<String> missing = new ArrayList<>();
             for (String p : RUNTIME_PERMS) if (a.checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) missing.add(p);
-            if (!missing.isEmpty()) a.requestPermissions(missing.toArray(new String[0]), REQ_CAR);
+            if (!missing.isEmpty() && !MainActivity.asking) a.requestPermissions(missing.toArray(new String[0]), REQ_CAR);
             checkUxNow();
         });
     }
@@ -210,7 +210,7 @@ public class CarBridge {
             Activity a = act;
             if (!missing.isEmpty() && !started && a != null) {
                 started = true;
-                a.requestPermissions(missing.toArray(new String[0]), REQ_CAR);
+                if (!MainActivity.asking) a.requestPermissions(missing.toArray(new String[0]), REQ_CAR);   // ilk açılış penceresi zaten soruyorsa sonucu onPermissionResult ile gelir
             } else {
                 started = true;
                 connect();

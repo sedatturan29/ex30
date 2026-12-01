@@ -18,6 +18,7 @@ public class MainActivity extends Activity {
     static final int REQ_GEO = 11;
     static final int REQ_FILE = 12;
     static final int REQ_LINK = 14;
+    static final int REQ_FIRST = 15;
 
     private WebHost host;
     private volatile boolean foreground;
@@ -50,11 +51,27 @@ public class MainActivity extends Activity {
             return insets;
         });
 
+        askFirstRun(this);   // önce: köprülerin kendi izin istekleri bununla çakışmasın
         host = WebHost.get(this);
         host.attach(this, root);
-        // Telefon–orta ekran köprüsü için Bluetooth izni (OBD için de gerekiyor)
-        if (android.os.Build.VERSION.SDK_INT >= 31 && checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-            requestPermissions(new String[]{android.Manifest.permission.BLUETOOTH_CONNECT}, REQ_LINK);
+    }
+
+    /** İlk açılışta gereken tüm izinler tek pencerede istenir (ayrı ayrı istenince Android ikinciyi iptal ediyordu):
+     *  Bluetooth (OBD ve telefon bağlantısı), bildirimler, orta ekranda araç bilgisi. */
+    static volatile boolean asking = false;
+    static void askFirstRun(android.app.Activity a) {
+        if (asking || a == null) return;
+        java.util.List<String> need = new java.util.ArrayList<>();
+        if (android.os.Build.VERSION.SDK_INT >= 31) { need.add(android.Manifest.permission.BLUETOOTH_SCAN); need.add(android.Manifest.permission.BLUETOOTH_CONNECT); }
+        if (android.os.Build.VERSION.SDK_INT >= 33) need.add(android.Manifest.permission.POST_NOTIFICATIONS);
+        if (a.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE))
+            java.util.Collections.addAll(need, CarBridge.RUNTIME_PERMS);
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        for (String p : need) if (a.checkSelfPermission(p) != android.content.pm.PackageManager.PERMISSION_GRANTED) missing.add(p);
+        if (missing.isEmpty()) return;
+        asking = true;
+        try { a.requestPermissions(missing.toArray(new String[0]), REQ_FIRST); }
+        catch (Exception e) { asking = false; android.util.Log.w("EX30", "İzin istenemedi", e); }
     }
 
     @Override
@@ -66,6 +83,7 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_FIRST) asking = false;
         if (host != null) host.onPermissionResult(requestCode);
     }
 

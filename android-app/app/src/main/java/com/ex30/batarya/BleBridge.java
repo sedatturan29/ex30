@@ -148,7 +148,7 @@ public class BleBridge {
             if (on || !WebHost.bootHold()) WebHost.setKeepAlive(on);
             if (on) {
                 Activity a = act;
-                if (a != null && Build.VERSION.SDK_INT >= 33 && a.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                if (a != null && !MainActivity.asking && Build.VERSION.SDK_INT >= 33 && a.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                     try { a.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 31); } catch (Exception ignored) { }
                 }
                 ReaderService.start(ctx);
