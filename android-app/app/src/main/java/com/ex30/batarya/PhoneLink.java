@@ -191,6 +191,7 @@ final class PhoneLink {
             try { n = s.getRemoteDevice().getName(); } catch (Throwable ignored) { }
             peer = n == null ? "" : n;
             q.clear();
+            if (isCar) synchronized (carAll) { synchronized (carLatest) { carLatest.clear(); carLatest.putAll(carAll); } }
             setState("bağlı");
             notifyLink(true);
             if (!isCar) main.post(() -> WebHost.onLink(ctx, true));
@@ -251,12 +252,17 @@ final class PhoneLink {
 
     /** Orta ekran: aracın her yeni değerini telefona da ilet. */
     void car(String json, String key) {
-        if (!isCar || !connected()) return;
-        synchronized (carLatest) { carLatest.put(key, "{\"k\":\"car\",\"o\":" + json + "}"); }
+        if (!isCar) return;
+        String m = "{\"k\":\"car\",\"o\":" + json + "}";
+        synchronized (carAll) { carAll.put(key, m); }   // bağlantı yokken de son değer saklanır
+        if (!connected()) return;
+        synchronized (carLatest) { carLatest.put(key, m); }
         q.offer("");   // yazıcıyı uyandır (kuyruk doluysa zaten uyanık)
     }
 
     private final java.util.LinkedHashMap<String, String> carLatest = new java.util.LinkedHashMap<>();
+    /** Her özelliğin son değeri: yalnızca değişince gelen özellikler (vites, rejen modu, şarj durumu, kapasite…) yeni bağlanan telefona hemen yollanır. */
+    private final java.util.HashMap<String, String> carAll = new java.util.HashMap<>();
     private String nextCar() {
         synchronized (carLatest) {
             java.util.Iterator<java.util.Map.Entry<String, String>> it = carLatest.entrySet().iterator();
