@@ -1580,9 +1580,6 @@ const TESTS = [
   {id:"adaylar", t:"Aday kodlar: Car Scanner listesiyle eşleştirme", why:"Anlamı ya da ölçeği belirsiz kodları (VCU 413A, D911–D913 sıcaklıklar, D922/D923 fan ve pompa %, D939/D943; BMS 489C/489E güç sınırları, DD02; motor E303 akım, E304; şasi 2B11 ivme) Car Scanner'ın aynı anda gösterdiği değerlerle eşleştirmek.",
    how:["İki uygulama adaptöre aynı anda bağlanamaz; her durumda önce Car Scanner, hemen ardından (1 dk içinde) EX30 Reader.","Durum 1 – park, klima kapalı: Car Scanner'da 'All sensors' listesini paylaş, saati not et; Car Scanner'ı kapat, burada Ölç'e bas.","Durum 2 – park, klima açık, ısıtma en yüksek ve fan güçlü (fan ve pompa yüzdeleri değişsin): aynı iki adım.","Durum 3 – kısa bir sürüşten hemen sonra, araç dururken (motor akımı, güç sınırları değişsin): aynı iki adım.","Üç Car Scanner listesini ve bu sayfanın JSON'unu Claude'a gönder. Notlara her ölçümün durumunu (1/2/3) yaz."],
    read:tsList(TV,["413A","D911","D912","D913","D922","D923","D939","D943","4A35"]).concat(tsList(TB,["489C","489E","DD02","EE06"])).concat(tsList(TM,["E301","E303","E304","E306","E312"])).concat(tsList(TA,["2B11"])), n:2, ms:200},
-  {id:"rejenmod", t:"Rejen ayarı: Otomatik", why:"Orta ekran rejen ayarını bildiriyor: Kapalı = 3, Tek pedal = 2 (1.12'de doğrulandı). Otomatik ayarın değerini görmek.",
-   how:["Rejen ayarını Otomatik yap ve birkaç dakika sür (orta ekran uygulaması açık olsun).","Alper sekmesinde 'Rejen durumu' kutusunda ne yazdığını nota yaz ya da yolculuk kaydını gönder."], read:null,
-   auto:()=>{ let cv=null; try{ cv=panelWin&&panelWin.ex30Car?panelWin.ex30Car():null; }catch{} const v=cv&&cv.v["EV_REGENERATIVE_BRAKING_STATE"]; return v==null?"Araç verisi yok.":"Şu an araçtan gelen değer: "+v+" ("+(({3:"Kapalı",2:"Tek pedal"})[v]||"yeni değer: Otomatik olabilir")+")"; }},
   {id:"moduller", t:"Ünite adları", why:"Araçtaki ünitelerin adını ve parça numarasını okumak (ön motor MGM bu araçta yok, kesinleşti).",
    how:["Araç açıkken Ölç'e bas; her adreste ünitenin adını (F80A) ve parça numarasını (F187) okur.","Sonucu Claude'a gönder."],
    read:["1001","1201","1601","1631","1635","1637","1650","1656","1672","1701","1A01","1A13","1C01","1601","1630","1634","1602","1610","1611","1612","1620","1640","1660","1680"].filter((x,i,a)=>a.indexOf(x)===i).flatMap(a=>[["1DD0"+a,"F80A"],["1DD0"+a,"F187"]]), n:1, ms:0,
@@ -2632,8 +2629,8 @@ function renderAlper(){
     if (typeof raw==="string") return raw;
     const val = d ? d[2](typeof raw==="boolean"?(raw?1:0):raw) : (typeof raw==="boolean"?(raw?1:0):raw);
     if (base==="GEAR_SELECTION"||base==="CURRENT_GEAR") return GEAR_TR[val]||val;
-    // Volvo EX30'da (1.12.2026 sürüşüyle doğrulandı) standarttan farklı: 3 = rejen kapalı (süzülme), 2 = tek pedal; Otomatik henüz görülmedi
-    if (base==="EV_REGENERATIVE_BRAKING_STATE") return ({3:"Kapalı",2:"Tek pedal",1:"Otomatik?"})[val] || ("kod "+val);
+    // Volvo EX30'da (1.12.2026 sürüşüyle doğrulandı) standarttan farklı: 3 = tek pedal kapalı (süzülme), 2 = tek pedal açık
+    if (base==="EV_REGENERATIVE_BRAKING_STATE") return ({3:"Tek pedal kapalı",2:"Tek pedal"})[val] || ("kod "+val);
     if (d && AL_ONOFF.includes(d[0])) return ONOFF[val?1:0];
     return typeof val==="number" ? f1(val, d?d[3]:(Math.abs(val)<100?2:0)) : String(val); };
   let rate={}; try{ if (live && panelWin.ex30CarRate) rate = panelWin.ex30CarRate(); }catch{}
