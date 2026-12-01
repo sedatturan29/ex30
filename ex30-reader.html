@@ -4330,8 +4330,10 @@ function brakeEst(now, vs, P){
   const regen = P!=null && P<0 ? -P*1000/0.88 : 0;
   if ((a<0 || brkOn) && v>1){
     const need = a<0 ? MASS*(-a)*v : 0, res=(0.5*1.2*0.28*2.25*v*v + 0.009*MASS*9.81)*v;
-    vals.brk_kw = (brkFresh && !brkOn) ? 0 : Math.max(0, need-res-regen)/1000;
-  } else vals.brk_kw = 0;
+    // Fren basıncı (OBD) yoksa sürtünme freni tahmin edilmez: hız türevindeki gürültü ve eğim, rejeni aşan her yavaşlamayı "sürtünme" gösteriyordu
+    // (1.12: orta ekranda %69/31, aynı sürüşte OBD ile %95/5).
+    vals.brk_kw = !brkFresh ? null : !brkOn ? 0 : Math.max(0, need-res-regen)/1000;
+  } else vals.brk_kw = brkFresh ? 0 : null;
   const hard = vals.acc_g <= -BRK_G;
   const dth = lastS ? Math.min(now-lastS.t, 15000)/3600e3 : 0;
   const braking = !CHG.on && v>1 && (vals.brk_kw>0.05 || (brkOn && regen>200) || (a<-0.15 && regen>300));
@@ -4340,7 +4342,7 @@ function brakeEst(now, vs, P){
     x.inHard = hard;
     if (x.maxDec==null || -vals.acc_g > x.maxDec) x.maxDec = -vals.acc_g;
     if (dth>0 && vals.brk_kw>0 && !CHG.on) x.eBrk=(x.eBrk||0) + vals.brk_kw*dth;
-    if (dth>0 && braking && regen>0) x.eBrkReg=(x.eBrkReg||0) + (regen/1000)*dth;
+    if (dth>0 && braking && regen>0 && brkFresh) x.eBrkReg=(x.eBrkReg||0) + (regen/1000)*dth;   // oran yalnızca fren basıncı okunurken
   }
 }
 function aaosSoc(){ const l=aaos("EV_BATTERY_LEVEL"), c=aaos("EV_CURRENT_BATTERY_CAPACITY"); return l!=null && c ? l/c*100 : null; }
