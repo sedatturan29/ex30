@@ -4,22 +4,22 @@ const { load } = require("./_load"), { fakeElm } = require("./fake-elm");
 // ---- Geniş alım filtresi (panel.html) ----
 const M = () => load("panel.html", ["maskFits", "maskCheck"],
   `var pcfg={}; var curRx="MASK", curEcu="x"; var maskOff=false, maskOk=false, maskFails=0, maskTrial=0; var LOG=[]; var log=s=>LOG.push(s);
-   globalThis.__m = { get:()=>({curRx,maskOff,maskOk,maskFails,maskTrial,LOG}), set:o=>{ if('curRx' in o) curRx=o.curRx; if('mask' in o) pcfg.mask=o.mask; } };`);
+   var st = { get:()=>({curRx,maskOff,maskOk,maskFails,maskTrial,LOG}), set:o=>{ if('curRx' in o) curRx=o.curRx; if('mask' in o) pcfg.mask=o.mask; } };`, ["st"]);
 const empty = { "4801": null }, good = { "4801": [1, 2] };
 
 test("maskFits: beş ünitenin cevap adresi geçer", () => { const m = M(); for (const r of ["1EC6AE80","1EC6EE80","1EC02E80","1EE02E80","1ECA0E80"]) assert.equal(m.maskFits(r), true, r); });
 test("maskFits: istek adresi ve boş girdi geçmez", () => { const m = M(); assert.equal(m.maskFits("1DD01635"), false); assert.equal(m.maskFits(""), false); assert.equal(m.maskFits(null), false); });
-test("maskFits: ayarda kapalıysa geçmez", () => { const m = M(); __m.set({ mask: false }); assert.equal(m.maskFits("1EC6AE80"), false); });
-test("maskCheck: maskeyle cevap gelirse çalışıyor sayılır", () => { const m = M(); m.maskCheck(good); assert.equal(__m.get().maskOk, true); assert.equal(__m.get().maskFails, 0); });
+test("maskFits: ayarda kapalıysa geçmez", () => { const m = M(); m.st.set({ mask: false }); assert.equal(m.maskFits("1EC6AE80"), false); });
+test("maskCheck: maskeyle cevap gelirse çalışıyor sayılır", () => { const m = M(); m.maskCheck(good); assert.equal(m.st.get().maskOk, true); assert.equal(m.st.get().maskFails, 0); });
 test("maskCheck: araç uykudaysa (ünite başına filtreyle de cevap yok) maske kalıcı kapanmaz", () => {
   const m = M(); for (let i = 0; i < 3; i++) m.maskCheck(empty);           // maskeyle 3 boş → ünite başına filtreyle dene
-  __m.set({ curRx: "1EC6AE80" }); for (let i = 0; i < 3; i++) m.maskCheck(empty);  // ünite başına filtreyle de boş → uyku
-  assert.equal(__m.get().maskOff, false); assert.ok(!__m.get().LOG.some(s => /çalışmadı/.test(s)));
+  m.st.set({ curRx: "1EC6AE80" }); for (let i = 0; i < 3; i++) m.maskCheck(empty);  // ünite başına filtreyle de boş → uyku
+  assert.equal(m.st.get().maskOff, false); assert.ok(!m.st.get().LOG.some(s => /çalışmadı/.test(s)));
 });
 test("maskCheck: maske gerçekten bozuksa (ünite başına filtreyle cevap var) kapanır ve kaydedilir", () => {
   const m = M(); for (let i = 0; i < 3; i++) m.maskCheck(empty);
-  __m.set({ curRx: "1EC6AE80" }); m.maskCheck(good);
-  assert.equal(__m.get().maskOff, true); assert.ok(__m.get().LOG.some(s => /çalışmadı/.test(s)));
+  m.st.set({ curRx: "1EC6AE80" }); m.maskCheck(good);
+  assert.equal(m.st.get().maskOff, true); assert.ok(m.st.get().LOG.some(s => /çalışmadı/.test(s)));
 });
 
 // ---- Cevap başlığı: başka ünitenin tek çerçevesi kabul edilmez ----

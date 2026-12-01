@@ -13,8 +13,11 @@ function grab(src, name){
   for (; j < src.length; j++){ const c = src[j]; if (c === "{"){ depth++; started = true; } else if (c === "}"){ depth--; if (started && depth === 0) break; } }
   return src.slice(i, j + 1).replace(/^const /, "var ");
 }
-function load(file, names, prelude = ""){
+// extra: prelude'da tanımlanan ve teste geri verilecek adlar (küresel değişken kullanmadan durum okumak/yazmak için)
+function load(file, names, prelude = "", extra = []){
   const src = read(file), parts = names.map(n => { const g = grab(src, n); if (!g) throw new Error(n + " bulunamadı"); return g; });
-  return new Function(prelude + "\n" + parts.join(";\n") + ";\nreturn {" + names.join(",") + "};")();
+  return new Function(prelude + "\n" + parts.join(";\n") + ";\nreturn {" + names.concat(extra).join(",") + "};")();
 }
-module.exports = { load, read };
+// İlk kullanımda yükler: eksik bir fonksiyon yalnızca onu kullanan testi düşürür, bütün dosyayı değil
+const lazy = f => { let v; return new Proxy({}, { get: (_, k) => (v ??= f())[k] }); };
+module.exports = { load, read, lazy };

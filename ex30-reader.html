@@ -934,7 +934,7 @@ function send(cmd, timeout=3000){
 // OBD okuma önceliği: telefonda açık sekme ya da araç ekranında (Android Auto / EX30 Sürüş) açık sayfa
 let carPage=null;
 function applyReadMode(){ try{ if (!panelWin) return; const d = tab==="drive" || carPage==="drive", p = !d && (tab==="perf" || carPage==="perf");
-  panelWin.ex30Perf && panelWin.ex30Perf(p); panelWin.ex30Drive && panelWin.ex30Drive(d); }catch{} }
+  panelWin.ex30Perf && panelWin.ex30Perf(p); panelWin.ex30Drive && panelWin.ex30Drive(d); }catch(e){ try{ log("Okuma modu ayarlanamadı: "+e.message); }catch{} } }
 window.ex30CarPage = p => { carPage = p || null; applyReadMode(); };
 // ----- Bağlantı ekranı: ortam kontrolleri ve adım adım bağlantı -----
 const STEPS = [
@@ -2286,8 +2286,10 @@ function renderJournal(list){
 // Şarj istasyonu hazır ayarları: ad + AC ve DC kWh fiyatı (telefon ve orta ekran arasında eşitlenir)
 const stations = () => { const a=store.get("stations",[]); return Array.isArray(a)?a:[]; };
 const saveStations = a => store.set("stations", a);   // eşitlenen anahtar: değişince orta ekran/telefon da alır
-const isDc = s => { try{ return summarize(s).peakIn > 22; }catch{ return false; } };
-const stPrice = (st, s) => { const dc=isDc(s); return dc ? (st.dc ?? st.ac) : (st.ac ?? st.dc); };
+// AC/DC: tepe güç 22 kW üstü DC; özet hesaplanamazsa ya da tepe güç yoksa bilinmiyor (null)
+const isDc = s => { try{ const p=summarize(s).peakIn; return p==null || !isFinite(p) ? null : p > 22; }catch(e){ try{ log("Şarj tipi hesaplanamadı: "+e.message); }catch{} return null; } };
+// Tip bilinmiyorsa ve iki fiyat da varsa tahmin edilmez (null); tek fiyat varsa o
+const stPrice = (st, s) => { const dc=isDc(s); if (dc==null) return st.ac!=null && st.dc!=null ? null : (st.ac ?? st.dc); return dc ? (st.dc ?? st.ac) : (st.ac ?? st.dc); };
 function stEditor(){
   const v = n => n==null ? "" : String(n).replace(".",",");
   return `<details class="st-ed"><summary>İstasyonları düzenle</summary>
@@ -2303,7 +2305,10 @@ function stEditor(){
     <p class="note" style="margin:4px 0 0">Fiyat değişince buradan güncelle; yeni seçimlerde geçerli olur, eski şarjların fiyatı değişmez.</p></details>`;
 }
 // kWh fiyatı: "9,9" / "12.5" / "1.234,5"; boş, metin, negatif ya da 200 TL üstü → null
-function parsePrice(t){ let r=String(t ?? "").trim(); if (r.includes(",")) r=r.replace(/\./g,"").replace(",","."); const x=parseFloat(r); return r==="" || !(x>0 && x<200) ? null : Math.round(x*100)/100; }
+// Sayı ayrıştırma: "9,9" / "12.5" / "1.234,5"; yarım sayı ("12abc"), boş, null → null
+function parseNum(t){ let r=String(t ?? "").trim(); if (r.includes(",")) r=r.replace(/\./g,"").replace(",","."); return /^-?\d+(\.\d+)?$/.test(r) ? Number(r) : null; }
+// kWh fiyatı: 0–200 TL arası, 2 haneye yuvarlanır
+function parsePrice(t){ const x=parseNum(t); return x!=null && x>0 && x<200 ? Math.round(x*100)/100 : null; }
 function stSave(key){
   const row=document.querySelector(`[data-st="${key}"]`); if (!row) return;
   const g=f=>{ const r=(row.querySelector(`[data-sf="${f}"]`).value||"").trim(); return f==="n" ? r.slice(0,40) : parsePrice(r); };
@@ -2313,7 +2318,7 @@ function stSave(key){
 function cjEditor(s, x){
   const v = n => n==null ? "" : String(n).replace(".",",");
   return `<div class="cj-ed" data-ed="${s.id}">
-    ${stations().length?`<div class="row"><label>İstasyon <select data-stpick="${s.id}"><option value="">seç…</option>${stations().map((st,i)=>`<option value="${i}" ${s.meta.note===st.n?"selected":""}>${st.n} · ${fmt(stPrice(st,s),2)} TL (${isDc(s)?"DC":"AC"})</option>`).join("")}</select></label></div>`:""}
+    ${stations().length?`<div class="row"><label>İstasyon <select data-stpick="${s.id}"><option value="">seç…</option>${stations().map((st,i)=>`<option value="${i}" ${s.meta.note===st.n?"selected":""}>${st.n} · ${fmt(stPrice(st,s),2)} TL (${({true:"DC",false:"AC"})[isDc(s)]||"AC/DC?"})</option>`).join("")}</select></label></div>`:""}
     <div class="row">
       <label>İstasyonun verdiği <input inputmode="decimal" data-f="gridKwh" value="${v(s.meta.gridKwh)}" placeholder="${fmt(s.eIn*1.07,1)}"> kWh</label>
       <label>kWh fiyatı <input inputmode="decimal" data-f="price" value="${v(s.meta.price)}" placeholder="${v(store.get("lastPrice",null))||"ör. 12,50"}"> TL</label>
@@ -2334,7 +2339,7 @@ function cjEditor(s, x){
 }
 function cjSave(id){
   const s=sessions.find(x=>x.id===id); if (!s) return; const ed=document.querySelector(`[data-ed="${id}"]`); if (!ed) return;
-  const msg=ed.querySelector("[data-msg]"), num = f => { let r=(ed.querySelector(`[data-f="${f}"]`).value||"").trim(); if (r.includes(",")) r=r.replace(/\./g,"").replace(",","."); return r==="" ? null : parseFloat(r); };
+  const msg=ed.querySelector("[data-msg]"), num = f => { const r=(ed.querySelector(`[data-f="${f}"]`).value||"").trim(); return r==="" ? null : (parseNum(r) ?? NaN); };   // NaN → aşağıdaki "geçersiz" kontrolleri yakalar
   const g=num("gridKwh"), p=num("price"), note=ed.querySelector('[data-f="note"]').value.trim().slice(0,40);
   if (g!=null && !(g>0)) { msg.textContent="İstasyon kWh değeri geçersiz"; return; }
   if (g!=null && g < s.eIn*0.98){ msg.textContent=`İstasyonun verdiği, bataryaya girenden (${fmt(s.eIn,1)} kWh) az olamaz; faturayı kontrol edin`; return; }
@@ -3120,9 +3125,9 @@ const DV_CELLS = [
     s.grade==null?"Eğim · hareket edince":Math.abs(s.grade)<0.8?"Eğim · düz yol":s.grade>0?"Eğim · yokuş yukarı":"Eğim · yokuş aşağı"]],
   ["slip", "Patinaj (arka − ön)", s=>[s.slip==null?"–":(s.slip>0?"+":"")+f1(s.slip,1), "km/s", s.slip!=null&&Math.abs(s.slip)>=3?"warn":""]],
   ["rngw", "Menzil (WLTP)",       s=>{ wltpUpd(s); const k=dvKwh(s); return [k!=null?f1(k*100/WLTP_CONS,0):"–", "km", "", "Menzil · WLTP 476 km, "+String(WLTP_CONS).replace(".",",")+" kWh/100 km ("+(s.kwhCap?"araç kapasitesi "+f1(s.kwhCap,1):"ayardaki "+f1(cfg.capNew,1))+" kWh)"]; }],
-  ["rngv", "Menzil (ort. hız)",   s=>{ const k=dvKwh(s), j=s.jt, v = j && j.live && j.min>=3 && j.km>0.5 ? j.km/(j.min/60) : null;
-    if (k==null || v==null) return ["–","km","", "Menzil · yolculuğun ortalama hızına göre (3 dk sürüşten sonra)"];
-    const c=consAt(v); return [f1(k*100/c,0), "km", "", `Menzil · ort. ${f1(v,0)} km/s hızda ≈ ${f1(c,1)} kWh/100 km`]; }],
+  ["rngv", "Menzil (ort. hız)",   s=>{ const r=rangeAtAvg(s);
+    if (!r) return ["–","km","", "Menzil · yolculuğun ortalama hızına göre (3 dk sürüşten sonra)"];
+    return [f1(r.km,0), "km", "", `Menzil · ort. ${f1(r.v,0)} km/s hızda ≈ ${f1(r.cons,1)} kWh/100 km`]; }],
   ["tire", "Lastikler (psi)",     null],
 ];
 // EX30 Single Motor Extended Range: WLTP 476 km, kullanılabilir ~64 kWh → batarya tarafında ~13,45 kWh/100 km (WLTP ortalama hızı ~46,5 km/s).
@@ -3132,6 +3137,9 @@ const DV_CELLS = [
 let WLTP_CONS = 13.45;
 const wltpUpd = s => { const c = s && s.kwhCap ? s.kwhCap : cfg.capNew; if (c > 40 && c < 90) WLTP_CONS = Math.round(c/476*10000)/100; };
 const consAt = v => { if (!Number.isFinite(v)) return WLTP_CONS; const F = x => 0.5*1.2*0.28*2.25*(x/3.6)**2; return Math.max(11, WLTP_CONS + (F(v)-F(46.5))*100000/3.6e6/0.88); };
+// Süren yolculuğun ortalama hızındaki tüketimle menzil; yolculuk yoksa/bitmişse, 3 dk ya da 0,5 km'den kısaysa null
+function rangeAtAvg(s){ const k=dvKwh(s), j=s.jt; if (k==null || !j || !j.live || !(j.min>=3) || !(j.km>0.5)) return null;
+  const v=j.km/(j.min/60), cons=consAt(v); return {v, cons, km:k*100/cons}; }
 const dvKwh = s => { const k = s.kwhLeft ?? (s.socAny!=null && (s.kwhCap ?? cfg.capNew) ? s.socAny/100*(s.kwhCap ?? cfg.capNew) : null); return k!=null && k>=0 ? k : null; };
 // Yolculuk bandı: ilk satırdan sonra, tüm genişlikte. Süren otomatik yolculuk; yoksa son yolculuk.
 // Sıcaklık kutuları: üst satırda Batarya, Soğutma suyu, Motor, En sıcak hücre; alt satırda Güç devresi, Kabin, Dış + 2 ısınma/soğuma göstergesi
@@ -3216,7 +3224,7 @@ function dvTick(){
 }
 setInterval(dvTick, 300);
 // Yeni OBD turu gelince Sürüş ekranını hemen çiz (300 ms beklemeden); en fazla 20 kez/sn
-let dvSmpT=0; window.ex30OnSample = () => { if (tab!=="drive") return; const n=performance.now(); if (n-dvSmpT<50) return; dvSmpT=n; try{ dvTick(); }catch{} };
+let dvSmpT=0; window.ex30OnSample = () => { if (tab!=="drive") return; const n=performance.now(); if (n-dvSmpT<50) return; dvSmpT=n; try{ dvTick(); }catch(e){ if (n-(window.__dvErrT||0)>60000){ window.__dvErrT=n; try{ log("Sürüş ekranı çizilemedi: "+e.message); }catch{} } } };
 // ---- Sıcaklık satırı ve ısınma/soğuma hızı ----
 const tempCls = (k,v) => v==null ? "" : k==="avg" ? (v<10?"cold":v>45?"hot":v>38?"warn":"") : k==="max" ? (v>45?"hot":"") : k==="cout" ? (v>65?"warn":"") : k==="motor" ? (v>110?"hot":v>90?"warn":"") : "";
 const rateRing = {avg:[], motor:[]};

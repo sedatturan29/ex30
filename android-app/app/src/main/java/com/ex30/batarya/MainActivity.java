@@ -122,8 +122,10 @@ public class MainActivity extends Activity {
                 startActivity(i);
                 WebHost.onCarStart(this);
                 finish();
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
                 switchingDrive = false;
+                autoDrive = false;   // geçiş olmadı: durunca geri dönüş tetiklenmesin
+                android.util.Log.w("EX30Main", "EX30 Sürüş açılamadı", t);
             }
         });
     }

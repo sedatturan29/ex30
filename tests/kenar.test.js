@@ -22,7 +22,7 @@ test("srcVal: işaretli en büyük negatif", () => assert.equal(P.srcVal(S({ len
 test("srcVal: 4 bayttan uzun istek 4 bayta kırpılır", () => assert.equal(P.srcVal(S({ len: 99 }), [0, 0, 1, 0, 9], false), 256));
 
 const A = load("app.html", ["consAt", "dvKwh"], "var WLTP_CONS=13.45; var cfg={capNew:64};");
-const pp = s => load("app.html", ["parsePrice"]).parsePrice(s);
+const pp = s => load("app.html", ["parseNum", "parsePrice"]).parsePrice(s);
 test("consAt: NaN hız sonlu tüketim verir", () => assert.ok(Number.isFinite(A.consAt(NaN))));
 test("consAt: negatif hız pozitif hızla aynı", () => assert.equal(A.consAt(-80), A.consAt(80)));
 test("consAt: sonsuz hız NaN/Infinity değil, sonlu", () => assert.ok(Number.isFinite(A.consAt(Infinity))));
