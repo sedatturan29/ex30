@@ -24,7 +24,7 @@ jobs:
           gradle-version: '8.9'
 
       - name: Kenar durum testleri
-        run: node --test tests/*.test.js
+        run: node --test tests/*.test.js && sh tests/java/run.sh
 
       - name: Tek HTML'yi oluştur ve uygulamaya kopyala
         run: |

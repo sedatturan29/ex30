@@ -136,7 +136,7 @@ public class CarBridge {
             try {
                 if (!MainActivity.autoDrive || !WebHost.carVisible || uxMgr == null) return;
                 Object cur = uxMgr.getClass().getMethod("getCurrentCarUxRestrictions").invoke(uxMgr);
-                if (isUxRestricted(cur)) return;
+                if (!Boolean.FALSE.equals(UxState.restricted(cur))) return;   // yalnızca kısıtlamanın kalktığı KESİNSE dön
                 MainActivity.autoDrive = false;
                 android.content.Intent i = new android.content.Intent(ctx, MainActivity.class);
                 i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -153,8 +153,10 @@ public class CarBridge {
             Class<?> lCls = Class.forName("android.car.drivingstate.CarUxRestrictionsManager$OnUxRestrictionsChangedListener");
             uxListener = java.lang.reflect.Proxy.newProxyInstance(lCls.getClassLoader(), new Class<?>[]{lCls}, (p, m, args) -> {
                 if ("onUxRestrictionsChanged".equals(m.getName()) && args != null && args.length > 0) {
-                    if (isUxRestricted(args[0])) triggerDrive();
-                    else backToFull();
+                    Boolean r = UxState.restricted(args[0]);
+                    if (Boolean.TRUE.equals(r)) triggerDrive();
+                    else if (Boolean.FALSE.equals(r)) backToFull();
+                    else uxUnknown();   // okunamadı: ne sürüş ekranına geç ne tam uygulamaya dön
                 }
                 return null;
             });
@@ -167,15 +169,22 @@ public class CarBridge {
         try {
             if (uxMgr == null) return;
             Object cur = uxMgr.getClass().getMethod("getCurrentCarUxRestrictions").invoke(uxMgr);
-            if (isUxRestricted(cur)) triggerDrive();
+            if (Boolean.TRUE.equals(UxState.restricted(cur))) triggerDrive();
         } catch (Throwable ignored) { }
     }
 
-    private static boolean isUxRestricted(Object r) {
-        if (r == null) return false;
-        try { return Boolean.TRUE.equals(r.getClass().getMethod("isRequiresDistractionOptimization").invoke(r)); }
-        catch (Throwable ignored) { return false; }
+    private boolean uxWarned = false;
+    /** Sürüş kısıtlaması okunamadı: bir kez kaydet (olay kaydı + logcat). */
+    private void uxUnknown() {
+        if (uxWarned) return;
+        uxWarned = true;
+        String e = UxState.lastError();
+        android.util.Log.w("EX30Car", "Sürüş kısıtlaması okunamadı: " + e);
+        jsLog("Sürüş kısıtlaması okunamadı (" + e + "); otomatik ekran geçişi yapılmıyor");
     }
+
+    /** Uygulamanın olay kaydına (log → Oturumlar › Olay kaydı) bir satır yazar. */
+    private void jsLog(String m) { js("typeof log==='function'&&log(" + org.json.JSONObject.quote(m) + ")"); }
 
     private void js(final String code) { main.post(() -> web.evaluateJavascript(code, null)); }
 

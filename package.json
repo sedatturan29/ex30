@@ -1,5 +1,7 @@
 {
   "name": "ex30-reader",
   "private": true,
-  "scripts": { "test": "node --test tests/*.test.js" }
+  "scripts": {
+    "test": "node --test tests/*.test.js && sh tests/java/run.sh"
+  }
 }
