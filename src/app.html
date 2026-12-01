@@ -2416,6 +2416,20 @@ function jrMeta(h){
   if (h.sarj_bas!=null && h.sarj_bit!=null) x.push(`%${f1(h.sarj_bas)}→${f1(h.sarj_bit)}`);
   return x.join(", ");
 }
+// Park sırasında harcanan: bir önceki yolculuğun bitiş şarjı ile bu yolculuğun başlangıç şarjı arasındaki fark (ön ısıtma, uzaktan klima, bekleme kaybı dahil)
+let jrAllCache=[];
+function jrPark(h){
+  if (h._legacy || h.sarj_bas==null || !h.baslangic) return null;
+  const t0=jrDate(h.baslangic).getTime();
+  const prev = jrAllCache.filter(x=>!x._legacy && x!==h && x.sarj_bit!=null && x.bitis && jrDate(x.bitis).getTime()<=t0).sort((a,b)=>jrDate(b.bitis)-jrDate(a.bitis))[0];
+  if (!prev) return null;
+  const t1=jrDate(prev.bitis).getTime(), hrs=(t0-t1)/36e5; if (hrs<0.05 || hrs>24*7) return null;
+  const chg = sessions.some(c=>c.type==="charge" && c.start<t0 && (c.end||Date.now())>t1);
+  const d = prev.sarj_bit - h.sarj_bas;
+  if (chg || d < -0.3) return {hrs, chg:true};
+  let cap=cfg.capNew; try{ const st=panelWin&&panelWin.ex30Snap&&panelWin.ex30Snap(); if (st&&st.kwhCap) cap=st.kwhCap; }catch{}
+  return {hrs, d, kwh: d/100*cap};
+}
 function jrDetails(h){
   const d=(k,v)=> v==null||v==="–" ? "" : `<div><dt>${k}</dt><dd>${v}</dd></div>`;
   const rng=(a,b,u="°C")=> a==null?null:`${f1(a)} → ${f1(b)} ${u}`;
@@ -2424,6 +2438,8 @@ function jrDetails(h){
     d("Harcanan", h.harcanan_kWh!=null?f1(h.harcanan_kWh,2)+" kWh":null), d("Rejen", h.rejen_kWh!=null?f1(h.rejen_kWh,2)+" kWh":null),
     d("Rejen oranı", h.harcanan_kWh>0.05&&h.rejen_kWh!=null?"%"+f1(h.rejen_kWh/h.harcanan_kWh*100):null),
     d("Şarj", h.sarj_bas!=null?`%${f1(h.sarj_bas)} → %${f1(h.sarj_bit)}`:null),
+    (()=>{ const p=jrPark(h); if (!p) return ""; const hs = p.hrs<1 ? Math.round(p.hrs*60)+" dk" : f1(p.hrs,1)+" sa";
+      return d("Öncesinde park", p.chg ? `${hs} · arada şarj var` : `${hs} · %${f1(Math.max(0,p.d),2)} ≈ ${f1(Math.max(0,p.kwh),2)} kWh`+(p.kwh>0.6 && p.kwh/p.hrs>0.05 ? " (ön ısıtma / uzaktan klima olası)" : "")); })(),
     d("Batarya", rng(h.bat_bas_C,h.bat_bit_C)), d("Batarya en yüksek", h.bat_maks_C!=null?f1(h.bat_maks_C,1)+" °C":null),
     d("Soğutma sıvısı", rng(h.sogutma_bas_C,h.sogutma_bit_C)), d("Motor en yüksek", h.motor_maks_C!=null?f1(h.motor_maks_C)+" °C":null),
     d("Dış hava", h.dis_sicaklik_ort_C!=null?f1(h.dis_sicaklik_ort_C)+" °C":null),
@@ -2438,7 +2454,7 @@ function renderTrip(){
   if (jrEditing) return;
   for (const b of $("jrPeriod").children) b.classList.toggle("act", +b.dataset.p===jrPeriod);
   for (const b of $("jrKind").children) b.classList.toggle("act", b.dataset.k===jrKind);
-  const all = jrAll(), cut = jrPeriod ? Date.now()-jrPeriod*864e5 : 0;
+  const all = jrAll(); jrAllCache = all; const cut = jrPeriod ? Date.now()-jrPeriod*864e5 : 0;
   const inP = all.filter(h=> !cut || jrDate(h.baslangic).getTime()+864e5 > cut);
   const T = jrTotals(inP);
   $("jrSum").innerHTML = `<div><b>${f1(T.km)}<small>km</small></b><span>mesafe</span></div><div><b>${T.cons==null?"–":f1(T.cons,1)}<small>kWh/100</small></b><span>ortalama tüketim</span></div>`+
