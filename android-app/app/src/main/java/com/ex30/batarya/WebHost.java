@@ -239,6 +239,20 @@ final class WebHost {
         w.web.evaluateJavascript("window.ex30MirrorState?ex30MirrorState():null", cb);
     }
 
+    /** Araç ekranı bağlantı ekranı: OBD bağlantı durumu (JSON nesnesi). */
+    static void connState(android.webkit.ValueCallback<String> cb) {
+        WebHost w = inst;
+        if (w == null) { cb.onReceiveValue(null); return; }
+        w.h.post(() -> w.web.evaluateJavascript("window.ex30ConnState?ex30ConnState():null", cb));
+    }
+
+    /** Araç ekranı bağlantı ekranı: Bağlan / Kes / Durdur. */
+    static void connToggle() {
+        WebHost w = inst;
+        if (w == null) return;
+        w.h.post(() -> w.web.evaluateJavascript("window.ex30ConnToggle&&ex30ConnToggle()", null));
+    }
+
     /** Ayna WebView'u için https://ex30.app/… adreslerini uygulama içinden sun (Bluetooth köprüsü olmadan). */
     static WebResourceResponse serveAsset(Context c, Uri u) {
         if (!"ex30.app".equals(u.getHost())) return null;

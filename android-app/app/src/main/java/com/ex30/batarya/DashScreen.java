@@ -56,9 +56,15 @@ public class DashScreen extends Screen {
             if (m != null) WebHost.mirrorState(v -> {
                 if (v != null && !"null".equals(v) && mirror == m) m.evaluateJavascript("window.ex30MirrorApply&&ex30MirrorApply(" + v + ")", null);
             });
+            if (++n % 4 == 0) WebHost.connState(v -> {
+                Boolean on = ConnScreen.parse(v) == null ? null : ConnScreen.parse(v).optBoolean("on");
+                if (on != null && !on.equals(connOn)) { connOn = on; invalidate(); }
+            });
             h.postDelayed(this, 500);
         }
     };
+    private int n;
+    private Boolean connOn;   // OBD bağlı mı (düğme rengi)
 
     private final SurfaceCallback cb = new SurfaceCallback() {
         @Override public void onSurfaceAvailable(@NonNull SurfaceContainer c) { h.post(() -> attach(c)); }
@@ -170,9 +176,68 @@ public class DashScreen extends Screen {
         Action menu = new Action.Builder()
                 .setIcon(new CarIcon.Builder(IconCompat.createWithResource(getCarContext(), R.drawable.ic_ex30_menu)).build())
                 .setOnClickListener(() -> getScreenManager().push(new MoreScreen(getCarContext(), this))).build();
+        CarIcon.Builder ib = new CarIcon.Builder(IconCompat.createWithResource(getCarContext(), R.drawable.ic_ex30_obd));
+        if (Boolean.TRUE.equals(connOn)) ib.setTint(androidx.car.app.model.CarColor.GREEN);
+        else if (Boolean.FALSE.equals(connOn)) ib.setTint(androidx.car.app.model.CarColor.RED);
+        Action obd = new Action.Builder().setIcon(ib.build())
+                .setOnClickListener(() -> getScreenManager().push(new ConnScreen(getCarContext()))).build();
         return new NavigationTemplate.Builder()
-                .setActionStrip(new ActionStrip.Builder().addAction(menu).build())
+                .setActionStrip(new ActionStrip.Builder().addAction(obd).addAction(menu).build())
                 .build();
+    }
+
+    /** OBD bağlantı ekranı: durum ve Bağlan / Kes düğmesi. */
+    static final class ConnScreen extends Screen {
+        private final Handler h = new Handler(Looper.getMainLooper());
+        private org.json.JSONObject st;
+        private String last = "";
+        private final Runnable poll = new Runnable() {
+            @Override public void run() {
+                WebHost.connState(v -> {
+                    String k = v == null ? "" : v;
+                    if (!k.equals(last)) { last = k; st = parse(v); invalidate(); }
+                });
+                h.postDelayed(this, 1000);
+            }
+        };
+
+        ConnScreen(@NonNull CarContext c) {
+            super(c);
+            getLifecycle().addObserver((LifecycleEventObserver) (s, e) -> {
+                if (e == Lifecycle.Event.ON_START) { h.removeCallbacks(poll); h.post(poll); }
+                else if (e == Lifecycle.Event.ON_STOP) h.removeCallbacks(poll);
+            });
+        }
+
+        static org.json.JSONObject parse(String v) {
+            if (v == null || "null".equals(v) || v.isEmpty()) return null;
+            try { return new org.json.JSONObject(v); } catch (Throwable e) { return null; }
+        }
+
+        private static String cut(String s) { return s.length() > 120 ? s.substring(0, 117) + "…" : s; }
+
+        @NonNull
+        @Override
+        public Template onGetTemplate() {
+            androidx.car.app.model.Pane.Builder pb = new androidx.car.app.model.Pane.Builder();
+            if (st == null) {
+                pb.setLoading(true);
+            } else {
+                boolean on = st.optBoolean("on");
+                String pill = st.optString("pill", ""), dev = st.optString("dev", ""), msg = st.optString("st", ""), lg = st.optString("log", "");
+                pb.addRow(new Row.Builder().setTitle(on ? "OBD bağlı" : st.optBoolean("busy") ? "Bağlanıyor…" : st.optBoolean("hold") ? "OBD durduruldu" : "OBD bağlı değil")
+                        .addText(cut(pill.isEmpty() ? "–" : pill)).build());
+                pb.addRow(new Row.Builder().setTitle("Adaptör").addText(dev.isEmpty() ? "Kayıtlı adaptör yok" : dev).build());
+                if (!msg.isEmpty() && !on) pb.addRow(new Row.Builder().setTitle("Durum").addText(cut(msg)).build());
+                if (!lg.isEmpty()) pb.addRow(new Row.Builder().setTitle("Son olay").addText(cut(lg)).build());
+                String btn = st.optString("btn", "Bağlan");
+                pb.addAction(new Action.Builder().setTitle(btn)
+                        .setBackgroundColor("Bağlan".equals(btn) ? androidx.car.app.model.CarColor.GREEN : androidx.car.app.model.CarColor.RED)
+                        .setOnClickListener(() -> { WebHost.connToggle(); last = ""; }).build());
+            }
+            return new androidx.car.app.model.PaneTemplate.Builder(pb.build())
+                    .setTitle("OBD bağlantısı").setHeaderAction(Action.BACK).build();
+        }
     }
 
     /** Dört düğmeye sığmayan ekranlar: listeden seçilir, sonra aynaya dönülür. */

@@ -987,7 +987,8 @@ async function checkEnv(){
 let autoBusy=false, autoTimer=null, autoFails=0;
 // Android Auto'dan açıldıysa ya da orta ekranda (Android Automotive) çalışıyorsa otomatik bağlan
 const autoMode = () => { try{ return !!(window.AndroidCar || (window.AndroidBle && AndroidBle.autoRequested && AndroidBle.autoRequested())); }catch{ return false; } };
-function autoStatus(t){ try{ window.AndroidBle && AndroidBle.publish(JSON.stringify({conn:false, status:t})); }catch{} }
+let connLast="";
+function autoStatus(t){ connLast=t; try{ window.AndroidBle && AndroidBle.publish(JSON.stringify({conn:false, status:t})); }catch{} }
 // "Kes"e basınca otomatik bağlanma, "Bağlan"a basılana kadar bekler (başka bir uygulama OBD'yi kullanabilsin ya da adaptör sökülebilsin)
 const obdHold = () => store.get("obdHold", false);
 let autoGot = false;   // telefon adaptörü otomatik mi aldı (orta ekran bağlanınca bırakılır)
@@ -2605,7 +2606,8 @@ const sleep = ms => new Promise(r=>{ const t={at:performance.now()+ms, r}; __tw.
 var evPre=[];
 function evFwd(s){ try{ if (panelWin && panelWin.ex30Ev){ while (evPre.length){ const e=evPre.shift(); panelWin.ex30Ev(e,"uygulama"); } panelWin.ex30Ev(s,"uygulama"); return; } }catch{} if (evPre.length<200) evPre.push(s); }
 window.ex30BleLog = m => { try{ log("BLE: "+m); }catch{} };
-function log(s){ evFwd(s); const el=$("log"); const t=new Date().toLocaleTimeString("tr-TR"); el.textContent += t+"  "+s+"\n"; if (el.textContent.length>40000) el.textContent=el.textContent.slice(-30000); el.scrollTop=el.scrollHeight; }
+let lastLogLine="";
+function log(s){ lastLogLine=s; evFwd(s); const el=$("log"); const t=new Date().toLocaleTimeString("tr-TR"); el.textContent += t+"  "+s+"\n"; if (el.textContent.length>40000) el.textContent=el.textContent.slice(-30000); el.scrollTop=el.scrollHeight; }
 function setPill(cls,txt){ const p=$("pill"); p.className="pill "+cls; p.textContent=txt; }
 function showBanner(t){ const b=$("banner"); b.textContent=t; b.style.display="block"; }
 
@@ -2713,11 +2715,21 @@ function renderAuto(){
 }
 setInterval(renderAuto, 1000);
 $("acToggle").onclick = () => { if (obdHold()){ store.set("obdHold", false); ex30AutoConnect(); } else { store.set("obdHold", true); clearTimeout(autoTimer); if (chW) disconnect(); } renderAuto(); connLabel(); };
-btnConn.onclick = () => {
+btnConn.onclick = () => connToggle(false);
+// fromCar: araç ekranındaki (EX30 Sürüş) bağlantı ekranından; sekme değiştirilmez, kayıtlı adaptöre bağlanılır
+function connToggle(fromCar){
   if (chW || autoWaiting() || autoBusy){ store.set("obdHold", true); clearTimeout(autoTimer); autoFails=0;
     if (chW) disconnect(); else { try{ dev?.gatt?.disconnect(); }catch{} }
     log("OBD bağlantısı kesildi; Bağlan'a basana kadar otomatik bağlanılmaz"); autoStatus("OBD otomatik bağlanması durduruldu; Bağlan'a basınca devam eder."); connLabel(); return; }
-  store.set("obdHold", false); if (tab!=="panel") goTab("conn"); connect(false).then(()=>{ if (!chW && autoMode()) ex30AutoConnect(); }); };
+  store.set("obdHold", false);
+  if (fromCar){ log("Araç ekranından Bağlan'a basıldı"); autoFails=0; clearTimeout(autoTimer); ex30AutoConnect(); return; }
+  if (tab!=="panel") goTab("conn"); connect(false).then(()=>{ if (!chW && autoMode()) ex30AutoConnect(); }); }
+// Araç ekranı bağlantı ekranı için durum ve düğme
+window.ex30ConnState = () => { try{
+  const ld = (()=>{ try{ return navigator.bluetooth?.lastDevice?.() || null; }catch{ return null; } })();
+  return {on:!!chW, busy:!!autoBusy, hold:!!obdHold(), btn: chW ? "Kes" : (autoWaiting()||autoBusy) ? "Durdur" : "Bağlan",
+    pill: $("pill").textContent, dev: (chW && dev && dev.name) || (ld && ld.name) || "", st: connLast, log: lastLogLine}; }catch(e){ return {err:String(e)}; } };
+window.ex30ConnToggle = () => { try{ connToggle(true); }catch(e){ log("Araç ekranı bağlantı düğmesi hatası: "+e); } };
 function sizePanel(){ const f=$("panelFrame"); const h=document.querySelector("header").offsetHeight; f.style.height=(window.innerHeight-h)+"px"; }
 // Panel bağlantı kurulunca arka planda da yüklenir: otomatik yolculuk, oturum kaydı ve tüm değerler hangi sekme açık olursa olsun sürer
 // =====================================================================
