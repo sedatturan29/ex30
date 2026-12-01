@@ -2427,7 +2427,8 @@ let jrAllCache=[];
 function jrPark(h){
   if (h._legacy || h.sarj_bas==null || !h.baslangic) return null;
   const t0=jrDate(h.baslangic).getTime();
-  const prev = jrAllCache.filter(x=>!x._legacy && x!==h && x.sarj_bit!=null && x.bitis && jrDate(x.bitis).getTime()<=t0).sort((a,b)=>jrDate(b.bitis)-jrDate(a.bitis))[0];
+  // Aynı türden (otomatik ↔ otomatik) önceki yolculuk: elle sıfırlanan Trip A/B araya girip parkı bölmesin
+  const prev = jrAllCache.filter(x=>!x._legacy && x!==h && (x.tur||"")===(h.tur||"") && x.sarj_bit!=null && x.bitis && jrDate(x.bitis).getTime()<=t0).sort((a,b)=>jrDate(b.bitis)-jrDate(a.bitis))[0];
   if (!prev) return null;
   const t1=jrDate(prev.bitis).getTime(), hrs=(t0-t1)/36e5; if (hrs<0.05 || hrs>24*7) return null;
   const chg = sessions.some(c=>c.type==="charge" && c.start<t0 && (c.end||Date.now())>t1);
@@ -3103,7 +3104,7 @@ const DV_CELLS = [
     s.grade==null?"Eğim · hareket edince":Math.abs(s.grade)<0.8?"Eğim · düz yol":s.grade>0?"Eğim · yokuş yukarı":"Eğim · yokuş aşağı"]],
   ["slip", "Patinaj (arka − ön)", s=>[s.slip==null?"–":(s.slip>0?"+":"")+f1(s.slip,1), "km/s", s.slip!=null&&Math.abs(s.slip)>=3?"warn":""]],
   ["rngw", "Menzil (WLTP)",       s=>{ wltpUpd(s); const k=dvKwh(s); return [k!=null?f1(k*100/WLTP_CONS,0):"–", "km", "", "Menzil · WLTP 476 km, "+String(WLTP_CONS).replace(".",",")+" kWh/100 km ("+(s.kwhCap?"araç kapasitesi "+f1(s.kwhCap,1):"ayardaki "+f1(cfg.capNew,1))+" kWh)"]; }],
-  ["rngv", "Menzil (ort. hız)",   s=>{ const k=dvKwh(s), j=s.jt, v = j && j.min>=3 && j.km>0.5 ? j.km/(j.min/60) : null;
+  ["rngv", "Menzil (ort. hız)",   s=>{ const k=dvKwh(s), j=s.jt, v = j && j.live && j.min>=3 && j.km>0.5 ? j.km/(j.min/60) : null;
     if (k==null || v==null) return ["–","km","", "Menzil · yolculuğun ortalama hızına göre (3 dk sürüşten sonra)"];
     const c=consAt(v); return [f1(k*100/c,0), "km", "", `Menzil · ort. ${f1(v,0)} km/s hızda ≈ ${f1(c,1)} kWh/100 km`]; }],
   ["tire", "Lastikler (psi)",     null],

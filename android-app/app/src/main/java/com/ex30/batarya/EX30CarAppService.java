@@ -25,7 +25,7 @@ public class EX30CarAppService extends CarAppService {
                 getLifecycle().addObserver((androidx.lifecycle.LifecycleEventObserver) (src, ev) -> {
                     if (ev == androidx.lifecycle.Lifecycle.Event.ON_CREATE) WebHost.onCarStart(getCarContext());
                     else if (ev == androidx.lifecycle.Lifecycle.Event.ON_START) { WebHost.carVisible = true; WebHost.onCarShow(); }
-                    else if (ev == androidx.lifecycle.Lifecycle.Event.ON_STOP) WebHost.carVisible = false;
+                    else if (ev == androidx.lifecycle.Lifecycle.Event.ON_STOP) { WebHost.carVisible = false; MainActivity.autoDrive = false; }   // kullanıcı EX30 Sürüş'ten kendisi çıktı: otomatik geri dönüş bayrağı biter
                     else if (ev == androidx.lifecycle.Lifecycle.Event.ON_DESTROY) WebHost.onCarStop();
                 });
             }
