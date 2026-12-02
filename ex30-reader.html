@@ -1044,6 +1044,9 @@ async function connectRun(all=false, auto=false){
     setStep("pick","ok", dev.name || "(isimsiz cihaz)");
     dev.addEventListener("gattserverdisconnected", onDisconnect);
     setStep("gatt","run");
+    // Bluetooth bağlantı biçimi: önceki el sıkışmada hiç bayt gelmediyse sıradaki biçim denenir (0 normal, 1 sade, 2 sade+gösterge)
+    const bleMode = store.get("bleMode", 0);
+    try{ if (window.AndroidBle && AndroidBle.setMode){ AndroidBle.setMode(bleMode); if (bleMode) log("Bluetooth biçimi "+bleMode+" deneniyor"); } }catch{}
     let gatt;
     try{ gatt = await dev.gatt.connect(); }
     catch(e){ throw Object.assign(new Error("Bağlanamadı: "+e.message+". Car Scanner ya da başka bir uygulama bağlı olabilir; kapatıp tekrar deneyin."), {step:"gatt"}); }
@@ -1094,7 +1097,10 @@ async function connectRun(all=false, auto=false){
       // Hiç bayt gelmiyorsa kanal ölü: 60 sn boyunca adaptörü tutup öteki cihazı (telefon/orta ekran) da engellemek yerine erken bırak
       if (attempt>=2 && rxBytes===0 && !/ELM|OK|v\d/i.test(elmId)){ log("Adaptörden hiç veri gelmedi; bağlantı bırakılıyor"); break; }
     }
-    log("Adaptör el sıkışması "+Math.round(performance.now()-tH)+" ms, alınan "+rxBytes+" bayt"+(rxHead?" ("+rxHead.slice(0,24)+")":"")+": "+tries.join(", "));
+    let nat=null; try{ nat = window.AndroidBle && AndroidBle.rxCount ? AndroidBle.rxCount() : null; }catch{}
+    if (/ELM|OK|v\d/i.test(elmId)){ if (bleMode) log("Bluetooth biçimi "+bleMode+" çalıştı"); }
+    else if (rxBytes===0 && window.AndroidBle && AndroidBle.setMode){ const nx=(bleMode+1)%3; store.set("bleMode", nx); log("Hiç bayt gelmedi; sonraki bağlanmada Bluetooth biçimi "+nx+" denenecek"); }
+    log("Adaptör el sıkışması "+Math.round(performance.now()-tH)+" ms, alınan "+rxBytes+" bayt"+(nat!=null?" (Android "+nat+" bildirim)":"")+(rxHead?" ("+rxHead.slice(0,24)+")":"")+": "+tries.join(", "));
     if (!/ELM|OK|v\d/i.test(elmId)){
       const holds = window.AndroidCar && typeof phoneObdT!=="undefined" && Date.now()-phoneObdT < 12000, cur = store.get("svcSkipE78", false), nx = svcSkipNext(usedSvc, SVC_E78, tries, holds, cur);
       if (nx!==cur) log("Bu kanalda el sıkışma olmadı ("+String(usedSvc).slice(0,8)+")");

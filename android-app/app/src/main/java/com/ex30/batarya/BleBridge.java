@@ -221,6 +221,14 @@ public class BleBridge {
         });
     }
 
+    /** Bağlantı biçimi (tanı/deneme): 0 = MTU 247 + yüksek öncelik + bildirim, 1 = sade (MTU/öncelik isteği yok) + bildirim,
+     *  2 = sade + gösterge (indication). iCar bazı bağlantılarda hiç bayt yollamıyor; sayfa sırayla dener. */
+    private volatile int mode = 0;
+    @JavascriptInterface
+    public void setMode(int m) { mode = Math.max(0, Math.min(2, m)); }
+    @JavascriptInterface
+    public int rxCount() { return notifyN; }
+
     @JavascriptInterface
     public void connect(final String id, final String cb) {
         if (id.startsWith(SPP_PREFIX)) { classicConnect(id, cb); return; }
@@ -231,6 +239,7 @@ public class BleBridge {
             if (old != null) { try { old.close(); } catch (Exception ignored) { } }
             connectCb = cb;
             connectingId = id;
+            notifyN = 0;
             final BluetoothGatt g = a.getRemoteDevice(id).connectGatt(ctx, false, gattCb, BluetoothDevice.TRANSPORT_LE);
             gatts.put(id, g);
             main.postDelayed(() -> {
@@ -258,7 +267,10 @@ public class BleBridge {
         g.setCharacteristicNotification(c, true);
         BluetoothGattDescriptor d = c.getDescriptor(CCCD);
         if (d == null) { blog("bildirim: CCCD yok"); resolve(cb, "null"); return; }
-        byte[] val = (c.getProperties() & BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0
+        int pr = c.getProperties();
+        boolean ind = (pr & BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0 && (mode == 2 || (pr & BluetoothGattCharacteristic.PROPERTY_NOTIFY) == 0);
+        if (ind) blog("bildirim: gösterge (indication) açılıyor");
+        byte[] val = !ind
                 ? BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE : BluetoothGattDescriptor.ENABLE_INDICATION_VALUE;
         notifyCb = cb;
         boolean ok;
@@ -683,6 +695,7 @@ public class BleBridge {
         public void onConnectionStateChange(final BluetoothGatt g, final int status, int newState) {
             final String id = g.getDevice().getAddress();
             if (newState == BluetoothProfile.STATE_CONNECTED) {
+                if (mode > 0) { blog("sade bağlantı (biçim " + mode + "): MTU/öncelik istenmedi"); main.postDelayed(g::discoverServices, 300); return; }
                 g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
                 // Büyük paket (MTU): uzun çok çerçeveli cevaplar tek bildirimde gelir; olmazsa 1,5 sn sonra yine servisler aranır
                 final boolean[] done = {false};
@@ -747,6 +760,7 @@ public class BleBridge {
 
         @Override
         public void onMtuChanged(BluetoothGatt g, int mtu, int status) {
+            blog("MTU " + mtu + " (kod " + status + ")");
             Runnable r = mtuNext; mtuNext = null;
             if (r != null) main.post(r);
         }
