@@ -1094,6 +1094,8 @@ async function connectRun(all=false, auto=false){
       tries.push(cmd+"→"+(elmId.replace(/\s+/g," ").slice(0,24)||"boş")+" "+Math.round(performance.now()-t0)+"ms"); log(cmd+" → "+elmId.replace(/\s+/g," "));
       if (attempt===0 && /ELM|v\d/i.test(elmId)){ const t1=performance.now(), rd=await send("ATD", 3000); log("ATD → "+rd.replace(/\s+/g," ")+" ("+Math.round(performance.now()-t1)+" ms)"); break; }
       if (!/ELM|OK|v\d/i.test(elmId)){ const r=await send("ATI", 1500); if (/ELM|v\d/i.test(r)) elmId=r; else await sleep(300); }
+      // Toplam süre sınırı: uygulama arka plandayken zamanlayıcılar donunca el sıkışma saatlerce asılı kalmasın
+      if (performance.now()-tH > 45000){ log("El sıkışma 45 sn'yi aştı; bırakılıyor"); break; }
       // Hiç bayt gelmiyorsa kanal ölü: 60 sn boyunca adaptörü tutup öteki cihazı (telefon/orta ekran) da engellemek yerine erken bırak
       if (attempt>=2 && rxBytes===0 && !/ELM|OK|v\d/i.test(elmId)){ log("Adaptörden hiç veri gelmedi; bağlantı bırakılıyor"); break; }
     }

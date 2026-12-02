@@ -66,6 +66,9 @@
   }
   function mkDevice(info) {
     var old = devices[info.id];
+    // Aynı adaptör için hep aynı nesne: yeni nesne devices[id]'yi değiştirince gelen bildirimler, dinleyicisi
+    // eski nesnede olan bağlantıya ulaşmıyordu (lastDevice() durum ekranlarından sık çağrılıyor → "alınan 0 bayt")
+    if (old) { if (info.name) old.name = info.name; return old; }
     var dev = { id: info.id, name: info.name, _ls: old ? old._ls : [], _chars: {}, _svcs: [],
       addEventListener: function (t, f) { if (t === 'gattserverdisconnected' && this._ls.indexOf(f) < 0) this._ls.push(f); },
       removeEventListener: function (t, f) { this._ls = this._ls.filter(function (x) { return x !== f; }); } };
