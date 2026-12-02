@@ -19,8 +19,14 @@ public class AutoStartService extends CompanionDeviceService {
     @SuppressWarnings("deprecation")
     @Override public void onDeviceAppeared(String address) { appeared(); }
 
-    @Override public void onDeviceDisappeared(AssociationInfo info) { }
+    private void disappeared() {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            try { WebHost.onAway(getApplicationContext()); } catch (Throwable ignored) { }
+        });
+    }
+
+    @Override public void onDeviceDisappeared(AssociationInfo info) { disappeared(); }
 
     @SuppressWarnings("deprecation")
-    @Override public void onDeviceDisappeared(String address) { }
+    @Override public void onDeviceDisappeared(String address) { disappeared(); }
 }

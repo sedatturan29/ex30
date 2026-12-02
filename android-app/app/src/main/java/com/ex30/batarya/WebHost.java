@@ -104,11 +104,23 @@ final class WebHost {
     static void onBoot(Context c) {
         // Orta ekranda araç açık kaldıkça çalış: OBD olmasa da aracın kendi verileriyle kayıt tutulur.
         // Araç kapanınca sistem uykuya geçer ve hizmet onunla durur.
-        bootUntil = Long.MAX_VALUE;
+        // Telefonda (adaptör yayına başlayınca uyanma) sınırsız değil: 15 dk içinde bağlanamazsa arka planı bırak
+        boolean car = c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
+        bootUntil = car ? Long.MAX_VALUE : System.currentTimeMillis() + 15 * 60_000L;
         autoReq = true;
         ReaderService.start(c);   // açılış yayınından ön plan hizmeti başlatmaya izin var; sonrasında olmayabilir
         WebHost w = get(c);
         w.web.evaluateJavascript("window.ex30AutoConnect&&ex30AutoConnect()", null);
+        if (!car) { final long until = bootUntil; w.h.postDelayed(() -> { if (bootUntil == until && !connected) onAway(c); }, 15 * 60_000L + 1000); }
+    }
+
+    /** Telefon: adaptör kayboldu (araç kapandı / uzaklaşıldı) ya da 15 dk bağlanılamadı → otomatik denemeyi ve ön plan hizmetini bırak. */
+    static void onAway(Context c) {
+        if (c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) return;
+        bootUntil = 0;
+        if (carSession) return;
+        autoReq = false;
+        if (!connected) { ReaderService.stop(c); setKeepAlive(false); maybeRelease(); }
     }
 
     /** Telefon: araçtaki uygulamaya bağlanınca ekran kapalı olsa da sayfa çalışsın (eşitleme ve canlı veri). */
