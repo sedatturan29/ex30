@@ -275,11 +275,10 @@ const BMS_PIDS = [
   {id:"max",  did:"4945", every:6,  f:d => { if (d.length>=3) vals.maxNo=d[0]; return u16(d)/100 - 50; }},
   {id:"soc",  did:"4801", every:10, f:d => { const r=0.002*u16(d); if (isFinite(r)) vals.socRaw=r; return 1.0625*r - 3.125; }},
   // Bataryanın şu an izin verdiği en yüksek deşarj (çekiş) ve şarj (rejen/şarj) gücü, W → kW
-  // 489E/489C: limit DEĞİL — anlık deşarj/şarj gücü (mW). Akım×voltajla örtüşüyor (15.11 tarama).
-  // 27.11 Car Scanner günlüğü + OBDb Polestar 2: 489E/489C şarj/deşarj GÜÇ SINIRI, 3 bayt ×4/15625 kW (park: deşarj sınırı 73,6 kW)
+  // 02.12 Car Scanner kaydı (774 örnek, birebir): 489E/489C deşarj/şarj GÜÇ SINIRI, u32 mW → kW (sürüşte 0–166 / 0–67 kW)
   {id:"pdis", did:"489E", every:6,  f:d => beN(d.slice(-4))/1e6},
   {id:"pchg", did:"489C", every:6,  f:d => beN(d.slice(-4))/1e6},
-  // Göstergedeki şarj (F45B, ×100/255; 27.11 taramada 4801 ile birebir), dış hava (EE06, ×0,01 −50), BECM besleme (EE02, mV)
+  // Göstergedeki şarj (F45B, ×100/255; 27.11 taramada 4801 ile birebir), DC şarj soketi sıcaklığı (EE06, ×0,01 −50; 02.12 Car Scanner: dış hava değil), BECM besleme (EE02, mV)
   {id:"socd", did:"F45B", every:10, slow:true, f:d => d[d.length-1]*100/255},
   {id:"bout", did:"EE06", every:20, slow:true, f:d => u16(d)/100 - 50},
   {id:"bsup", did:"EE02", every:30, slow:true, f:d => u16(d)/1000},
@@ -315,10 +314,10 @@ const CUSTOM_KEYS = [
   ["brk0","Fren basıncı 1 (bar)"],["brk1","Fren basıncı 2 (bar)"],["brk2","Fren basıncı 3 (bar)"],["brk3","Fren basıncı 4 (bar)"],
   ["w_fl","Teker hızı sol ön (km/sa)"],["w_fr","Teker hızı sağ ön (km/sa)"],["w_rl","Teker hızı sol arka (km/sa)"],["w_rr","Teker hızı sağ arka (km/sa)"],
   ["socd","Göstergedeki şarj (%)"],
-  ["mdcv","İnverter DC gerilimi (V)"],["minv","İnverter sıcaklığı (°C, aday)"],["mtq2","Tork adayı E301 (işaretli)"],["mtq3","Motor torku, rejen dahil (E308, Nm, aday)"],
-  ["mrpm2","E312 (devirle orantılı)"],["mlim","Motor güç sınırı (%, aday)"],["mx363","E363 (hızla orantılı)"],
+  ["mdcv","İnverter DC gerilimi (V)"],["minv","İnverter sıcaklığı (°C, aday)"],["mtq2","Motor HV akımı (E301, A)"],["mtq3","Motor torku, rejen dahil (E308, Nm, aday)"],
+  ["mrpm2","Tekerlek devri (E312, rpm)"],["mlim","Motor güç sınırı (%, aday)"],["mx363","E363 (hızla orantılı)"],
   ["mx314","E314 (aday)"],["mx315","E315 (aday)"],["mx341","E341 (hızla orantılı)"],
-  ["h28","Klima sıcaklığı 4A28 (°C)"],["h29","VCU 413A (°C, aday)"],["h30","Klima: chiller arkası 4A30 (°C)"],["h31","Klima: iç kondenser sonrası 4A31 (°C)"],["h32","Klima: evaporatör sonrası 4A32 (°C)"],["h33","Klima: kompresör sonrası 4A33 (°C)"],
+  ["h28","Klima sıcaklığı 4A28 (°C)"],["h29","Pompa / radyatör fanı istenen (413A, %)"],["h30","Klima: chiller arkası 4A30 (°C)"],["h31","Klima: iç kondenser sonrası 4A31 (°C)"],["h32","Klima: evaporatör sonrası 4A32 (°C)"],["h33","Klima: kompresör sonrası 4A33 (°C)"],
   ["p_fl","Basınç sol ön (psi)"],["p_fr","Basınç sağ ön (psi)"],["p_rl","Basınç sol arka (psi)"],["p_rr","Basınç sağ arka (psi)"],
   ["ped","Gaz pedalı PWM (%)"],["lacc","Boylamsal ivme (g, ölçek aday)"],
   ["d_fl","Fren diski sol ön (°C)"],["d_fr","Fren diski sağ ön (°C)"],["d_rl","Fren diski sol arka (°C)"],["d_rr","Fren diski sağ arka (°C)"],
@@ -345,9 +344,11 @@ for (const [w,d] of [["fl","2B06"],["fr","2B07"],["rl","2B08"],["rr","2B09"]]) D
 // 24.11 kaydı: E308 ×0,1 rejende eksiye inen tork (E304 ile r 0,90); E312/E341/E363 hızla orantılı; E314+E315 ≈ 16384
 // Arka motor taraması (15.11): E300 ≈ DC bara gerilimi ×0,25 (batarya voltajıyla örtüşüyor); diğerleri adaylar, logdan doğrulanacak
 const M=(did,len,scale,offset,every)=>({tx:"1DD01637", rx:"1EC6EE80", did, start:"0", len:String(len), scale:String(scale), offset:String(offset), every:String(every)});
-Object.assign(DEFAULT_SOURCES, {mdcv:M("E300",2,0.25,0,3), minv:M("E305",1,1,-50,6), mtq2:M("E301",2,1,-8192,2), mtq3:M("E308",2,0.1,-819.2,2), mrpm2:M("E312",2,1,-16384,4), mlim:M("E353",2,0.1,0,4), mx363:M("E363",1,1,0,4), mx314:M("E314",2,1,0,6), mx315:M("E315",2,1,0,6), mx341:M("E341",2,1,-13107,6), mt1:M("E348",1,1,-40,10), mt2:M("E349",1,1,-40,10), mt3:M("E350",1,1,-40,10)});
+Object.assign(DEFAULT_SOURCES, {mdcv:M("E300",2,0.25,0,3), minv:M("E305",1,1,-50,6), mtq2:M("E301",2,0.1,-818,2), mtq3:M("E308",2,0.1,-819.2,2), mrpm2:M("E312",2,0.1,-1638.4,4), mlim:M("E353",2,0.1,0,4), mx363:M("E363",1,1,0,4), mx314:M("E314",2,1,0,6), mx315:M("E315",2,1,0,6), mx341:M("E341",2,1,-13107,6), mt1:M("E348",1,1,-40,10), mt2:M("E349",1,1,-40,10), mt3:M("E350",1,1,-40,10)});
 // VCU ısı yönetimi (15.11 tarama): 4 bayt, son iki bayt ×0,1 − 40 °C; yavaş değişir
 for (const [k,d] of [["h28","4A28"],["h29","413A"],["h30","4A30"],["h31","4A31"],["h32","4A32"],["h33","4A33"]]) DEFAULT_SOURCES[k] = {tx:"1DD01601", rx:"1EC02E80", did:d, start:"2", len:"2", scale:"0.1", offset:"-40", every:"10"};
+// 02.12 Car Scanner kaydı: 413A sıcaklık değil, soğutma pompası / radyatör fanı istenen % (u32 ×0,1)
+DEFAULT_SOURCES.h29 = {tx:"1DD01601", rx:"1EC02E80", did:"413A", start:"0", len:"4", scale:"0.1", offset:"0", every:"10"};
 // 27.11: Car Scanner'ın EX30 profilinin araca gönderdiği istekler (kendi günlüğünden) — değerler o günlükle doğrulandı
 { const S=(tx,rx,did,start,len,scale,offset,every,signed)=>({tx,rx,did,start:String(start),len:String(len),scale:String(scale),offset:String(offset),every:String(every),signed:!!signed});
   const V="1DD01601",VR="1EC02E80", A="1DD01701",AR="1EE02E80", C="1DD01650",CR="1ECA0E80", Mo="1DD01637",MoR="1EC6EE80";
@@ -387,7 +388,10 @@ for (const k in DEFAULT_SOURCES) if (pcfg.sources[k] === undefined) pcfg.sources
 if (pcfg.sources.socd && pcfg.sources.socd.did==="D901") delete pcfg.sources.socd;
 // 30.11 Car Scanner eşleştirmesi: klima basıncı 4A29 (kPa), 413A ayrı bir sıcaklık; eski kayıtlı tanımları güncelle
 if (pcfg.sources.acp && String(pcfg.sources.acp.did).toUpperCase()==="413A") pcfg.sources.acp = Object.assign({}, DEFAULT_SOURCES.acp);
-if (pcfg.sources.h29 && String(pcfg.sources.h29.did).toUpperCase()==="4A29") pcfg.sources.h29 = Object.assign({}, DEFAULT_SOURCES.h29);
+if (pcfg.sources.h29 && (String(pcfg.sources.h29.did).toUpperCase()==="4A29" || String(pcfg.sources.h29.offset)==="-40")) pcfg.sources.h29 = Object.assign({}, DEFAULT_SOURCES.h29);
+// 02.12: E301 akım, E312 tekerlek devri (eski kayıtlı aday tanımları güncellenir)
+if (pcfg.sources.mtq2 && String(pcfg.sources.mtq2.offset)==="-8192") pcfg.sources.mtq2 = Object.assign({}, DEFAULT_SOURCES.mtq2);
+if (pcfg.sources.mrpm2 && String(pcfg.sources.mrpm2.scale)==="1") pcfg.sources.mrpm2 = Object.assign({}, DEFAULT_SOURCES.mrpm2);
 // v1.8–v1.11'de lastik basıncı için denenen FEE7 kodu lastik değilmiş: kayıtlı ayarlardan kaldır
 for (const w of ["fl","fr","rl","rr"]){ const x=pcfg.sources["p_"+w]; if (x && String(x.did).toUpperCase()==="FEE7"){ pcfg.sources["p_"+w]=null; } }
 store.set("panel", pcfg);
@@ -1127,11 +1131,11 @@ function render(){
   }
   { const acp = vals.acp; $("t-acp").classList.toggle("na", acp==null);
     tile("acp", acp, "kPa", 0, acp!=null ? (acp>450?"klima aktif":acp>250?"bekleme / düşük":"kapalı") : (defined("acp")?"bekleniyor":"tanımsız"));
-    const hv = [vals.h28,vals.h29,vals.h30,vals.h31,vals.h32], hvOk = hv.filter(x=>x!=null && isFinite(x));
+    const hv = [vals.h28,vals.h30,vals.h31,vals.h32], hvOk = hv.filter(x=>x!=null && isFinite(x));
     $("t-hvac").classList.toggle("na", !hvOk.length);
     if (hvOk.length){ const lo=Math.min(...hvOk), hi=Math.max(...hvOk);
       $("t-hvac").querySelector(".v").innerHTML = `<span>${fmt(lo,1)}–${fmt(hi,1)}</span><small>°C</small>`;
-      $("t-hvac").querySelector(".s").textContent = "5 nokta: " + hv.map(x=>x==null?"–":fmt(x,1)).join(" · ") + " °C"; }
+      $("t-hvac").querySelector(".s").textContent = "4 nokta: " + hv.map(x=>x==null?"–":fmt(x,1)).join(" · ") + " °C"; }
     else tile("hvac", null, "°C", 1, "4A28–4A32 bekleniyor");
     $("t-h33").classList.toggle("na", vals.h33==null);
     tile("h33", vals.h33, "°C", 1, vals.h33!=null ? "VCU ısıtma devresi" : "bekleniyor");
@@ -1240,11 +1244,11 @@ const LOG_COLS = [["avg","bat_ort_C"],["cin","sogutma_giris_C"],["cout","guc_akt
   ["lat","enlem"],["lon","boylam"],["odo","km_sayaci"],["p_fl","basinc_sol_on_psi"],["p_fr","basinc_sag_on_psi"],["p_rl","basinc_sol_arka_psi"],["p_rr","basinc_sag_arka_psi"],
   ["t_fl","lastik_sol_on_C"],["t_fr","lastik_sag_on_C"],["t_rl","lastik_sol_arka_C"],["t_rr","lastik_sag_arka_C"],["alt","irtifa_m"],["auto","oto_yolculuk"],["torqueCalc","tork_hesap_Nm"],
   ["brake","fren_bar"],["w_fl","teker_sol_on_kmsa"],["w_fr","teker_sag_on_kmsa"],["w_rl","teker_sol_arka_kmsa"],["w_rr","teker_sag_arka_kmsa"],["slip","arka_eksi_on_kmsa"],
-  ["a_kw","aaos_guc_kW"],["a_kwh","aaos_kalan_kWh"],["a_cap","aaos_kapasite_kWh"],["a_rng","aaos_menzil_km"],["a_spd","aaos_hiz_kmsa"],["a_dsp","aaos_gosterge_kmsa"],["a_out","aaos_dis_C"],["a_rgn","aaos_rejen_mod"],["a_chg","aaos_sarj_durum"],["socd","sarj_gosterge"],["v12","aku_12V"],["cmax","hucre_maks_V"],["cmin","hucre_min_V"],["tmin","bat_min_C"],["erem","kalan_enerji_kWh_aday"],["soh2","soh2_yuzde"],["soh","soh_yuzde"],["mdcv","inv_dc_V"],["minv","inv_C_aday"],["mtq2","E301_tork_aday"],["mtq3","E308_tork_aday"],["mrpm2","E312_devir_aday"],["mlim","E353_sinir_yuzde"],["mx363","E363_aday"],["mx314","E314_aday"],["mx315","E315_aday"],["mx341","E341_aday"],
+  ["a_kw","aaos_guc_kW"],["a_kwh","aaos_kalan_kWh"],["a_cap","aaos_kapasite_kWh"],["a_rng","aaos_menzil_km"],["a_spd","aaos_hiz_kmsa"],["a_dsp","aaos_gosterge_kmsa"],["a_out","aaos_dis_C"],["a_rgn","aaos_rejen_mod"],["a_chg","aaos_sarj_durum"],["socd","sarj_gosterge"],["v12","aku_12V"],["cmax","hucre_maks_V"],["cmin","hucre_min_V"],["tmin","bat_min_C"],["erem","kalan_enerji_kWh_aday"],["soh2","soh2_yuzde"],["soh","soh_yuzde"],["mdcv","inv_dc_V"],["minv","inv_C_aday"],["mtq2","motor_hv_akim_A"],["mtq3","E308_tork_aday"],["mrpm2","teker_devri_rpm"],["mlim","E353_sinir_yuzde"],["mx363","E363_aday"],["mx314","E314_aday"],["mx315","E315_aday"],["mx341","E341_aday"],
   ["ped","gaz_pedali_pwm"],["lacc","boylamsal_ivme_g_aday"],["d_fl","fren_diski_sol_on_C"],["d_fr","fren_diski_sag_on_C"],["d_rl","fren_diski_sol_arka_C"],["d_rr","fren_diski_sag_arka_C"],
   ["acp","klima_basinc_kPa"],["pump","sogutma_pompasi_yuzde"],["vlvA","bat_valf_yuzde"],["vlvR","bat_valf_istenen_yuzde"],["mcool","motor_sogutma_EE9A_C"],
   ["lvV","dcdc_12V_V"],["lvA","dcdc_12V_A"],["dcW","dcdc_giris_W"],["dcSet","dcdc_ayar_V"],["acT1","ac_soket1_C"],["acT2","ac_soket2_C"],["obcT","obc_A_C"],["gridV","sebeke_V"],["acLife","omur_AC_kWh"],["lastChWh","son_sarj_Wh"],["igm","bat_igm_sigorta_V"],["csum","hucre_toplam_V"],
-  ["h28","klima_C"],["h29","vcu_413A_C"],["h30","klima_chiller_arkasi_C"],["h31","klima_ic_kondenser_C"],["h32","klima_evaporator_C"],["h33","klima_kompresor_C"],["eused","doluya_kalan_kWh"],["modAvg","modul_ort_C"],["v12b","aku_12V_bms_V"],["socd","gosterge_sarj_yuzde"],["bout","bms_dis_hava_C"],["bsup","becm_besleme_V"],["csocMax","hucre_soc_maks"],["csocMin","hucre_soc_min"],["lifeDis","omur_desarj_Ah"],["lifeChg","omur_sarj_sayac"],["pdis","bms_desarj_sinir_kW"],["pchg","bms_sarj_sinir_kW"],
+  ["h28","klima_C"],["h29","pompa_fan_istenen_yuzde"],["h30","klima_chiller_arkasi_C"],["h31","klima_ic_kondenser_C"],["h32","klima_evaporator_C"],["h33","klima_kompresor_C"],["eused","doluya_kalan_kWh"],["modAvg","modul_ort_C"],["v12b","aku_12V_bms_V"],["socd","gosterge_sarj_yuzde"],["bout","dc_soket_C"],["bsup","becm_besleme_V"],["csocMax","hucre_soc_maks"],["csocMin","hucre_soc_min"],["lifeDis","omur_desarj_Ah"],["lifeChg","omur_sarj_sayac"],["pdis","bms_desarj_sinir_kW"],["pchg","bms_sarj_sinir_kW"],
   ["a_soc","aaos_sarj_yuzde"],["a_batT","aaos_bat_C"],["a_gear","aaos_vites"],["a_port","aaos_kablo_takili"],["a_tRem","aaos_sarj_kalan_dk"],["a_lim","aaos_sarj_hedef_yuzde"],["a_stop","aaos_durma_modu"],["a_pb","aaos_el_freni"],["a_ign","aaos_kontak"],["a_eff","aaos_anlik_verim_ham"],["grade","egim_yuzde_tahmini"],["acc_g","ivme_g"],["brk_kw","mekanik_fren_kW_tahmini"],
   ["pump2","pompa_hizi_D922_yuzde"],["fan","radyator_fani_D923_yuzde"],["mt1","motor_ic1_C"],["mt2","motor_ic2_C"],["mt3","motor_ic3_C"],["dcdcT","dcdc_kart_C"],["obcTb","obc_B_C"],["obcTc","obc_C_C"],["acV","ac_sebeke_EE66_V"],["acA","ac_akim_EE67_A"],
   ["socRaw","bms_ham_sarj_yuzde"],["cmaxNo","hucre_maks_no"],["cminNo","hucre_min_no"],["obcInV","obc_sebeke_EE1C_V"],["obcInA","obc_akim_EE19_A"],["obcOutV","obc_cikis_EE1A_V"],["obcOutKw","obc_cikis_EE1B_kW"]];
