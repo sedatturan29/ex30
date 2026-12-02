@@ -694,7 +694,7 @@
   <section id="tab-drive">
     <div class="dv" id="dv">
       <div class="dv-hero" id="dvHero">
-        <div class="dv-kw"><b id="dvKw">–</b><i>kW</i></div>
+        <div class="dv-kw" title="Yüzde: şimdiye kadar görülen en yüksek çekiş / rejen gücüne göre"><b id="dvKw">–</b><i>kW <span id="dvKwP"></span></i></div>
         <div class="dv-rib" id="dvRib" title="rejen −80 … 0 … 200 kW çekiş"><div class="f n"></div><div class="f p"></div><div class="z"></div><div class="pk"></div></div>
         <div class="dv-hs"><b id="dvSpd">–</b><i>km/s</i></div>
         <div class="dv-hs"><b id="dvSoc">–</b><i id="dvSocL">%</i></div>
@@ -3190,6 +3190,13 @@ function dvBuild(){
 dvBuild();
 const tireCls = p => p==null ? "" : (p<33||p>45) ? "hot" : (p<36||p>42) ? "warn" : "";
 let dvLastT=0;
+let pwrM=null;
+function pwrMax(kw){
+  if (!pwrM) pwrM = Object.assign({pos:171, neg:86.7}, store.get("pwrMax", {}));
+  if (kw!=null && isFinite(kw) && Math.abs(kw)<400){
+    if (kw>pwrM.pos){ pwrM.pos=Math.round(kw*10)/10; store.set("pwrMax", pwrM); }
+    else if (-kw>pwrM.neg){ pwrM.neg=Math.round(-kw*10)/10; store.set("pwrMax", pwrM); } }
+  return pwrM; }
 function dvTick(){
   if (tab!=="drive") return;
   let s=null; try{ s = panelWin && panelWin.ex30Snap ? holdSnap(panelWin.ex30Snap()) : null; }catch{}
@@ -3197,6 +3204,8 @@ function dvTick(){
   if (!live) s = s || {};
   const kw = live ? s.kwAny : null;
   $("dvKw").textContent = kw==null ? "–" : (kw>0.5?"+":"")+f1(kw,0);
+  // Güç / rejen yüzdesi: paylaşılan kayıtlarda görülen en yüksek değerlere göre (çekiş 171 kW, rejen 86,7 kW); daha yükseği görülürse öğrenilir
+  { const m = pwrMax(kw); $("dvKwP").textContent = kw==null || Math.abs(kw)<0.5 ? "" : "%"+Math.min(100, Math.round(Math.abs(kw)/(kw>0?m.pos:m.neg)*100)); }
   $("dvHero").classList.toggle("pos", kw!=null && kw>0.5); $("dvHero").classList.toggle("neg", kw!=null && kw<-0.5);
   const lo=-80, hi=200, X=v=>(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo)*100, z=X(0);
   const [fn,fp,zz,pk] = $("dvRib").children;
