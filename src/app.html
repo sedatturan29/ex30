@@ -890,8 +890,10 @@ let extraN=[], usedSvc=null; let dev=null, chW=null, chN=null, buf="", waiter=nu
 // Yazma biçimi: önce hızlı onaysız yazma denenir; Bluetooth yığını düşürürse el sıkışma onaylı yazmaya geçer ve hatırlar
 let writeAck = store.get("bleWriteAck2", false);
 const enc = new TextEncoder(), dec = new TextDecoder();
+let rxBytes=0, rxHead="";   // el sıkışmada adaptörden gerçekten bir şey geliyor mu (tanı)
 function onNotify(e){
-  buf += dec.decode(e.target.value);
+  const v=e.target.value; rxBytes += v.byteLength; if (rxHead.length<24) rxHead += dec.decode(v).replace(/\s+/g," ");
+  buf += dec.decode(v);
   if (buf.includes(">") && waiter){ const r = buf.replace(/>/g,"").trim(); buf=""; const w=waiter; waiter=null; w(r); }
 }
 // Ayar komutlarını yollar (io: send, waitLate, sleep, log); tutmayan komut sayısını döndürür.
@@ -1013,10 +1015,15 @@ window.ex30AutoConnect = async () => {
   try{ await connect(false, true); }catch{}
   autoBusy=false; autoGot = !!chW;
   if (!chW){ autoStatus((window.AndroidCar?"Araç verileriyle kayıt sürüyor. ":"")+"Adaptöre bağlanılamadı; tekrar denenecek. Araç açık, adaptör takılı ve Car Scanner kapalı olmalı.");
-    autoFails++; autoTimer=setTimeout(()=>{ if (autoMode() && !obdHold()) ex30AutoConnect(); }, autoFails>40 ? 60000 : 15000); }
+    autoFails++; autoTimer=setTimeout(()=>{ if (autoMode() && !obdHold()) ex30AutoConnect(); }, autoFails>40 ? 60000 : 15000 + Math.round(Math.random()*15000)); }   // rastgele bekleme: telefon ve orta ekran aynı anda denemeye kilitlenmesin
   else autoFails=0;
 };
+// Aynı anda iki bağlanma akışı (otomatik + elle) ortak kanalı ve tamponu bozar: ikincisi yok sayılır
+let connecting=false;
 async function connect(all=false, auto=false){
+  if (connecting){ log("Bağlanma zaten sürüyor; yeni istek yok sayıldı"); return; }
+  connecting=true; try{ return await connectRun(all, auto); } finally{ connecting=false; } }
+async function connectRun(all=false, auto=false){
   if (!navigator.bluetooth){ goTab("conn"); checkEnv(); return; }
   for (const k in stepState) delete stepState[k]; renderSteps();
   setPill("busy","Cihaz aranıyor"); setStep("pick","run","Açılan listeden IOS-Vlink ya da Android-Vlink'i seçin");
@@ -1066,7 +1073,7 @@ async function connect(all=false, auto=false){
     log("Bağlandı: "+(dev.name||"OBD"));
     setPill("busy","Başlatılıyor"); setStep("elm","run","Adaptör ayarlanıyor");
     // Adaptörle el sıkışma: kanal yerleşsin, sonra sıfırla; cevap yoksa yeniden dene ve diğer yazma biçimine geç
-    let elmId="", tries=[]; const tH=performance.now();
+    let elmId="", tries=[]; const tH=performance.now(); rxBytes=0; rxHead="";
     await sleep(300);
     const both = chW.properties.write && chW.properties.writeWithoutResponse;
     for (let attempt=0; attempt<5 && !/ELM|OK|v\d/i.test(elmId); attempt++){
@@ -1081,8 +1088,10 @@ async function connect(all=false, auto=false){
       tries.push(cmd+"→"+(elmId.replace(/\s+/g," ").slice(0,24)||"boş")+" "+Math.round(performance.now()-t0)+"ms"); log(cmd+" → "+elmId.replace(/\s+/g," "));
       if (attempt===0 && /ELM|v\d/i.test(elmId)){ const t1=performance.now(), rd=await send("ATD", 3000); log("ATD → "+rd.replace(/\s+/g," ")+" ("+Math.round(performance.now()-t1)+" ms)"); break; }
       if (!/ELM|OK|v\d/i.test(elmId)){ const r=await send("ATI", 1500); if (/ELM|v\d/i.test(r)) elmId=r; else await sleep(300); }
+      // Hiç bayt gelmiyorsa kanal ölü: 60 sn boyunca adaptörü tutup öteki cihazı (telefon/orta ekran) da engellemek yerine erken bırak
+      if (attempt>=2 && rxBytes===0 && !/ELM|OK|v\d/i.test(elmId)){ log("Adaptörden hiç veri gelmedi; bağlantı bırakılıyor"); break; }
     }
-    log("Adaptör el sıkışması "+Math.round(performance.now()-tH)+" ms: "+tries.join(", "));
+    log("Adaptör el sıkışması "+Math.round(performance.now()-tH)+" ms, alınan "+rxBytes+" bayt"+(rxHead?" ("+rxHead.slice(0,24)+")":"")+": "+tries.join(", "));
     if (!/ELM|OK|v\d/i.test(elmId)){
       const holds = window.AndroidCar && typeof phoneObdT!=="undefined" && Date.now()-phoneObdT < 12000, cur = store.get("svcSkipE78", false), nx = svcSkipNext(usedSvc, SVC_E78, tries, holds, cur);
       if (nx!==cur) log("Bu kanalda el sıkışma olmadı ("+String(usedSvc).slice(0,8)+")");
