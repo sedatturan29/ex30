@@ -2706,9 +2706,8 @@ function renderLeds(){
   $("ledObd").querySelector("b").textContent = remote && !chW ? "OBD (orta ekran)" : "OBD";
   let rec=null; try{ rec = panelWin && panelWin.ex30Rec ? panelWin.ex30Rec() : null; }catch{}
   set("ledRec", rec ? "on" : "", rec ? (rec==="arac" ? "Kayıt sürüyor (araç verisi)" : "Kayıt sürüyor (OBD)") : "Kayıt yok");
-  if (car && !/mirror/.test(location.hash) && !window.ex30Replay && window.AndroidCar.openDrive){
-    try{ const sn = panelWin && panelWin.ex30Snap && panelWin.ex30Snap(); if (sn && sn.spd > 2) window.AndroidCar.openDrive(); }catch{}
-  }
+  // EX30 Sürüş'e geçiş Android tarafında hıza göre (duruştan 2 km/s'ye çıkınca bir kez); burada her saniye zorlanmaz,
+  // böylece sürüş sırasında tam uygulama açılabilir
 }
 setInterval(renderLeds, 1000);
 // Bağlantı sayfası: otomatik bağlanma açık mı, şu an ne yapıyor

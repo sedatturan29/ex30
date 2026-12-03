@@ -134,9 +134,7 @@ public class CarBridge {
         if (!MainActivity.autoDrive) return;
         main.postDelayed(() -> {
             try {
-                if (!MainActivity.autoDrive || !WebHost.carVisible || uxMgr == null) return;
-                Object cur = uxMgr.getClass().getMethod("getCurrentCarUxRestrictions").invoke(uxMgr);
-                if (!Boolean.FALSE.equals(UxState.restricted(cur))) return;   // yalnızca kısıtlamanın kalktığı KESİNSE dön
+                if (!MainActivity.autoDrive || !WebHost.carVisible || moving) return;   // hâlâ duruyorsa dön (vites P olmasa da)
                 android.content.Intent i = new android.content.Intent(ctx, MainActivity.class);
                 i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 ctx.startActivity(i);
@@ -145,7 +143,16 @@ public class CarBridge {
                 android.util.Log.w("EX30Car", "tam uygulamaya dönülemedi", t);
                 jsLog("Tam uygulamaya dönülemedi: " + t);
             }
-        }, 1500);
+        }, 3000);
+    }
+
+    // Sürüş ekranına geçiş hıza göre: duruştan 2 km/s üstüne çıkınca bir kez geçilir (vites D'ye almak yetmez).
+    // Hareket ederken kullanıcı tam uygulamayı açarsa geri itilmez; araç durunca (≤0,5 km/s, 3 sn) tam uygulamaya dönülür.
+    private volatile boolean moving = false;
+    private void onSpeed(float ms) {
+        float kmh = Math.abs(ms) * 3.6f;
+        if (!moving && kmh > 2f) { moving = true; triggerDrive(); }
+        else if (moving && kmh <= 0.5f) { moving = false; backToFull(); }
     }
 
     private void hookUx() {
@@ -157,9 +164,7 @@ public class CarBridge {
             uxListener = java.lang.reflect.Proxy.newProxyInstance(lCls.getClassLoader(), new Class<?>[]{lCls}, (p, m, args) -> {
                 if ("onUxRestrictionsChanged".equals(m.getName()) && args != null && args.length > 0) {
                     Boolean r = UxState.restricted(args[0]);
-                    if (Boolean.TRUE.equals(r)) triggerDrive();
-                    else if (Boolean.FALSE.equals(r)) backToFull();
-                    else uxUnknown();   // okunamadı: ne sürüş ekranına geç ne tam uygulamaya dön
+                    if (r == null) uxUnknown();   // yalnızca kayıt: geçişler artık hıza göre (Volvo D'de durunca da kısıtlı diyor)
                 }
                 return null;
             });
@@ -175,7 +180,7 @@ public class CarBridge {
         try {
             if (uxMgr == null) return;
             Object cur = uxMgr.getClass().getMethod("getCurrentCarUxRestrictions").invoke(uxMgr);
-            if (Boolean.TRUE.equals(UxState.restricted(cur))) triggerDrive();
+            UxState.restricted(cur);   // geçiş hıza göre (onSpeed); burada yalnızca okunabilirlik denenir
         } catch (Throwable ignored) { }
     }
 
@@ -313,15 +318,8 @@ public class CarBridge {
             o.put("name", name != null ? name : "0x" + Integer.toHexString(id));
             o.put("area", v.getAreaId());
             Object x = v.getValue();
-            // Orta ekranda EX30 Reader öndeyken sürüş vitesine (D/R) geçilirse ya da araç hareket ederse EX30 Sürüş'e geç
-            if (x instanceof Number) {
-                if (id == 289408000 || id == 289408001) {
-                    int g = ((Number) x).intValue();
-                    if (g == 2 || g >= 8) triggerDrive();
-                } else if ((id == 291504647 || id == 291504648) && Math.abs(((Number) x).floatValue()) > 0.5f) {
-                    triggerDrive();
-                }
-            }
+            // Orta ekran: EX30 Sürüş'e geçiş ve geri dönüş hıza göre (onSpeed)
+            if (x instanceof Number && id == 291504647) onSpeed(((Number) x).floatValue());   // PERF_VEHICLE_SPEED (m/s)
             if (x instanceof Number || x instanceof Boolean || x instanceof String) o.put("value", x);
             else if (x instanceof Object[]) { JSONArray a = new JSONArray(); for (Object e : (Object[]) x) a.put(e); o.put("value", a); }
             else if (x instanceof byte[]) { StringBuilder sb = new StringBuilder(); for (byte b : (byte[]) x) sb.append(String.format("%02X", b)); o.put("value", sb.toString()); }
