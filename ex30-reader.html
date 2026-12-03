@@ -540,8 +540,9 @@
     </div>
     <div class="card">
       <h2>Sorun mu var?</h2>
-      <p class="note" style="margin-top:0">Aşağıdaki düğme bu ekrandaki tüm kontrolleri ve kaydı panoya kopyalar; bana yapıştırın.</p>
-      <div class="row" style="margin-top:8px"><button class="sec" id="cnCopy">Hata raporunu kopyala</button></div>
+      <p class="note" style="margin-top:0">Bu ekrandaki tüm kontrolleri ve kaydı panoya kopyalar ya da Telegram'a dosya olarak gönderir (konum, kilometre ve cihaz adresleri çıkarılır).</p>
+      <div class="row" style="margin-top:8px"><button class="sec" id="cnCopy">Hata raporunu kopyala</button><button class="sec" id="cnTg">Telegram'a gönder</button></div>
+      <p class="note" id="cnTgInfo" style="margin-top:6px"></p>
     </div>
   </section>
 
@@ -3348,9 +3349,19 @@ function openSessions(){
 $("tabs").onclick = e => { const b=e.target.closest("button[data-tab]"); if(b){ setFrom=null; setBtnState(false); if (b.dataset.tab==="sess") openSessions(); else goTab(b.dataset.tab); } };
 $("cnFind").onclick = () => connect(false);
 $("cnAll").onclick = () => connect(true);
-$("cnCopy").onclick = () => copyText(["EX30 Reader hata raporu "+new Date().toISOString(), "Adres: "+location.protocol+"//"+location.host, "UA: "+navigator.userAgent, "",
+// "Adres" satırı uygulamanın iç sayfa adresiydi (https://ex30.app, gerçek bir site değil); yerine hangi cihaz olduğu yazılır
+const errReport = () => ["EX30 Reader hata raporu "+new Date().toISOString(),
+  "Cihaz: "+(window.AndroidCar ? "orta ekran (AAOS)" : window.AndroidBle ? "telefon (Android uygulaması)" : "tarayıcı"), "UA: "+navigator.userAgent, "",
   ...envResult.map(r=>`[${r[0]}] ${r[1]}${r[2]?" - "+r[2]:""}`), "",
-  ...STEPS.map(([id,t])=>`[${stepState[id]?.st||"-"}] ${t}${stepState[id]?.detail?" - "+stepState[id].detail:""}`), "", $("log").textContent].join("\n"), "Hata raporu");
+  ...STEPS.map(([id,t])=>`[${stepState[id]?.st||"-"}] ${t}${stepState[id]?.detail?" - "+stepState[id].detail:""}`), "", $("log").textContent].join("\n");
+$("cnCopy").onclick = () => copyText(errReport(), "Hata raporu");
+// Telegram'a: konum, kilometre, şasi no ve Bluetooth adresleri ayıklanır (Telegram gizlilik kuralı)
+const tgScrub = t => t.split("\n").filter(l=>!/enlem|boylam|konum|km[_ ]sayac|odometer|kilometre sayac|\bVIN\b|şasi no/i.test(l))
+  .map(l=>l.replace(/\b[0-9A-F]{2}(:[0-9A-F]{2}){5}\b/gi,"XX:XX:XX:XX:XX:XX")).join("\n");
+$("cnTg").onclick = async () => {
+  const info=$("cnTgInfo"); info.textContent="Gönderiliyor…";
+  let ok=false; try{ ok = panelWin && panelWin.ex30TgDoc ? await panelWin.ex30TgDoc("EX30-hata-raporu-"+new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")+".txt", tgScrub(errReport())+"\n", "Hata raporu ("+(window.AndroidCar?"orta ekran":"telefon")+")") : false; }catch(e){ log("Telegram'a hata raporu gönderilemedi: "+e); }
+  info.textContent = ok ? "Telegram'a gönderildi." : "Gönderilemedi: Ayarlar'da Telegram bağlı mı? (bağlı değilse önce oradan bağlayın)"; };
 
 // =====================================================================
 //  Test modu: CSV kaydını sanal saatle oynatır (oynat/durdur, hız, ileri-geri, konuma atla)
