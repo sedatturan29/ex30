@@ -71,8 +71,12 @@ public class DashScreen extends Screen {
         @Override public void onSurfaceDestroyed(@NonNull SurfaceContainer c) { h.post(DashScreen.this::detach); }
         @Override public void onVisibleAreaChanged(@NonNull Rect r) { h.post(() -> { visible = new Rect(r); applyInset(); }); }
         @Override public void onStableAreaChanged(@NonNull Rect r) { }
+        // Ekrana dokununca (sistem menü düğmelerini gösterirken) bağlantı ışıkları da belirsin
+        @Override public void onClick(float x, float y) {
+            h.post(() -> { if (mirror != null) mirror.evaluateJavascript("window.ex30ShowLeds&&ex30ShowLeds()", null); });
+        }
         @Override public void onScroll(float dx, float dy) {
-            h.post(() -> { if (mirror != null) mirror.evaluateJavascript("window.scrollBy(0," + Math.round(dy) + ")", null); });
+            h.post(() -> { if (mirror != null) mirror.evaluateJavascript("window.scrollBy(0," + Math.round(dy) + ");window.ex30ShowLeds&&ex30ShowLeds()", null); });
         }
         @Override public void onFling(float vx, float vy) {
             // Belirgin yatay kaydırma: ekranlar arasında geç (sola kaydır → sonraki, sağa kaydır → önceki)

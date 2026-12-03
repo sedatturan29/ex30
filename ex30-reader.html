@@ -184,7 +184,10 @@
   .leds{display:inline-flex;gap:10px;align-items:center;margin:0 4px}
   /* EX30 Sürüş (orta ekran / Android Auto ayna sayfası): bağlantı ışıkları, adlar yerine simge */
   .dv-leds{display:none}
-  body.mirror .dv-leds{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px 10px;margin-left:auto;max-width:9em;font-size:min(2.6vmin,20px);line-height:1;flex:none}
+  /* Araç ekranının menü düğmeleri gibi: dokununca sağ üstte, düğmelerin solunda belirir, 6 sn sonra kaybolur */
+  body.mirror .dv-leds{display:flex;gap:12px;position:fixed;z-index:50;top:calc(var(--aa-t,0px) + 10px);right:calc(var(--aa-r,0px) + var(--aa-fab,0px) + 8px);
+    padding:8px 12px;border-radius:999px;background:rgba(11,15,19,.82);font-size:min(3vmin,24px);line-height:1;opacity:0;pointer-events:none;transition:opacity .25s}
+  body.mirror .dv-leds.show{opacity:1}
   .dv-leds span{display:inline-flex;align-items:center;gap:3px;opacity:.55} .dv-leds span.on,.dv-leds span.wait,.dv-leds span.off{opacity:1}
   .dv-leds i{width:.45em;height:.45em;border-radius:50%;background:#3A444C}
   .dv-leds .on i{background:#59D68A;box-shadow:0 0 5px #59D68A} .dv-leds .wait i{background:var(--warn)} .dv-leds .off i{background:#EC5A4F}
@@ -699,6 +702,7 @@
 
   <!-- ============ SÜRÜŞ ============ -->
   <section id="tab-drive">
+    <div class="dv-leds" id="dvLeds" aria-label="Bağlantı durumu"></div>
     <div class="dv" id="dv">
       <div class="dv-hero" id="dvHero">
         <div class="dv-kw" title="Yüzde: şimdiye kadar görülen en yüksek çekiş / rejen gücüne göre"><b id="dvKw">–</b><i>kW <span id="dvKwP"></span></i></div>
@@ -706,7 +710,6 @@
         <div class="dv-hs"><b id="dvSpd">–</b><i>km/s</i></div>
         <div class="dv-hs"><b id="dvSoc">–</b><i id="dvSocL">%</i></div>
         <div class="dv-hs dv-rng" title="Son 60 saniyedeki tüketime göre tahmini menzil"><b id="dvRng">–</b><i>km</i></div>
-        <div class="dv-leds" id="dvLeds" aria-label="Bağlantı durumu"></div>
       </div>
       <div class="dv-grid" id="dvGrid"></div>
     </div>
@@ -3538,7 +3541,10 @@ window.ex30MirrorState = () => { try{ ensurePanel(); const p = panelWin && panel
 let mirrorFollow = false, mirrorNS = -1;
 // Ayna sayfası: ana sayfanın bağlantı ışıkları simgeyle (📱 telefon bağlantısı, 📶 Bluetooth, 🚗 araç verisi, 🔌 OBD, ⏺ kayıt)
 const DV_LED_IC = {ledLink:"📱", ledBt:"📶", ledCar:"🚗", ledObd:"🔌", ledRec:"⏺"};
-let dvLedsK="";
+let dvLedsK="", dvLedsT=0;
+// Araç ekranına dokunulunca (Android tarafı ex30ShowLeds çağırır) ya da sayfada dokunmada 6 sn göster
+window.ex30ShowLeds = () => { const el=$("dvLeds"); el.classList.add("show"); clearTimeout(dvLedsT); dvLedsT=setTimeout(()=>el.classList.remove("show"), 6000); };
+document.addEventListener("pointerdown", () => { if (document.body.classList.contains("mirror")) window.ex30ShowLeds(); }, {passive:true});
 function dvLedsDraw(l){ const k=JSON.stringify(l); if (k===dvLedsK) return; dvLedsK=k;
   $("dvLeds").innerHTML = l.map(([id,st,t]) => `<span class="${st}" title="${String(t).replace(/[<&"]/g,"")}">${DV_LED_IC[id]||"•"}<i></i></span>`).join(""); }
 window.ex30MirrorFollow = on => { mirrorFollow = !!on; };
