@@ -147,12 +147,12 @@ public class CarBridge {
     }
 
     // Sürüş ekranına geçiş hıza göre: duruştan 2 km/s üstüne çıkınca bir kez geçilir (vites D'ye almak yetmez).
-    // Hareket ederken kullanıcı tam uygulamayı açarsa geri itilmez; araç durunca (≤0,5 km/s, 3 sn) tam uygulamaya dönülür.
+    // Durunca kendiliğinden dönülmez; kullanıcı tam uygulamayı açarsa, bir sonraki kalkışta (2 km/s) yine Sürüş'e geçilir.
     private volatile boolean moving = false;
     private void onSpeed(float ms) {
         float kmh = Math.abs(ms) * 3.6f;
         if (!moving && kmh > 2f) { moving = true; triggerDrive(); }
-        else if (moving && kmh <= 0.5f) { moving = false; backToFull(); }
+        else if (moving && kmh <= 0.5f) moving = false;   // durunca kendiliğinden tam uygulamaya dönülmez; istenirse elle (Sürüş menüsü → Tam uygulama)
     }
 
     private void hookUx() {

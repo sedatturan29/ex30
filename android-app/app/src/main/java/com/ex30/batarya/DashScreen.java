@@ -268,6 +268,17 @@ public class DashScreen extends Screen {
                 row("Telefondaki ekran", "Telefonda hangi sekme açıksa onu gösterir", "follow")
             };
             ItemList.Builder lb = new ItemList.Builder();
+            // Orta ekran: tam EX30 Reader'a elle geçiş (ışıkta bağlantı sayfasına bakmak için); hızlanınca yine Sürüş'e geçilir
+            if (getCarContext().getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)) {
+                lb.addItem(new Row.Builder().setTitle("Tam uygulama").addText("EX30 Reader: bağlantı, ayarlar, kayıtlar").setOnClickListener(() -> {
+                    try {
+                        android.content.Intent i = new android.content.Intent(getCarContext(), MainActivity.class);
+                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        getCarContext().startActivity(i);
+                    } catch (Throwable t) { android.util.Log.w("EX30Car", "tam uygulama açılamadı", t); }
+                }).build());
+                lim--;
+            }
             for (int i = 0; i < rows.length && i < Math.max(1, lim); i++) lb.addItem(rows[i]);
             ItemList list = lb.build();
             return new ListTemplate.Builder().setTitle("EX30 ekranları").setHeaderAction(Action.BACK).setSingleList(list).build();
