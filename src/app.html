@@ -179,6 +179,12 @@
   .pill.lk{background:#1E2A24;color:#8FD3A8;border-color:#2F4A3A}
   /* Başlıktaki durum ışıkları: yeşil açık, sarı bekliyor, gri kapalı; kayıtta kırmızı yanıp söner */
   .leds{display:inline-flex;gap:10px;align-items:center;margin:0 4px}
+  /* EX30 Sürüş (orta ekran / Android Auto ayna sayfası): bağlantı ışıkları, adlar yerine simge */
+  .dv-leds{display:none}
+  body.mirror .dv-leds{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px 10px;margin-left:auto;max-width:9em;font-size:min(2.6vmin,20px);line-height:1;flex:none}
+  .dv-leds span{display:inline-flex;align-items:center;gap:3px;opacity:.55} .dv-leds span.on,.dv-leds span.wait,.dv-leds span.off{opacity:1}
+  .dv-leds i{width:.45em;height:.45em;border-radius:50%;background:#3A444C}
+  .dv-leds .on i{background:#59D68A;box-shadow:0 0 5px #59D68A} .dv-leds .wait i{background:var(--warn)} .dv-leds .off i{background:#EC5A4F}
   .led{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--mut);font-weight:500;white-space:nowrap}
   .led i{width:9px;height:9px;border-radius:50%;background:#3A444C;flex:none}
   .led.on i{background:#59D68A;box-shadow:0 0 6px #59D68A} .led.wait i{background:var(--warn);box-shadow:0 0 6px var(--warn)}
@@ -697,6 +703,7 @@
         <div class="dv-hs"><b id="dvSpd">–</b><i>km/s</i></div>
         <div class="dv-hs"><b id="dvSoc">–</b><i id="dvSocL">%</i></div>
         <div class="dv-hs dv-rng" title="Son 60 saniyedeki tüketime göre tahmini menzil"><b id="dvRng">–</b><i>km</i></div>
+        <div class="dv-leds" id="dvLeds" aria-label="Bağlantı durumu"></div>
       </div>
       <div class="dv-grid" id="dvGrid"></div>
     </div>
@@ -3522,12 +3529,20 @@ window.ex30MirrorState = () => { try{ ensurePanel(); const p = panelWin && panel
   if (c){ const sm=c.samples, step=Math.max(1, Math.ceil(sm.length/240));
     chg = {start:c.start, eIn:c.eIn, pts: sm.filter((x,i)=>i%step===0 || i===sm.length-1).map(x=>[x.soc, x.P, x.avg, x.t])}; }
   const gEnv = Array.from(pfEnv, v => Math.round(v*100)/100);
-  return {p, tab, chg, last: last ? {P:last.P, soc:last.soc, avg:last.avg} : null, nS: sessions.length, tr: tRing.slice(-40), gEnv, gSess: pfSess}; }catch{ return null; } };
+  const leds = ["ledLink","ledBt","ledCar","ledObd","ledRec"].map(id => { const el=$(id); if (!el || el.style.display==="none") return null;
+    return [id, el.classList.contains("on")?"on":el.classList.contains("wait")?"wait":el.classList.contains("off")?"off":"", el.title||""]; }).filter(Boolean);
+  return {p, tab, chg, leds, last: last ? {P:last.P, soc:last.soc, avg:last.avg} : null, nS: sessions.length, tr: tRing.slice(-40), gEnv, gSess: pfSess}; }catch{ return null; } };
 let mirrorFollow = false, mirrorNS = -1;
+// Ayna sayfası: ana sayfanın bağlantı ışıkları simgeyle (📱 telefon bağlantısı, 📶 Bluetooth, 🚗 araç verisi, 🔌 OBD, ⏺ kayıt)
+const DV_LED_IC = {ledLink:"📱", ledBt:"📶", ledCar:"🚗", ledObd:"🔌", ledRec:"⏺"};
+let dvLedsK="";
+function dvLedsDraw(l){ const k=JSON.stringify(l); if (k===dvLedsK) return; dvLedsK=k;
+  $("dvLeds").innerHTML = l.map(([id,st,t]) => `<span class="${st}" title="${String(t).replace(/[<&"]/g,"")}">${DV_LED_IC[id]||"•"}<i></i></span>`).join(""); }
 window.ex30MirrorFollow = on => { mirrorFollow = !!on; };
 window.ex30MirrorApply = s => { try{
   if (s && typeof s==="object" && "p" in s){
     const f=$("panelFrame").contentWindow; if (s.p && f && f.ex30MirrorApply) f.ex30MirrorApply(s.p);
+    if (Array.isArray(s.leds)) dvLedsDraw(s.leds);
     // Şarj: süren şarjı ve son ölçümü yerel kopyaya al
     active.charge = s.chg ? {id:"ayna", type:"charge", start:s.chg.start, end:null, eIn:s.chg.eIn, eOut:0, meta:{}, samples:s.chg.pts.map(([soc,P,avg,t])=>({soc,P,avg,t}))} : null;
     if (s.last){ hist.length=0; hist.push(Object.assign({t:Date.now()}, s.last)); }
