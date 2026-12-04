@@ -11,3 +11,5 @@ test("yokuş yukarı beklentiyi artırır", ()=>{ const a=Object.assign(base(),{
 test("140+ km/s puanı tavanlar", ()=>{ const a=Object.assign(base(),{ms140:360e3}); const o=L.ecoScore(a, 60, 60*0.13); assert.ok(o.eko_puan<=70, JSON.stringify(o)); });
 test("gereksiz rejen döngüsü öngörüyü düşürür", ()=>{ const a=Object.assign(base(),{eIn:4.5}); const o=L.ecoScore(a, 60, 60*0.13); assert.ok(o.eko_ongoru<50, JSON.stringify(o)); });
 test("yavaş ve sık duruşlu yol şehir sayılır", ()=>{ const a=Object.assign(base(),{kmCar:20, stops:40, msHw:0}); const o=L.ecoScore(a, 20, 20*0.14); assert.strictEqual(o.eko_yol, "şehir"); });
+test("eski yolculuk (yaklaşık): hızlanma ve hız atlanır", ()=>{ const a=Object.assign(base(),{eHi:null}); const o=L.ecoScore(a, 60, 60*0.13, {approx:true});
+  assert.strictEqual(o.eko_hizlanma, undefined); assert.strictEqual(o.eko_hiz, undefined); assert.ok(o.eko_puan>0); });

@@ -4454,7 +4454,8 @@ window.ex30EcoApprox = h => { try{
     eBrk:h.mekanik_fren_kWh_tahmini, eBrkReg:h.fren_rejen_kWh, hardBrk:h.sert_fren_sayisi, altStart:h.irtifa_bas_m, altEnd:h.irtifa_bit_m, msHw:v>80?mv*0.7:v>60?mv*0.35:0};
   const o = ecoScore(a, km, h.harcanan_kWh-h.rejen_kWh, {approx:true}); return o.eko_puan!=null ? o.eko_puan : null; }catch{ return null; } };
 const ecoCons = v => { const F = x => 0.5*1.2*0.28*2.25*(x/3.6)**2; return Math.max(11, 13.87 + (F(v)-F(46.5))*100000/3.6e6/0.88); };
-function ecoScore(a, km, net, opt={}){
+function ecoScore(a, km, net, opt){
+  opt = opt || {};
   if (!(km>=2)) return {};
   const c01 = x => Math.max(0, Math.min(1, x)), st=a.st||{}, avgOf=k=>st[k]&&st[k].n ? st[k].sum/st[k].n : null;
   const mv = a.movingMsCar>60e3 ? a.movingMsCar : a.movingMs, v = tripAvgSpeed(a) ?? 46.5;
