@@ -791,7 +791,35 @@ function summarizeAcc(a, endT){
     dis_sicaklik_ort_C:r1(avg("outT")),
     sert_fren_sayisi:a.hardBrk||0, maks_yavaslama_g:r2(a.maxDec), mekanik_fren_kWh_tahmini:r2(a.eBrk),
     fren_rejen_kWh:r2(a.eBrkReg), fren_rejen_orani_yuzde:((a.eBrk||0)+(a.eBrkReg||0))>0.01 ? r1((a.eBrkReg||0)/((a.eBrk||0)+(a.eBrkReg||0))*100) : null,
+    ...ecoScore(a, km, net),
     kaynak:a.src||null};
+}
+// ---- Eko puanı (0–100): sürücünün elindeki dört davranış; hava, yokuş ve hız beklentisi düzeltilir ----
+// Verim 40: gerçek tüketim / beklenen (WLTP + hava direnci farkı @ort. hız, +0,2 kWh/100 km her °C < 20, net tırmanış enerjisi).
+//   ≤0,9 kat → tam, ≥1,4 kat → 0. Katsayılar 13.11–04.12 arası 12 yolculukla ayarlandı.
+// Hızlanma 25: çekiş enerjisinin 50 kW üstünde harcanan payı (%0 → tam, %40 → 0).
+// Yavaşlama 20: frenleme enerjisinin sürtünmeli frende kalan payı (%0 → tam, %30 → 0) ve 100 km başına sert fren (her biri −%4).
+// Hız 15: sürüş süresinin 120 km/s üstündeki payı (%0 → tam, %20 → 0). Verisi olmayan bölüm atlanır, ağırlıklar yeniden dağıtılır.
+const ECO_HI_KW = 50, ECO_FAST = 120;
+const ecoCons = v => { const F = x => 0.5*1.2*0.28*2.25*(x/3.6)**2; return Math.max(11, 13.87 + (F(v)-F(46.5))*100000/3.6e6/0.88); };
+function ecoScore(a, km, net){
+  if (!(km>=2)) return {};
+  const c01 = x => Math.max(0, Math.min(1, x)), st=a.st||{}, avgOf=k=>st[k]&&st[k].n ? st[k].sum/st[k].n : null;
+  const v = tripAvgSpeed(a), T = avgOf("outT") ?? (st.avg && st.avg.f!=null ? st.avg.f : null);
+  let exp = ecoCons(v ?? 46.5) + (T!=null ? 0.2*Math.max(0, 20-T) : 0);
+  if (a.altStart!=null && a.altEnd!=null){ const eg = MASS*9.81*(a.altEnd-a.altStart)/3.6e6; exp += (eg>0 ? eg/0.9 : eg*0.65)/km*100; }
+  exp = Math.max(9, exp);
+  const act = net/km*100, parts = [];
+  if (isFinite(act) && act>0) parts.push(["verim", 40, c01(1-(act/exp-0.9)/0.5)]);
+  if (a.eOut>0.2) parts.push(["hizlanma", 25, c01(1-(a.eHi||0)/a.eOut*100/40)]);
+  const bT=(a.eBrk||0)+(a.eBrkReg||0);
+  if (bT>0.05) parts.push(["yavaslama", 20, c01(1-(a.eBrk||0)/bT*100/30-0.04*(a.hardBrk||0)/km*100)]);
+  const mv=a.movingMsCar>60e3?a.movingMsCar:a.movingMs;
+  if (mv>60e3) parts.push(["hiz", 15, c01(1-(a.msFast||0)/mv*100/20)]);
+  if (!parts.length) return {};
+  const W = parts.reduce((p,x)=>p+x[1],0), o = {eko_puan: Math.round(parts.reduce((p,x)=>p+x[1]*x[2],0)/W*100), eko_beklenen_kWh100: r1(exp)};
+  for (const [k,,x] of parts) o["eko_"+k] = Math.round(x*100);
+  return o;
 }
 // ---- Yavaşlama ve fren rejen / sürtünme oranı (FD00–FD03 fren basıncı + 2B11 ivme sensörü, yoksa hız türevi) ----
 // Gereken yavaşlatma gücü m·a·v; OBD'den fren basıncı (FD00–FD03) geliyorsa hidrolik fren 0 bar iken sürtünme sıfır sayılır.
@@ -856,8 +884,9 @@ function sample(fromLoop){
     if (!chargeState(now, P, vs)) for (const a of accs()){
       // Araç dururken bataryaya giren enerji rejen değil şarjdır: yolculuk enerjisine sayılmaz
       if (P!=null && lastS.P!=null){ const Pm=(P+lastS.P)/2, still = vs!=null && vs<=1 && (lastS.vs??0)<=1;
-        a.eOut+=Math.max(Pm,0)*dth; if (!still) a.eIn+=Math.max(-Pm,0)*dth; }
-      if (vs!=null && lastS.vs!=null){ const vm=(vs+lastS.vs)/2; a.kmCar += vm*dth; if (vm>3) a.movingMsCar += dth*3600e3; }
+        a.eOut+=Math.max(Pm,0)*dth; if (!still) a.eIn+=Math.max(-Pm,0)*dth;
+        if (!still && Pm>ECO_HI_KW) a.eHi=(a.eHi||0)+Pm*dth; }   // eko puanı: sert hızlanma enerjisi
+      if (vs!=null && lastS.vs!=null){ const vm=(vs+lastS.vs)/2; a.kmCar += vm*dth; if (vm>3) a.movingMsCar += dth*3600e3; if (vm>ECO_FAST) a.msFast=(a.msFast||0)+dth*3600e3; }
     }
   }
   brakeEst(now, vs, P); gradeTick(now, P, vs);
@@ -1489,6 +1518,7 @@ function tgTripText(h){
   const km = h.km_arac || h.km_gps;
   L.push(`${f(km)} km` + (h.ort_hiz_kmsa!=null?`, ortalama ${f(h.ort_hiz_kmsa,0)} km/s`:""));
   if (h.tuketim_kWh100!=null) L.push(`Tüketim ${f(h.tuketim_kWh100)} kWh/100 km (harcanan ${f(h.harcanan_kWh,2)}, rejen ${f(h.rejen_kWh,2)} kWh)`);
+  if (h.eko_puan!=null) L.push(`Eko puanı ${h.eko_puan}/100 (verim ${h.eko_verim??"–"}, hızlanma ${h.eko_hizlanma??"–"}, yavaşlama ${h.eko_yavaslama??"–"}, hız ${h.eko_hiz??"–"}; beklenen ${f(h.eko_beklenen_kWh100)} kWh/100 km)`);
   if (h.sarj_bas!=null) L.push(`Şarj %${f(h.sarj_bas,0)} → %${f(h.sarj_bit,0)}`);
   if (h.bat_bas_C!=null) L.push(`Batarya ${f(h.bat_bas_C,0)} → ${f(h.bat_bit_C,0)} °C (en yüksek ${f(h.bat_maks_C,0)})`);
   if (h.motor_maks_C!=null) L.push(`Motor en yüksek ${f(h.motor_maks_C,0)} °C`);
