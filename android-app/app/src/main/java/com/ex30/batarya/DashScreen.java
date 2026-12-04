@@ -234,8 +234,8 @@ public class DashScreen extends Screen {
                 pb.addRow(new Row.Builder().setTitle("Adaptör").addText(dev.isEmpty() ? "Kayıtlı adaptör yok" : dev).build());
                 String leds = st.optString("leds", "");
                 if (!leds.isEmpty()) pb.addRow(new Row.Builder().setTitle("Diğer bağlantılar").addText(cut(leds)).build());   // 📱 telefon, 📶 Bluetooth, 🚗 araç verisi, ⏺ kayıt
-                String last = !msg.isEmpty() && !on ? msg : lg;
-                if (!last.isEmpty()) pb.addRow(new Row.Builder().setTitle(!msg.isEmpty() && !on ? "Durum" : "Son olay").addText(cut(last)).build());
+                String note = !msg.isEmpty() && !on ? msg : lg;
+                if (!note.isEmpty()) pb.addRow(new Row.Builder().setTitle(!msg.isEmpty() && !on ? "Durum" : "Son olay").addText(cut(note)).build());
                 String btn = st.optString("btn", "Bağlan");
                 pb.addAction(new Action.Builder().setTitle(btn)
                         .setBackgroundColor("Bağlan".equals(btn) ? androidx.car.app.model.CarColor.GREEN : androidx.car.app.model.CarColor.RED)
