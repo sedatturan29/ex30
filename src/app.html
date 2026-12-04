@@ -2488,7 +2488,7 @@ function jrDetails(h){
     d("Mesafe", f1(jrKm(h),1)+" km"), d("Sürüş süresi", (h.surus_dk||h.sure_dk||0)+" dk"), d("Ortalama hız", h.ort_hiz_kmsa!=null?f1(h.ort_hiz_kmsa)+" km/s":null),
     d("Harcanan", h.harcanan_kWh!=null?f1(h.harcanan_kWh,2)+" kWh":null), d("Rejen", h.rejen_kWh!=null?f1(h.rejen_kWh,2)+" kWh":null),
     d("Rejen oranı", h.harcanan_kWh>0.05&&h.rejen_kWh!=null?"%"+f1(h.rejen_kWh/h.harcanan_kWh*100):null),
-    d("Eko puanı", h.eko_puan!=null?`${h.eko_puan}/100 · verim ${h.eko_verim??"–"} · hızlanma ${h.eko_hizlanma??"–"} · yavaşlama ${h.eko_yavaslama??"–"} · hız ${h.eko_hiz??"–"}`+(h.eko_beklenen_kWh100!=null?` (beklenen ${f1(h.eko_beklenen_kWh100,1)} kWh/100 km)`:""):null),
+    d("Eko puanı", h.eko_puan!=null?`${h.eko_puan}/100`:null),
     d("Şarj", h.sarj_bas!=null?`%${f1(h.sarj_bas)} → %${f1(h.sarj_bit)}`:null),
     (()=>{ const p=jrPark(h); if (!p) return ""; const hs = p.hrs<1 ? Math.round(p.hrs*60)+" dk" : f1(p.hrs,1)+" sa";
       return d("Öncesinde park", p.chg ? `${hs} · arada şarj var` : `${hs} · %${f1(Math.max(0,p.d),2)} ≈ ${f1(Math.max(0,p.kwh),2)} kWh`+(p.kwh>0.6 && p.kwh/p.hrs>0.05 ? " (ön ısıtma / uzaktan klima olası)" : "")); })(),
