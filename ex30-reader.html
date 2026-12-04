@@ -2471,6 +2471,9 @@ function jrMeta(h){
 }
 // Park sırasında harcanan: bir önceki yolculuğun bitiş şarjı ile bu yolculuğun başlangıç şarjı arasındaki fark (ön ısıtma, uzaktan klima, bekleme kaybı dahil)
 let jrAllCache=[];
+// Eko puanı; eski yolculuklarda özetten yaklaşık (≈)
+function jrEco(h){ if (h.eko_puan!=null) return h.eko_puan+"/100";
+  let x=null; try{ x = panelWin && panelWin.ex30EcoApprox ? panelWin.ex30EcoApprox(h) : null; }catch{} return x!=null ? "≈"+x+"/100" : null; }
 function jrPark(h){
   if (h._legacy || h.sarj_bas==null || !h.baslangic) return null;
   const t0=jrDate(h.baslangic).getTime();
@@ -2478,9 +2481,12 @@ function jrPark(h){
   const prev = jrAllCache.filter(x=>!x._legacy && x!==h && (x.tur||"")===(h.tur||"") && x.sarj_bit!=null && x.bitis && jrDate(x.bitis).getTime()<=t0).sort((a,b)=>jrDate(b.bitis)-jrDate(a.bitis))[0];
   if (!prev) return null;
   const t1=jrDate(prev.bitis).getTime(), hrs=(t0-t1)/36e5; if (hrs<0.05 || hrs>24*7) return null;
-  const chg = sessions.some(c=>c.type==="charge" && c.start<t0 && (c.end||Date.now())>t1);
+  // Arada şarj: yalnızca gerçekten enerji alan ve bu aralıkla kesişen şarj oturumu. Kapanmamış eski bir oturum (son verisi aralıktan önce)
+  // her parkı "şarj var" gösteriyordu; BMS'in dinlenince yüzdeyi biraz yükseltmesi (≤%1) de şarj sayılmaz.
+  const cEnd = c => c.end || (c.samples && c.samples.length ? c.samples[c.samples.length-1].t : c.start);
+  const chg = sessions.some(c=>c.type==="charge" && c.start<t0 && cEnd(c)>t1 && !(c.eIn!=null && c.eIn<0.2));
   const d = prev.sarj_bit - h.sarj_bas;
-  if (chg || d < -0.3) return {hrs, chg:true};
+  if (chg || d < -1) return {hrs, chg:true};
   let cap=cfg.capNew; try{ const st=panelWin&&panelWin.ex30Snap&&panelWin.ex30Snap(); if (st&&st.kwhCap) cap=st.kwhCap; }catch{}
   return {hrs, d, kwh: d/100*cap};
 }
@@ -2491,7 +2497,7 @@ function jrDetails(h){
     d("Mesafe", f1(jrKm(h),1)+" km"), d("Sürüş süresi", (h.surus_dk||h.sure_dk||0)+" dk"), d("Ortalama hız", h.ort_hiz_kmsa!=null?f1(h.ort_hiz_kmsa)+" km/s":null),
     d("Harcanan", h.harcanan_kWh!=null?f1(h.harcanan_kWh,2)+" kWh":null), d("Rejen", h.rejen_kWh!=null?f1(h.rejen_kWh,2)+" kWh":null),
     d("Rejen oranı", h.harcanan_kWh>0.05&&h.rejen_kWh!=null?"%"+f1(h.rejen_kWh/h.harcanan_kWh*100):null),
-    d("Eko puanı", h.eko_puan!=null?`${h.eko_puan}/100`:null),
+    d("Eko puanı", jrEco(h)),
     d("Şarj", h.sarj_bas!=null?`%${f1(h.sarj_bas)} → %${f1(h.sarj_bit)}`:null),
     (()=>{ const p=jrPark(h); if (!p) return ""; const hs = p.hrs<1 ? Math.round(p.hrs*60)+" dk" : f1(p.hrs,1)+" sa";
       return d("Öncesinde park", p.chg ? `${hs} · arada şarj var` : `${hs} · %${f1(Math.max(0,p.d),2)} ≈ ${f1(Math.max(0,p.kwh),2)} kWh`+(p.kwh>0.6 && p.kwh/p.hrs>0.05 ? " (ön ısıtma / uzaktan klima olası)" : "")); })(),
@@ -2753,7 +2759,9 @@ function connToggle(fromCar){
 window.ex30ConnState = () => { try{
   const ld = (()=>{ try{ return navigator.bluetooth?.lastDevice?.() || null; }catch{ return null; } })();
   return {on:!!chW, busy:!!autoBusy, hold:!!obdHold(), btn: chW ? "Kes" : (autoWaiting()||autoBusy) ? "Durdur" : "Bağlan",
-    pill: $("pill").textContent, dev: (chW && dev && dev.name) || (ld && ld.name) || "", st: connLast, log: lastLogLine}; }catch(e){ return {err:String(e)}; } };
+    pill: $("pill").textContent, dev: (chW && dev && dev.name) || (ld && ld.name) || "", st: connLast, log: lastLogLine,
+    leds: ["ledLink","ledBt","ledCar","ledRec"].map(id => { const el=$(id); const st = el.classList.contains("on")?"✓":el.classList.contains("wait")?"…":"✗";
+      return (DV_LED_IC[id]||"")+" "+((el.querySelector("b")||{}).textContent||"")+" "+st; }).join("   ")}; }catch(e){ return {err:String(e)}; } };
 window.ex30ConnToggle = () => { try{ connToggle(true); }catch(e){ log("Araç ekranı bağlantı düğmesi hatası: "+e); } };
 function sizePanel(){ const f=$("panelFrame"); const h=document.querySelector("header").offsetHeight; f.style.height=(window.innerHeight-h)+"px"; }
 // Panel bağlantı kurulunca arka planda da yüklenir: otomatik yolculuk, oturum kaydı ve tüm değerler hangi sekme açık olursa olsun sürer
@@ -3024,6 +3032,12 @@ function pfCar(s){
   $("pfCar").innerHTML=g;
 }
 const GV = {tx:0, ty:0, x:0, y:0, on:false};
+// G-metre zarfı ve oturum en yüksekleri sürüş başına: vites P'den çıkınca (yeni sürüş) sıfırlanır. Performans rekorları (pf) korunur.
+let pfGear=null;
+setInterval(() => { let g=null; try{ const cv=panelWin&&panelWin.ex30Car?panelWin.ex30Car():null; g = cv && cv.v ? (cv.v.GEAR_SELECTION ?? cv.v.CURRENT_GEAR) : null; }catch{}
+  if (g==null || typeof g!=="number") return;
+  if (pfGear===4 && g!==4){ pfEnv.fill(0); pfSess={up:0,dn:0,lt:0,rt:0}; pfTrail=[]; log("G-metre: vites P'den çıktı, sürüş en yüksekleri sıfırlandı"); }
+  pfGear=g; }, 1000);
 // Oturum boyunca G-metrede ulaşılan en yüksek ivme zarfı (72 açısal dilim = 5° çözünürlük)
 const G_BINS = 72;
 let pfEnv = new Float32Array(G_BINS);
@@ -4431,8 +4445,16 @@ function summarizeAcc(a, endT){
 // dışındaki bölümler enerji değil davranış ölçer. Katsayılar 13.11–04.12 arası 16 yolculukla ayarlandı.
 const ECO_HI_KW = 50, ECO_FAST = 120;
 const ECO_W = {verim:[40,40,40], hiz:[10,20,35], hizlanma:[20,15,10], yavaslama:[15,10,5], ongoru:[10,10,5], klima:[5,5,5]};
+// Eski yolculuklar (ayrıntılı sayaçlar yokken kaydedilenler): özetteki alanlardan yaklaşık puan — verim, yavaşlama, öngörü, hız ortalaması
+window.ex30EcoApprox = h => { try{
+  const km = h.km_arac>0.5 ? h.km_arac : h.km_gps; if (!(km>=2) || h.harcanan_kWh==null || h.rejen_kWh==null) return null;
+  const st = {}; const T = h.dis_sicaklik_ort_C ?? h.bat_bas_C; if (T!=null) st.outT={n:1,sum:T};
+  const v = h.ort_hiz_kmsa ?? 46.5, mv = (h.surus_dk||h.sure_dk||0)*60e3;
+  const a = {st, kmCar:km, km, movingMsCar:mv, movingMs:mv, eOut:h.harcanan_kWh, eIn:h.rejen_kWh, eHi:null,
+    eBrk:h.mekanik_fren_kWh_tahmini, eBrkReg:h.fren_rejen_kWh, hardBrk:h.sert_fren_sayisi, altStart:h.irtifa_bas_m, altEnd:h.irtifa_bit_m, msHw:v>80?mv*0.7:v>60?mv*0.35:0};
+  const o = ecoScore(a, km, h.harcanan_kWh-h.rejen_kWh, {approx:true}); return o.eko_puan!=null ? o.eko_puan : null; }catch{ return null; } };
 const ecoCons = v => { const F = x => 0.5*1.2*0.28*2.25*(x/3.6)**2; return Math.max(11, 13.87 + (F(v)-F(46.5))*100000/3.6e6/0.88); };
-function ecoScore(a, km, net){
+function ecoScore(a, km, net, opt={}){
   if (!(km>=2)) return {};
   const c01 = x => Math.max(0, Math.min(1, x)), st=a.st||{}, avgOf=k=>st[k]&&st[k].n ? st[k].sum/st[k].n : null;
   const mv = a.movingMsCar>60e3 ? a.movingMsCar : a.movingMs, v = tripAvgSpeed(a) ?? 46.5;
@@ -4445,9 +4467,9 @@ function ecoScore(a, km, net){
   exp = Math.max(9, exp);
   const act = net/km*100, P = {};
   if (isFinite(act) && act>0) P.verim = c01(1-(act/exp-0.9)/0.5);
-  if (mv>60e3){ const sp = c01(1-(a.msFast||0)/mv*100/20), osc = a.kmCr>1 ? c01(1-((a.osc||0)/a.kmCr-30)/40) : null;
+  if (mv>60e3 && !opt.approx){ const sp = c01(1-(a.msFast||0)/mv*100/20), osc = a.kmCr>1 ? c01(1-((a.osc||0)/a.kmCr-30)/40) : null;
     P.hiz = osc==null ? sp : 0.6*sp + 0.4*osc; }
-  if (a.eOut>0.2){ P.hizlanma = c01(1-(a.eHi||0)/a.eOut*100/40);
+  if (a.eOut>0.2){ if (a.eHi!=null) P.hizlanma = c01(1-(a.eHi||0)/a.eOut*100/40);
     const base = 0.30*wc + 0.22*wg + 0.12*wh; P.ongoru = c01(1-Math.max(0, (a.eIn||0)/a.eOut-base)/0.2); }
   const bT=(a.eBrk||0)+(a.eBrkReg||0);
   if (bT>0.05) P.yavaslama = c01(1-(a.eBrk||0)/bT*100/30-0.04*(a.hardBrk||0)/km*100);

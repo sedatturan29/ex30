@@ -2468,6 +2468,9 @@ function jrMeta(h){
 }
 // Park sırasında harcanan: bir önceki yolculuğun bitiş şarjı ile bu yolculuğun başlangıç şarjı arasındaki fark (ön ısıtma, uzaktan klima, bekleme kaybı dahil)
 let jrAllCache=[];
+// Eko puanı; eski yolculuklarda özetten yaklaşık (≈)
+function jrEco(h){ if (h.eko_puan!=null) return h.eko_puan+"/100";
+  let x=null; try{ x = panelWin && panelWin.ex30EcoApprox ? panelWin.ex30EcoApprox(h) : null; }catch{} return x!=null ? "≈"+x+"/100" : null; }
 function jrPark(h){
   if (h._legacy || h.sarj_bas==null || !h.baslangic) return null;
   const t0=jrDate(h.baslangic).getTime();
@@ -2475,9 +2478,12 @@ function jrPark(h){
   const prev = jrAllCache.filter(x=>!x._legacy && x!==h && (x.tur||"")===(h.tur||"") && x.sarj_bit!=null && x.bitis && jrDate(x.bitis).getTime()<=t0).sort((a,b)=>jrDate(b.bitis)-jrDate(a.bitis))[0];
   if (!prev) return null;
   const t1=jrDate(prev.bitis).getTime(), hrs=(t0-t1)/36e5; if (hrs<0.05 || hrs>24*7) return null;
-  const chg = sessions.some(c=>c.type==="charge" && c.start<t0 && (c.end||Date.now())>t1);
+  // Arada şarj: yalnızca gerçekten enerji alan ve bu aralıkla kesişen şarj oturumu. Kapanmamış eski bir oturum (son verisi aralıktan önce)
+  // her parkı "şarj var" gösteriyordu; BMS'in dinlenince yüzdeyi biraz yükseltmesi (≤%1) de şarj sayılmaz.
+  const cEnd = c => c.end || (c.samples && c.samples.length ? c.samples[c.samples.length-1].t : c.start);
+  const chg = sessions.some(c=>c.type==="charge" && c.start<t0 && cEnd(c)>t1 && !(c.eIn!=null && c.eIn<0.2));
   const d = prev.sarj_bit - h.sarj_bas;
-  if (chg || d < -0.3) return {hrs, chg:true};
+  if (chg || d < -1) return {hrs, chg:true};
   let cap=cfg.capNew; try{ const st=panelWin&&panelWin.ex30Snap&&panelWin.ex30Snap(); if (st&&st.kwhCap) cap=st.kwhCap; }catch{}
   return {hrs, d, kwh: d/100*cap};
 }
@@ -2488,7 +2494,7 @@ function jrDetails(h){
     d("Mesafe", f1(jrKm(h),1)+" km"), d("Sürüş süresi", (h.surus_dk||h.sure_dk||0)+" dk"), d("Ortalama hız", h.ort_hiz_kmsa!=null?f1(h.ort_hiz_kmsa)+" km/s":null),
     d("Harcanan", h.harcanan_kWh!=null?f1(h.harcanan_kWh,2)+" kWh":null), d("Rejen", h.rejen_kWh!=null?f1(h.rejen_kWh,2)+" kWh":null),
     d("Rejen oranı", h.harcanan_kWh>0.05&&h.rejen_kWh!=null?"%"+f1(h.rejen_kWh/h.harcanan_kWh*100):null),
-    d("Eko puanı", h.eko_puan!=null?`${h.eko_puan}/100`:null),
+    d("Eko puanı", jrEco(h)),
     d("Şarj", h.sarj_bas!=null?`%${f1(h.sarj_bas)} → %${f1(h.sarj_bit)}`:null),
     (()=>{ const p=jrPark(h); if (!p) return ""; const hs = p.hrs<1 ? Math.round(p.hrs*60)+" dk" : f1(p.hrs,1)+" sa";
       return d("Öncesinde park", p.chg ? `${hs} · arada şarj var` : `${hs} · %${f1(Math.max(0,p.d),2)} ≈ ${f1(Math.max(0,p.kwh),2)} kWh`+(p.kwh>0.6 && p.kwh/p.hrs>0.05 ? " (ön ısıtma / uzaktan klima olası)" : "")); })(),
@@ -2750,7 +2756,9 @@ function connToggle(fromCar){
 window.ex30ConnState = () => { try{
   const ld = (()=>{ try{ return navigator.bluetooth?.lastDevice?.() || null; }catch{ return null; } })();
   return {on:!!chW, busy:!!autoBusy, hold:!!obdHold(), btn: chW ? "Kes" : (autoWaiting()||autoBusy) ? "Durdur" : "Bağlan",
-    pill: $("pill").textContent, dev: (chW && dev && dev.name) || (ld && ld.name) || "", st: connLast, log: lastLogLine}; }catch(e){ return {err:String(e)}; } };
+    pill: $("pill").textContent, dev: (chW && dev && dev.name) || (ld && ld.name) || "", st: connLast, log: lastLogLine,
+    leds: ["ledLink","ledBt","ledCar","ledRec"].map(id => { const el=$(id); const st = el.classList.contains("on")?"✓":el.classList.contains("wait")?"…":"✗";
+      return (DV_LED_IC[id]||"")+" "+((el.querySelector("b")||{}).textContent||"")+" "+st; }).join("   ")}; }catch(e){ return {err:String(e)}; } };
 window.ex30ConnToggle = () => { try{ connToggle(true); }catch(e){ log("Araç ekranı bağlantı düğmesi hatası: "+e); } };
 function sizePanel(){ const f=$("panelFrame"); const h=document.querySelector("header").offsetHeight; f.style.height=(window.innerHeight-h)+"px"; }
 // Panel bağlantı kurulunca arka planda da yüklenir: otomatik yolculuk, oturum kaydı ve tüm değerler hangi sekme açık olursa olsun sürer
@@ -3021,6 +3029,12 @@ function pfCar(s){
   $("pfCar").innerHTML=g;
 }
 const GV = {tx:0, ty:0, x:0, y:0, on:false};
+// G-metre zarfı ve oturum en yüksekleri sürüş başına: vites P'den çıkınca (yeni sürüş) sıfırlanır. Performans rekorları (pf) korunur.
+let pfGear=null;
+setInterval(() => { let g=null; try{ const cv=panelWin&&panelWin.ex30Car?panelWin.ex30Car():null; g = cv && cv.v ? (cv.v.GEAR_SELECTION ?? cv.v.CURRENT_GEAR) : null; }catch{}
+  if (g==null || typeof g!=="number") return;
+  if (pfGear===4 && g!==4){ pfEnv.fill(0); pfSess={up:0,dn:0,lt:0,rt:0}; pfTrail=[]; log("G-metre: vites P'den çıktı, sürüş en yüksekleri sıfırlandı"); }
+  pfGear=g; }, 1000);
 // Oturum boyunca G-metrede ulaşılan en yüksek ivme zarfı (72 açısal dilim = 5° çözünürlük)
 const G_BINS = 72;
 let pfEnv = new Float32Array(G_BINS);
