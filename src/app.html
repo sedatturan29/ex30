@@ -1343,7 +1343,8 @@ async function copyText(t, what){ try{ await navigator.clipboard.writeText(t); l
 function sessionCsv(ss){
   const cols=["t","soc","avg","max","cool","P","out","lat","lon"];
   return ["zaman,soc_yuzde,ort_C,maks_C,sogutma_C,guc_kW,dis_C,enlem,boylam"].concat(
-    ss.samples.map(x=>cols.map(c=>c==="t"?new Date(x.t).toISOString():(x[c]??"")).join(","))).join("\n");
+    // yerel saat (sürüş CSV'leriyle aynı); önceden UTC (…Z) yazılıyordu ve 3 saat kaymış görünüyordu
+    ss.samples.map(x=>cols.map(c=>c==="t"?new Date(x.t).toLocaleString("sv-SE").replace(" ","T")+"."+String(new Date(x.t).getMilliseconds()).padStart(3,"0"):(x[c]??"")).join(","))).join("\n");
 }
 
 // =====================================================================
