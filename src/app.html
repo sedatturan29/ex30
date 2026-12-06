@@ -3164,6 +3164,26 @@ $("pfReset").onclick=()=>{ const b=$("pfReset"); if (!b.dataset.ok){ b.dataset.o
 // =====================================================================
 //  Sürüş ekranı: tek bakışta okunacak büyük sayılar; Android Auto ve orta ekranda varsayılan görünüm
 // =====================================================================
+// Batarya nominale (25 °C: kayıtlarda en iyi şarj 25–30 °C'de) kaç dakikada gelir: son 10 dk'nın ölçülen ısınma hızıyla;
+// yeterli veri yoksa sürüşte tipik kış değeri (dış 0–5 °C, ısıtmasız 6 sürüş: ~1,1 °C / 10 dk).
+const NOM_C = 25, NOM_TYP = 0.11;
+let nomHist = [];
+function nomCell(s){
+  const T = s.avg, now = Date.now();
+  if (T==null) return ["–", "", "", "Batarya nominale (25 °C)"];
+  if (!nomHist.length || now - nomHist.at(-1)[0] > 5000) nomHist.push([now, T]);
+  nomHist = nomHist.filter(x => x[0] > now - 600000);
+  if (T >= NOM_C) return ["✓", "", "", "Batarya nominalde ("+f1(T,1)+" °C)"];
+  let r = null;
+  if (nomHist.length >= 6 && nomHist.at(-1)[0] - nomHist[0][0] >= 180000){
+    const n=nomHist.length, mx=nomHist.reduce((a,x)=>a+x[0],0)/n, my=nomHist.reduce((a,x)=>a+x[1],0)/n; let c=0,v=0;
+    for (const [x,y] of nomHist){ c+=(x-mx)*(y-my); v+=(x-mx)**2; } r = v ? c/v*60000 : null; }
+  const moving = (s.spd ?? 0) > 5, meas = r!=null && r > 0.02;
+  const rate = meas ? r : (moving ? NOM_TYP : null);
+  if (!rate) return ["–", "", "", r!=null && r <= 0 ? "Nominale · batarya ısınmıyor" : "Nominale (25 °C)"];
+  const m = (NOM_C - T) / rate, txt = m >= 90 ? "≈"+Math.floor(m/60)+" sa "+Math.round(m%60) : "≈"+Math.round(m);
+  return [txt, "dk", m > 60 ? "cold" : "", "25 °C'ye · +"+f1(rate*10,1)+" °C/10 dk "+(meas?"(ölçülen)":"(tipik)")];
+}
 const DV_CELLS = [
   // [id, etiket, değer(s) → [metin, birim, durum], genişlik]
   ["rpm",  "Devir (d/dk)",        s=>[s.rpm==null?"–":Math.round(s.rpm).toLocaleString("tr-TR"), "", ""]],
@@ -3186,6 +3206,7 @@ const DV_CELLS = [
     const sub = [cool && valve!=null ? "valf %"+f1(valve,0) : heat_ && r!=null ? "+"+f1(r,1)+" °C/dk" : valve!=null ? "valf %"+f1(valve,0) : null,
       pump!=null ? "pompa %"+f1(pump,0) : null, fan!=null ? "fan %"+f1(fan,0) : null].filter(Boolean).join(" · ");
     return [txt, "", cool?"cold":heat_?"warn":"", sub ? "Isı · "+sub : "Batarya ısı yönetimi"]; }],
+  ["nom", "Nominale kalan",       s=>nomCell(s)],
   ["grade","Eğim",                s=>[s.grade==null?"–":(Math.abs(s.grade)<0.8?"":s.grade>0?"↗ ":"↘ ")+"%"+f1(Math.abs(s.grade),1), "", s.grade==null?"":s.grade>=3?"warn":s.grade<=-3?"cold":"",
     s.grade==null?"Eğim · hareket edince":Math.abs(s.grade)<0.8?"Eğim · düz yol":s.grade>0?"Eğim · yokuş yukarı":"Eğim · yokuş aşağı"]],
   ["slip", "Patinaj (arka − ön)", s=>[s.slip==null?"–":(s.slip>0?"+":"")+f1(s.slip,1), "km/s", s.slip!=null&&Math.abs(s.slip)>=3?"warn":""]],
