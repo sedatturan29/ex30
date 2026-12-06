@@ -3213,7 +3213,8 @@ const DV_CELLS = [
   ["grade","Eğim",                s=>[s.grade==null?"–":(Math.abs(s.grade)<0.8?"":s.grade>0?"↗ ":"↘ ")+"%"+f1(Math.abs(s.grade),1), "", s.grade==null?"":s.grade>=3?"warn":s.grade<=-3?"cold":"",
     s.grade==null?"Eğim · hareket edince":Math.abs(s.grade)<0.8?"Eğim · düz yol":s.grade>0?"Eğim · yokuş yukarı":"Eğim · yokuş aşağı"]],
   ["slip", "Patinaj (arka − ön)", s=>[s.slip==null?"–":(s.slip>0?"+":"")+f1(s.slip,1), "km/s", s.slip!=null&&Math.abs(s.slip)>=3?"warn":""]],
-  ["rngw", "Menzil (WLTP)",       s=>{ wltpUpd(s); const k=dvKwh(s); return [k!=null?f1(k*100/WLTP_CONS,0):"–", "km", "", "Menzil · WLTP 476 km, "+String(WLTP_CONS).replace(".",",")+" kWh/100 km ("+(s.kwhCap?"araç kapasitesi "+f1(s.kwhCap,1):"ayardaki "+f1(cfg.capNew,1))+" kWh)"]; }],
+  ["rngw", "Menzil (WLTP)",       s=>{ wltpUpd(s); const k=dvKwh(s), ph=wltpPhase(s);
+    return [k!=null?f1(k*100/ph.cons,0):"–", "km", "", ph.v!=null ? `WLTP ${ph.ad} · ort. ${f1(ph.v,0)} km/s` : `WLTP karma · ort. 46,5 km/s`]; }],
   ["rngv", "Menzil (ort. hız)",   s=>{ const r=rangeAtAvg(s);
     if (!r) return ["–","km","", "Menzil · yolculuğun ortalama hızına göre (3 dk sürüşten sonra)"];
     return [f1(r.km,0), "km", "", `Menzil · ort. ${f1(r.v,0)} km/s hızda ≈ ${f1(r.cons,1)} kWh/100 km`]; }],
@@ -3227,6 +3228,12 @@ let WLTP_CONS = 13.45;
 const wltpUpd = s => { const c = s && s.kwhCap ? s.kwhCap : cfg.capNew; if (c > 40 && c < 90) WLTP_CONS = Math.round(c/476*10000)/100; };
 const consAt = v => { if (!Number.isFinite(v)) return WLTP_CONS; const F = x => 0.5*1.2*0.28*2.25*(x/3.6)**2; return Math.max(11, WLTP_CONS + (F(v)-F(46.5))*100000/3.6e6/0.88); };
 // Süren yolculuğun ortalama hızındaki tüketimle menzil; yolculuk yoksa/bitmişse, 3 dk ya da 0,5 km'den kısaysa null
+// WLTP evreleri (WLTC sınıf 3b ortalama hızları: 18,9 / 39,5 / 56,7 / 91,7 km/s). Volvo EX30 için evre başına değer yayımlamıyor;
+// evre tüketimleri yuvarlanma + hava direnci modeliyle, dört evrenin mesafe ağırlıklı ortalaması WLTP karma (13,87) olacak şekilde
+// hesaplandı (9,9 / 11,3 / 12,8 / 17,7 kWh/100 km → 66 kWh ile ~664 / 585 / 514 / 372 km). Yolculuğun ortalama hızı en yakın evreye konur.
+const WLTP_PH = [["düşük",18.9,9.9,29],["orta",39.5,11.3,48],["yüksek",56.7,12.8,74],["çok yüksek",91.7,17.7,Infinity]];
+function wltpPhase(s){ const j=s.jt; if (!j || !j.live || !(j.min>=3) || !(j.km>0.5)) return {cons:WLTP_CONS, ad:"karma", v:null};
+  const v=j.km/(j.min/60), p=WLTP_PH.find(x=>v<x[3]); return {cons:p[2]*WLTP_CONS/13.87, ad:p[0], v}; }
 function rangeAtAvg(s){ const k=dvKwh(s), j=s.jt; if (k==null || !j || !j.live || !(j.min>=3) || !(j.km>0.5)) return null;
   const v=j.km/(j.min/60), cons=consAt(v); return {v, cons, km:k*100/cons}; }
 const dvKwh = s => { const k = s.kwhLeft ?? (s.socAny!=null && (s.kwhCap ?? cfg.capNew) ? s.socAny/100*(s.kwhCap ?? cfg.capNew) : null); return k!=null && k>=0 ? k : null; };
