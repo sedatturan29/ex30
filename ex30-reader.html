@@ -87,8 +87,8 @@
   .dv-eco .t{flex:none;font-size:min(2.2vmin,17px);color:var(--dv-mut);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
   .dv-eco .t b{font-weight:700;color:var(--dv-fg);font-size:1.25em;transition:color 1.2s ease}
   /* Sıcaklık kutuları: alt hücrelerle aynı 1 px çizgili 2 satır (üstte 4 ana sıcaklık, altta 3 sıcaklık + 2 ısınma/soğuma göstergesi) */
-  .dv-temps{grid-column:1/-1;background:transparent;display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:0;padding:0;container-type:inline-size}
-  .dv-temps > :nth-child(-n+4){grid-column:span 5}
+  .dv-temps{grid-column:1/-1;background:transparent;display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:0;padding:0;container-type:inline-size}
+  .dv-temps > :nth-child(-n+4){grid-column:span 6}
   .dv-temps > :nth-child(n+5){grid-column:span 4}
   .dv-temps .tt{background:var(--dv-bg);box-shadow:inset 0 0 0 .5px var(--dv-line);padding:min(1.5vmin,14px) min(2vmin,18px);display:flex;flex-direction:column;justify-content:center;gap:min(.8vmin,6px);min-width:0}
   .dv-temps .tt b{font-weight:700;font-size:min(5.2vmin,5.6cqw,52px);line-height:.95;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -3242,7 +3242,7 @@ const dvKwh = s => { const k = s.kwhLeft ?? (s.socAny!=null && (s.kwhCap ?? cfg.
 const DV_TEMPS = [["avg","Batarya"],["cin","Soğutma suyu"],["motor","Motor"],["max","En sıcak hücre"],["cout","Güç devresi"],["cab","Kabin"],["out","Dış"]];
 const DV_RATE = [["avg","Batarya",1.2],["motor","Motor",3]];   // [anahtar, ad, tam sapma °C/dk]
 const dvGauge = (k,l) => `<div class="dv-g" id="dvg-${k}"><svg viewBox="-60 -56 120 66" aria-hidden="true"><path class="bg" d="M-48 0 A48 48 0 0 1 48 0"/><path class="fg" d=""/><line class="nd" x1="0" y1="0" x2="0" y2="-40"/><circle r="4"/></svg><b>–</b><span>${l} °C/dk</span></div>`;
-const DV_TROW = `<div class="dv-temps" id="dvTemps">${DV_TEMPS.map(([k,l])=>`<div class="tt" id="dvt-${k}"><b>–</b><span>${l}</span></div>`).join("")}${DV_RATE.map(([k,l])=>dvGauge(k,l)).join("")}</div>`;
+const DV_TROW = `<div class="dv-temps" id="dvTemps">${DV_TEMPS.map(([k,l])=>`<div class="tt" id="dvt-${k}"><b>–</b><span>${l}</span></div>`).join("")}${DV_RATE.map(([k,l])=>dvGauge(k,l)).join("")}<div class="tt" id="dvr-cin"><b>–</b><span>Soğutma suyu trendi</span></div></div>`;
 const DV_PED = `<div class="dv-ped" id="dvPed"><div class="dv-pv brk"><i>Fren</i><b id="dvBrkPct" class="off">–</b></div><div class="dv-rib dv-prib" id="dvPedRib" title="Fren %100 … 0 … %100 Gaz"><div class="f b"></div><div class="f g"></div><div class="z" style="left:50%"></div></div><div class="dv-pv gas"><b id="dvGasPct" class="off">–</b><i>Gaz</i></div></div>`;
 const DV_BAND = `<div class="dv-band" id="dv-band">
   <div class="bv main"><b id="dvbCons">–</b><span>kWh/100 km</span></div>
@@ -3251,7 +3251,7 @@ const DV_BAND = `<div class="dv-band" id="dv-band">
   <div class="bv"><b id="dvbSpd">–</b><span>ort. km/s</span></div>
   <div class="bv"><b id="dvbAlt">–</b><span>net rakım (m)</span></div>
   <div class="bv"><b id="dvbNet">–</b><span id="dvbNetL">kWh net</span></div>
-  <div class="dv-eco"><span class="t">anlık <b id="dvInst">–</b></span><div class="dv-led off" id="dvLed"><div class="g"></div><div class="mid"></div></div><span class="t" id="dvEcoT">ortalama</span></div></div>`;
+  <div class="dv-eco"><span class="t" title="Son 10 saniyede harcanan enerji ÷ gidilen yol (kWh/100 km); yolculuk ortalamasıyla aynı birim">anlık <b id="dvInst">–</b> kWh/100</span><div class="dv-led off" id="dvLed"><div class="g"></div><div class="mid"></div></div><span class="t" id="dvEcoT">ortalama</span></div></div>`;
 function dvBuild(){
   $("dvGrid").innerHTML = DV_BAND + DV_TROW + DV_PED + DV_CELLS.map(([id,l],i)=> (id==="tire"
     ? `<div class="dv-c" id="dv-${id}"><div class="dv-tires"><span>–</span><span>–</span><span>–</span><span>–</span></div><div class="l">${l}</div></div>`
@@ -3332,7 +3332,7 @@ setInterval(dvTick, 300);
 let dvSmpT=0; window.ex30OnSample = () => { if (tab!=="drive") return; const n=performance.now(); if (n-dvSmpT<50) return; dvSmpT=n; try{ dvTick(); }catch(e){ if (n-(window.__dvErrT||0)>60000){ window.__dvErrT=n; try{ log("Sürüş ekranı çizilemedi: "+e.message); }catch{} } } };
 // ---- Sıcaklık satırı ve ısınma/soğuma hızı ----
 const tempCls = (k,v) => v==null ? "" : k==="avg" ? (v<10?"cold":v>45?"hot":v>38?"warn":"") : k==="max" ? (v>45?"hot":"") : k==="cout" ? (v>65?"warn":"") : k==="motor" ? (v>110?"hot":v>90?"warn":"") : "";
-const rateRing = {avg:[], motor:[]};
+const rateRing = {avg:[], motor:[], cin:[]};
 function rateOf(k){ const pts=rateRing[k], now=Date.now(), p=pts.filter(x=>x[0]>now-120000); if (p.length<4 || p.at(-1)[0]-p[0][0] < 10000) return null;
   const n=p.length, mx=p.reduce((a,x)=>a+x[0],0)/n, my=p.reduce((a,x)=>a+x[1],0)/n; let c=0,v=0; for (const [x,y] of p){ c+=(x-mx)*(y-my); v+=(x-mx)**2; } return v ? c/v*60000 : null; }
 let rateT=0;
@@ -3354,8 +3354,11 @@ function dvTemps(s){
     if (k==="cab") el.lastElementChild.textContent = s.cabSet!=null ? `Kabin · ayar ${f1(s.cabSet,0)}°` : "Kabin";
     if (k==="max") el.lastElementChild.textContent = s.tmin!=null ? `Hücre ${f1(s.tmin,0)}–${f1(s.max,0)}°` : "En sıcak hücre"; }
   const now=Date.now();
-  if (now-rateT>=2000){ rateT=now; for (const [k] of DV_RATE){ const v = k==="avg" ? (s.avg ?? s.batT) : s[k]; if (v!=null){ rateRing[k].push([now,v]); while (rateRing[k].length && rateRing[k][0][0]<now-200000) rateRing[k].shift(); } } }
+  if (now-rateT>=2000){ rateT=now; for (const k of [...DV_RATE.map(x=>x[0]), "cin"]){ const v = k==="avg" ? (s.avg ?? s.batT) : s[k]; if (v!=null){ rateRing[k].push([now,v]); while (rateRing[k].length && rateRing[k][0][0]<now-200000) rateRing[k].shift(); } } }
   for (const [k,,full] of DV_RATE) dvGaugeSet(k, rateOf(k), full);
+  // Soğutma suyu ısınma/soğuma: gösterge yok, renkli değer (ısınma kırmızıya, soğuma maviye)
+  { const r=rateOf("cin"), el=$("dvr-cin"); if (el){ const b=el.querySelector("b");
+    b.textContent = r==null ? "–" : (r>0.05?"+":r<-0.05?"−":"±")+f1(Math.abs(r),1).replace(/^-/,"")+" °C/dk"; b.style.color = r==null ? "" : rateColor(r/3); } }
 }
 // Ekonomi LED'i: fark = anlık − yolculuk ortalaması (kWh/100 km). ±12'de tam genişlik.
 // Renk: ortalamanın 12 altı koyu yeşil → ortalama sarı → 12 üstü kırmızı; durunca söner.

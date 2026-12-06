@@ -64,6 +64,7 @@ public class DashScreen extends Screen {
         }
     };
     private int n;
+    private float gx, gy; private long gT; private boolean gSwiped;   // kaydırma hareketi
     private Boolean connOn;   // OBD bağlı mı (düğme rengi)
 
     private final SurfaceCallback cb = new SurfaceCallback() {
@@ -75,12 +76,21 @@ public class DashScreen extends Screen {
         @Override public void onClick(float x, float y) {
             h.post(() -> { if (mirror != null) mirror.evaluateJavascript("window.ex30ShowLeds&&ex30ShowLeds()", null); });
         }
+        // Kaydırma: ekranın her yerinde. Yatay sürükleme genişliğin %15'ini geçince (hızlı fırlatma beklenmeden) sayfa değişir;
+        // dikey sürükleme sayfayı kaydırır. Bir harekette tek sayfa geçişi (350 ms ara yeni hareket sayılır).
         @Override public void onScroll(float dx, float dy) {
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - gT > 350) { gx = 0; gy = 0; gSwiped = false; }
+            gT = now; gx += dx; gy += dy;
+            if (!gSwiped && Math.abs(gx) > Math.max(60, sw * 0.15f) && Math.abs(gx) > 1.5f * Math.abs(gy)) {
+                gSwiped = true; final int dir = gx > 0 ? 1 : -1; h.post(() -> swipePage(dir)); return; }
+            if (gSwiped || Math.abs(gx) > 1.5f * Math.abs(gy)) return;   // yatay hareket: sayfayı dikey kaydırma
             h.post(() -> { if (mirror != null) mirror.evaluateJavascript("window.scrollBy(0," + Math.round(dy) + ");window.ex30ShowLeds&&ex30ShowLeds()", null); });
         }
         @Override public void onFling(float vx, float vy) {
+            if (gSwiped) return;
             // Belirgin yatay kaydırma: ekranlar arasında geç (sola kaydır → sonraki, sağa kaydır → önceki)
-            if (Math.abs(vx) > 1500 && Math.abs(vx) > 2 * Math.abs(vy)) { h.post(() -> swipePage(vx < 0 ? 1 : -1)); return; }
+            if (Math.abs(vx) > 800 && Math.abs(vx) > 1.5f * Math.abs(vy)) { gSwiped = true; h.post(() -> swipePage(vx < 0 ? 1 : -1)); return; }
             h.post(() -> { if (mirror != null) mirror.evaluateJavascript("window.scrollBy({top:" + Math.round(-vy / 4) + ",behavior:'smooth'})", null); });
         }
     };
