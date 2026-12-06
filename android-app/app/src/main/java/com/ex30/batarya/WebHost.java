@@ -110,7 +110,7 @@ final class WebHost {
         autoReq = true;
         ReaderService.start(c);   // açılış yayınından ön plan hizmeti başlatmaya izin var; sonrasında olmayabilir
         WebHost w = get(c);
-        w.web.evaluateJavascript("window.ex30AutoConnect&&ex30AutoConnect()", null);
+        w.web.evaluateJavascript("window.ex30CarStart?ex30CarStart('araç açıldı'):(window.ex30AutoConnect&&ex30AutoConnect())", null);
         if (!car) { final long until = bootUntil; w.h.postDelayed(() -> { if (bootUntil == until && !connected) onAway(c); }, 15 * 60_000L + 1000); }
     }
 

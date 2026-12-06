@@ -1015,6 +1015,21 @@ window.ex30Open = () => {
     autoFails=0; clearTimeout(autoTimer); ex30AutoConnect();
   }catch{}
 };
+// Araç açıldı (kontak / açılış) ya da vites P'den çıktı: yeni sürüş. "Kes" yalnızca o sürüş için geçerliydi → sıfırlanır,
+// bekleme süreleri sıfırlanır ve OBD'ye hemen bağlanılır. Yolculuk kaydı hareketle kendiliğinden başlar.
+window.ex30CarStart = (why) => {
+  if (!window.AndroidCar && !autoMode()) return;
+  if (obdHold()){ store.set("obdHold", false); log("Yeni sürüş ("+(why||"araç açıldı")+"): otomatik bağlanma yeniden açıldı"); }
+  autoFails = 0; clearTimeout(autoTimer);
+  if (!chW && !autoBusy){ log("Yeni sürüş ("+(why||"araç açıldı")+"): OBD'ye bağlanılıyor"); ex30AutoConnect(); }
+};
+let csIgn=null, csGear=null;
+setInterval(() => { if (!window.AndroidCar) return;
+  let v=null; try{ const cv=panelWin&&panelWin.ex30Car?panelWin.ex30Car():null; v=cv&&cv.v; }catch{} if (!v) return;
+  const ig = typeof v.IGNITION_STATE==="number" ? v.IGNITION_STATE : null, g = typeof v.GEAR_SELECTION==="number" ? v.GEAR_SELECTION : (typeof v.CURRENT_GEAR==="number" ? v.CURRENT_GEAR : null);
+  if (ig!=null){ if (csIgn!=null && csIgn<4 && ig>=4) window.ex30CarStart("kontak açıldı"); csIgn=ig; }   // 4 = ON, 5 = START
+  if (g!=null){ if (csGear===4 && g!==4) window.ex30CarStart("vites P'den çıktı"); csGear=g; }   // 4 = P
+}, 1000);
 window.ex30AutoConnect = async () => {
   if (autoBusy || chW || !window.AndroidBle || !navigator.bluetooth || !navigator.bluetooth.lastDevice) return;
   if (obdHold()){ autoStatus((window.AndroidCar?"Araç verileriyle kayıt sürüyor. ":"")+"OBD otomatik bağlanması durduruldu; Bağlan'a basınca devam eder."); return; }
@@ -2732,21 +2747,22 @@ function renderAuto(){
   card.style.display = on || window.AndroidCar ? "" : "none"; if (card.style.display==="none") return;
   const hold = obdHold(), dev = (()=>{ try{ return navigator.bluetooth?.lastDevice?.() || null; }catch{ return null; } })();
   const st = !on ? ["warn","Kapalı","Bu cihazda yalnızca Bağlan'a basınca bağlanır."]
-    : hold ? ["warn","Durduruldu","Kes'e basıldığı için bekliyor. Bağlan'a basınca otomatik bağlanma yeniden açılır."]
+    : hold ? ["warn","Bu sürüş için durduruldu","Kes'e basıldı. Bağlan'a basınca ya da bir sonraki sürüşte (araç açılınca / vites P'den çıkınca) kendiliğinden yeniden açılır."]
     : chW ? ["ok","Açık · bağlı", "Adaptör sökülürse kayıt kapanır; takılınca kendiliğinden yeniden bağlanır."]
     : !dev ? ["warn","Açık · adaptör seçilmemiş","Bir kez Bağlan ile adaptörü seçin; sonraki seferlerde kendiliğinden bağlanır."]
     : ["ok","Açık · adaptör bekleniyor", autoBusy ? "Şu an bağlanmayı deniyor…" : "Araç açık ve adaptör takılıyken 15 sn içinde bağlanır."];
   const html = `<div class="chk ${st[0]}"><span class="ic">${st[0]==="ok"?"✓":"!"}</span><div><div class="t">${st[1]}</div><div class="d">${st[2]}${dev&&dev.name?` · Adaptör: ${String(dev.name).replace(/[<>&]/g,"")}`:""}</div></div></div>`;
   if (html!==acLast){ acLast=html; $("acState").innerHTML=html; }
   const tg=$("acToggle"); tg.style.display = on ? "" : "none"; tg.textContent = hold ? "Otomatik bağlanmayı aç" : "Otomatik bağlanmayı durdur";
-  $("acNote").textContent = window.AndroidCar ? "Orta ekranda uygulama araç açılınca arka planda başlar; ekranda açık olması gerekmez." : "Telefonda otomatik bağlanma yalnızca Android Auto'dan açıldığında çalışır (adaptör aynı anda tek cihaza bağlanır).";
+  let trip=""; try{ const a = panelWin && panelWin.ex30Trips && panelWin.ex30Trips.active ? panelWin.ex30Trips.active() : null; trip = a ? " Yolculuk kaydı: sürüyor." : " Yolculuk kaydı: araç hareket edince kendiliğinden başlar."; }catch{}
+  $("acNote").textContent = (window.AndroidCar ? "Araç açılınca ya da vites P'den çıkınca arka planda OBD'ye bağlanır ve sürüşü kaydeder; ekranda açık olması gerekmez." : "Telefonda araca binince (adaptör görününce) kendiliğinden başlar; orta ekran bağlıysa OBD'yi orta ekran kullanır.") + trip;
 }
 setInterval(renderAuto, 1000);
 $("acToggle").onclick = () => { if (obdHold()){ store.set("obdHold", false); ex30AutoConnect(); } else { store.set("obdHold", true); clearTimeout(autoTimer); if (chW) disconnect(); } renderAuto(); connLabel(); };
 btnConn.onclick = () => connToggle(false);
 // fromCar: araç ekranındaki (EX30 Sürüş) bağlantı ekranından; sekme değiştirilmez, kayıtlı adaptöre bağlanılır
 function connToggle(fromCar){
-  if (chW || autoWaiting() || autoBusy){ store.set("obdHold", true); clearTimeout(autoTimer); autoFails=0;
+  if (chW || autoWaiting() || autoBusy){ store.set("obdHold", true);   // yalnızca bu sürüş: ex30CarStart bir sonraki sürüşte sıfırlar clearTimeout(autoTimer); autoFails=0;
     if (chW) disconnect(); else { try{ dev?.gatt?.disconnect(); }catch{} }
     log("OBD bağlantısı kesildi; Bağlan'a basana kadar otomatik bağlanılmaz"); autoStatus("OBD otomatik bağlanması durduruldu; Bağlan'a basınca devam eder."); connLabel(); return; }
   store.set("obdHold", false);

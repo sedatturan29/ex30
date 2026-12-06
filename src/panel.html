@@ -1137,6 +1137,7 @@ window.ex30Trips = {
     return out; },
   remove(key){ if (MIRROR) return false; const i=tripHist.findIndex(h=>tripKey(h)===key); if (i<0) return false; tripHist.splice(i,1); saveHist(); return true; },
   key: tripKey,
+  active(){ return !!trips.auto; },
 };
 function autoSnap(now, vs){
   const n = v => (v==null || !isFinite(v)) ? null : +v;
