@@ -2808,7 +2808,8 @@ function renderAlper(){
 }
 setInterval(renderAlper, 1000);
 // Durum ışıkları
-function renderLeds(){
+function renderLeds(){ try{ renderLeds0(); }finally{ if (carLive) try{ dvLedsDraw(ledList()); }catch{} } }
+function renderLeds0(){
   const set=(id,st,title)=>{ const el=$(id); el.classList.toggle("on", st==="on"); el.classList.toggle("wait", st==="wait"); if (title) el.title=title; };
   const car = !!window.AndroidCar;
   $("ledLink").querySelector("b").textContent = car ? "Telefon" : "Orta ekran";
@@ -3688,8 +3689,7 @@ window.ex30MirrorState = () => { try{ ensurePanel(); const p = panelWin && panel
   if (c){ const sm=c.samples, step=Math.max(1, Math.ceil(sm.length/240));
     chg = {start:c.start, eIn:c.eIn, pts: sm.filter((x,i)=>i%step===0 || i===sm.length-1).map(x=>[x.soc, x.P, x.avg, x.t])}; }
   const gEnv = Array.from(pfEnv, v => Math.round(v*100)/100);
-  const leds = ["ledLink","ledBt","ledCar","ledObd","ledRec"].map(id => { const el=$(id); if (!el || el.style.display==="none") return null;
-    return [id, el.classList.contains("on")?"on":el.classList.contains("wait")?"wait":el.classList.contains("off")?"off":"", el.title||""]; }).filter(Boolean);
+  const leds = ledList();
   return {p, tab, chg, leds, last: last ? {P:last.P, soc:last.soc, avg:last.avg} : null, nS: sessions.length, tr: tRing.slice(-40), gEnv, gSess: pfSess}; }catch{ return null; } };
 let mirrorFollow = false, mirrorNS = -1;
 // Ayna sayfası: ana sayfanın bağlantı ışıkları simgeyle (📱 telefon bağlantısı, 📶 Bluetooth, 🚗 araç verisi, 🔌 OBD, ⏺ kayıt)
@@ -3701,6 +3701,16 @@ document.addEventListener("pointerdown", () => { if (document.body.classList.con
 function dvLedsDraw(l){ const k=JSON.stringify(l); if (k===dvLedsK) return; dvLedsK=k;
   $("dvLeds").innerHTML = l.map(([id,st,t]) => `<span class="${st}" title="${String(t).replace(/[<&"]/g,"")}">${DV_LED_IC[id]||"•"}<i></i></span>`).join(""); }
 window.ex30MirrorFollow = on => { mirrorFollow = !!on; };
+function ledList(){ return ["ledLink","ledBt","ledCar","ledObd","ledRec"].map(id => { const el=$(id); if (!el || el.style.display==="none") return null;
+    return [id, el.classList.contains("on")?"on":el.classList.contains("wait")?"wait":el.classList.contains("off")?"off":"", el.title||""]; }).filter(Boolean); }
+// Orta ekran EX30 Sürüş, canlı mod: uygulamanın kendi sayfası (OBD'yi okuyan) araç ekranına taşınır; ayna/eşitleme yok,
+// her okuma anında çizilir. Çıkınca önceki sekme ve tam uygulama görünümü geri gelir. Ayarlar aynı sayfada olduğu için hiçbir şey kaybolmaz.
+let carLive = null;
+window.ex30CarMode = (on, p) => { const b=document.body;
+  if (on){ if (!carLive) carLive = {tab, aaos:b.classList.contains("aaos")};
+    b.classList.add("mirror"); b.classList.remove("aaos");
+    goTab(p && MIRROR_TABS.includes(p) ? p : "drive"); window.scrollTo(0,0); try{ dvLedsDraw(ledList()); }catch{} }
+  else if (carLive){ const c=carLive; carLive=null; b.classList.remove("mirror"); if (c.aaos) b.classList.add("aaos"); goTab(c.tab||"conn"); } };
 window.ex30MirrorApply = s => { try{
   if (s && typeof s==="object" && "p" in s){
     const f=$("panelFrame").contentWindow; if (s.p && f && f.ex30MirrorApply) f.ex30MirrorApply(s.p);

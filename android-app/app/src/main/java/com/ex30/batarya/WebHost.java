@@ -288,12 +288,35 @@ final class WebHost {
 
     /** Telefon ekranı açıldı: WebView'u ekrana yerleştir. */
     void attach(Activity a, ViewGroup parent) {
-        act = a;
-        wrap.setBaseContext(a);
+        act = a; actParent = parent;
         ble.setActivity(a);
+        if (carBridge != null) carBridge.setActivity(a);
+        if (inCar) return;   // araç ekranı (EX30 Sürüş) görünürken sayfa orada kalır; çıkınca geri gelir
+        wrap.setBaseContext(a);
         if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
         parent.addView(web, new ViewGroup.LayoutParams(-1, -1));
-        if (carBridge != null) carBridge.setActivity(a);
+    }
+
+    // ---- Orta ekran EX30 Sürüş, canlı mod: aynı WebView araç ekranındaki sanal ekrana taşınır (ayna ve eşitleme gecikmesi yok) ----
+    private ViewGroup actParent;
+    private boolean inCar = false;
+    boolean inCar() { return inCar; }
+    void attachCar(android.app.Presentation pres, String page) {
+        if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
+        wrap.setBaseContext(pres.getContext());
+        android.widget.FrameLayout box = new android.widget.FrameLayout(pres.getContext());
+        box.addView(web, new ViewGroup.LayoutParams(-1, -1));
+        pres.setContentView(box);
+        inCar = true;
+        web.evaluateJavascript("window.ex30CarMode&&ex30CarMode(true," + org.json.JSONObject.quote(page == null ? "drive" : page) + ")", null);
+    }
+    void detachCar() {
+        if (!inCar) return;
+        inCar = false;
+        if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
+        web.evaluateJavascript("window.ex30CarMode&&ex30CarMode(false)", null);
+        if (act != null && actParent != null) { wrap.setBaseContext(act); actParent.addView(web, new ViewGroup.LayoutParams(-1, -1)); }
+        else wrap.setBaseContext(app);
     }
 
     /** Ekran öne geldi: araç zaten sürüşteyse EX30 Sürüş'e devretmeyi kontrol et. */
@@ -304,12 +327,12 @@ final class WebHost {
     /** Telefon ekranı kapandı: bağlantı ya da Android Auto sürüyorsa WebView yaşamaya devam eder. */
     void detach(Activity a) {
         if (act != a) return;
-        if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
-        act = null;
+        if (!inCar && web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
+        act = null; actParent = null;
         ble.setActivity(null);
         if (carBridge != null) carBridge.setActivity(null);
-        wrap.setBaseContext(app);
-        if (!keepAlive && !carSession) destroy();
+        if (!inCar) wrap.setBaseContext(app);
+        if (!keepAlive && !carSession && !inCar) destroy();
     }
 
     void onPermissionResult(int requestCode) {

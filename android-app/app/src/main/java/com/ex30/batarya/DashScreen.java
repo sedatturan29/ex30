@@ -53,7 +53,7 @@ public class DashScreen extends Screen {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             final WebView m = mirror;
-            if (m != null) WebHost.mirrorState(v -> {
+            if (m != null && !live) WebHost.mirrorState(v -> {
                 if (v != null && !"null".equals(v) && mirror == m) m.evaluateJavascript("window.ex30MirrorApply&&ex30MirrorApply(" + v + ")", null);
             });
             if (++n % 4 == 0) WebHost.connState(v -> {
@@ -99,8 +99,11 @@ public class DashScreen extends Screen {
         super(ctx);
         try { ctx.getCarService(AppManager.class).setSurfaceCallback(cb); } catch (Throwable ignored) { }
         getLifecycle().addObserver((LifecycleEventObserver) (s, e) -> {
-            if (e == Lifecycle.Event.ON_START) { h.removeCallbacks(tick); h.post(tick); WebHost.carPage(page); }
-            else if (e == Lifecycle.Event.ON_STOP) { h.removeCallbacks(tick); WebHost.carPage(null); }
+            if (e == Lifecycle.Event.ON_START) { h.removeCallbacks(tick); h.post(tick); WebHost.carPage(page);
+                WebHost w = WebHost.peek();
+                if (live && pres != null && w != null && !w.inCar()) { w.attachCar(pres, "follow".equals(page) ? "drive" : page); mirror = w.web; h.postDelayed(this::applyInset, 300); } }
+            else if (e == Lifecycle.Event.ON_STOP) { h.removeCallbacks(tick); WebHost.carPage(null);
+                if (live) { WebHost w = WebHost.peek(); if (w != null) w.detachCar(); } }
             else if (e == Lifecycle.Event.ON_DESTROY) detach();
         });
     }
@@ -115,6 +118,17 @@ public class DashScreen extends Screen {
             vd = dm.createVirtualDisplay("ex30-dash", c.getWidth(), c.getHeight(), c.getDpi(), s,
                     DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY);
             pres = new Presentation(ctx, vd.getDisplay());
+            sw = c.getWidth(); sh = c.getHeight(); sdpi = c.getDpi();
+            // Orta ekran (AAOS): uygulamanın kendi sayfası buraya taşınır — canlı, ayna değil
+            WebHost host = WebHost.peek();
+            if (ctx.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE) && host != null) {
+                live = true; mirror = host.web;
+                host.attachCar(pres, "follow".equals(page) ? "drive" : page);
+                pres.show();
+                h.postDelayed(this::applyInset, 300);
+                return;
+            }
+            live = false;
             mirror = new WebView(pres.getContext());
             mirror.setBackgroundColor(0xFF0E1116);
             WebSettings ws = mirror.getSettings();
@@ -136,9 +150,11 @@ public class DashScreen extends Screen {
         }
     }
 
+    private boolean live = false;   // canlı mod: mirror = uygulamanın kendi WebView'u (yok edilmez)
     private void detach() {
+        if (live) { WebHost w = WebHost.peek(); if (w != null) w.detachCar(); mirror = null; }
         try { if (pres != null) pres.dismiss(); } catch (Throwable ignored) { }
-        try { if (mirror != null) mirror.destroy(); } catch (Throwable ignored) { }
+        try { if (mirror != null && !live) mirror.destroy(); } catch (Throwable ignored) { }
         try { if (vd != null) vd.release(); } catch (Throwable ignored) { }
         pres = null; mirror = null; vd = null;
     }
