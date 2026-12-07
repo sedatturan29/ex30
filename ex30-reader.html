@@ -3255,18 +3255,18 @@ $("pfReset").onclick=()=>{ const b=$("pfReset"); if (!b.dataset.ok){ b.dataset.o
 // =====================================================================
 //  Sürüş ekranı: tek bakışta okunacak büyük sayılar; Android Auto ve orta ekranda varsayılan görünüm
 // =====================================================================
-// Batarya nominale (25 °C: kayıtlarda en iyi şarj 25–30 °C'de) kaç dakikada gelir: son 10 dk'nın ölçülen ısınma hızıyla;
+// Batarya nominale (25 °C: kayıtlarda en iyi şarj 25–30 °C'de) kaç dakikada gelir: son 5 dk'nın ölçülen ısınma hızıyla (2 sn'de bir örnek, 90 sn veriden sonra);
 // yeterli veri yoksa sürüşte tipik kış değeri (dış 0–5 °C, ısıtmasız 6 sürüş: ~1,1 °C / 10 dk).
 const NOM_C = 25, NOM_TYP = 0.11;
 let nomHist = [];
 function nomCell(s){
   const T = s.avg, now = Date.now();
   if (T==null) return ["–", "", "", "Batarya nominale (25 °C)"];
-  if (!nomHist.length || now - nomHist.at(-1)[0] > 5000) nomHist.push([now, T]);
-  nomHist = nomHist.filter(x => x[0] > now - 600000);
+  if (!nomHist.length || now - nomHist.at(-1)[0] >= 2000) nomHist.push([now, T]);
+  nomHist = nomHist.filter(x => x[0] > now - 300000);   // son 5 dk
   if (T >= NOM_C) return ["✓", "", "", "Batarya nominalde ("+f1(T,1)+" °C)"];
   let r = null;
-  if (nomHist.length >= 6 && nomHist.at(-1)[0] - nomHist[0][0] >= 180000){
+  if (nomHist.length >= 10 && nomHist.at(-1)[0] - nomHist[0][0] >= 90000){
     const n=nomHist.length, mx=nomHist.reduce((a,x)=>a+x[0],0)/n, my=nomHist.reduce((a,x)=>a+x[1],0)/n; let c=0,v=0;
     for (const [x,y] of nomHist){ c+=(x-mx)*(y-my); v+=(x-mx)**2; } r = v ? c/v*60000 : null; }
   const moving = (s.spd ?? 0) > 5, meas = r!=null && r > 0.02;
@@ -3423,7 +3423,8 @@ let dvSmpT=0; window.ex30OnSample = () => { if (tab!=="drive") return; const n=p
 // ---- Sıcaklık satırı ve ısınma/soğuma hızı ----
 const tempCls = (k,v) => v==null ? "" : k==="avg" ? (v<10?"cold":v>45?"hot":v>38?"warn":"") : k==="max" ? (v>45?"hot":"") : k==="cout" ? (v>65?"warn":"") : k==="motor" ? (v>110?"hot":v>90?"warn":"") : "";
 const rateRing = {avg:[], motor:[], cin:[]};
-function rateOf(k){ const pts=rateRing[k], now=Date.now(), p=pts.filter(x=>x[0]>now-120000); if (p.length<4 || p.at(-1)[0]-p[0][0] < 10000) return null;
+// Isınma hızı: son 60 sn'nin doğrusal eğimi (batarya ~5–6 sn'de bir okunur → ~10 nokta); en az 20 sn veri
+function rateOf(k, win=60000){ const pts=rateRing[k], now=Date.now(), p=pts.filter(x=>x[0]>now-win); if (p.length<4 || p.at(-1)[0]-p[0][0] < 20000) return null;
   const n=p.length, mx=p.reduce((a,x)=>a+x[0],0)/n, my=p.reduce((a,x)=>a+x[1],0)/n; let c=0,v=0; for (const [x,y] of p){ c+=(x-mx)*(y-my); v+=(x-mx)**2; } return v ? c/v*60000 : null; }
 let rateT=0;
 // Renk: ısınma kırmızıya, soğuma maviye; nötr soluk gri
@@ -4047,7 +4048,7 @@ window.ex30Drive = on => { driveMode=!!on; };
 const BMS_PIDS = [
   {id:"cur",  did:"4802", every:1,  f:d => 0.1*(u16(d) - 16384)},
   {id:"volt", did:"4803", every:1,  f:d => 0.01*u16(d)},
-  {id:"avg",  did:"491B", every:3,  f:d => u16(d)/100 - 50},
+  {id:"avg",  did:"491B", every:2,  f:d => u16(d)/100 - 50},   // ısınma hızı ve nominale kalan süre için daha sık
   {id:"cin",  did:"4804", every:3,  f:d => d[d.length-1] - 50},
   {id:"max",  did:"4945", every:6,  f:d => { if (d.length>=3) vals.maxNo=d[0]; return u16(d)/100 - 50; }},
   {id:"soc",  did:"4801", every:10, f:d => { const r=0.002*u16(d); if (isFinite(r)) vals.socRaw=r; return 1.0625*r - 3.125; }},

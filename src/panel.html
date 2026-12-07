@@ -270,7 +270,7 @@ window.ex30Drive = on => { driveMode=!!on; };
 const BMS_PIDS = [
   {id:"cur",  did:"4802", every:1,  f:d => 0.1*(u16(d) - 16384)},
   {id:"volt", did:"4803", every:1,  f:d => 0.01*u16(d)},
-  {id:"avg",  did:"491B", every:3,  f:d => u16(d)/100 - 50},
+  {id:"avg",  did:"491B", every:2,  f:d => u16(d)/100 - 50},   // ısınma hızı ve nominale kalan süre için daha sık
   {id:"cin",  did:"4804", every:3,  f:d => d[d.length-1] - 50},
   {id:"max",  did:"4945", every:6,  f:d => { if (d.length>=3) vals.maxNo=d[0]; return u16(d)/100 - 50; }},
   {id:"soc",  did:"4801", every:10, f:d => { const r=0.002*u16(d); if (isFinite(r)) vals.socRaw=r; return 1.0625*r - 3.125; }},
