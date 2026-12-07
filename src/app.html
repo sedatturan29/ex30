@@ -2203,14 +2203,14 @@ function renderNom(ss){
   $("nomRows").innerHTML = rows.join("");
 }
 // ---- Batarya sayfası: sağlık, BMS durumu, hücre dengesi, modül sıcaklıkları, şarj ve ömür boyu sayaçlar ----
-const tl = (k, v, u="", r="", c="") => `<div class="tile"><div class="k">${k}</div><div class="v"${c?` style="color:${c}"`:""}>${v==null?"–":v}${v!=null&&u?`<small>${u}</small>`:""}</div>${r?`<div class="r">${r}</div>`:""}</div>`;
+const batTile = (k, v, u="", r="", c="") => `<div class="tile"><div class="k">${k}</div><div class="v"${c?` style="color:${c}"`:""}>${v==null?"–":v}${v!=null&&u?`<small>${u}</small>`:""}</div>${r?`<div class="r">${r}</div>`:""}</div>`;
 function carChargeTiles(sn){
   let cc=null; try{ cc = panelWin && panelWin.ex30CarCharge ? panelWin.ex30CarCharge() : null; }catch{}
   const X=sn?.x||{}, out=[];
-  if (cc && cc.port!=null) out.push(tl("Şarj kablosu", cc.port ? "Takılı" : "Takılı değil", "", "", cc.port ? "var(--ok)" : ""));
-  if (cc && cc.tRem!=null) out.push(tl("Bitmesine kalan (araç)", dur(cc.tRem*60e3)));
-  if (cc && cc.lim!=null) out.push(tl("Şarj hedefi (araç)", f1(cc.lim,0), "%"));
-  if (X.bout!=null) out.push(tl("DC şarj soketi", f1(X.bout,1), "°C", "", X.bout>60?"var(--hot)":X.bout>45?"var(--warn)":""));
+  if (cc && cc.port!=null) out.push(batTile("Şarj kablosu", cc.port ? "Takılı" : "Takılı değil", "", "", cc.port ? "var(--ok)" : ""));
+  if (cc && cc.tRem!=null) out.push(batTile("Bitmesine kalan (araç)", dur(cc.tRem*60e3)));
+  if (cc && cc.lim!=null) out.push(batTile("Şarj hedefi (araç)", f1(cc.lim,0), "%"));
+  if (X.bout!=null) out.push(batTile("DC şarj soketi", f1(X.bout,1), "°C", "", X.bout>60?"var(--hot)":X.bout>45?"var(--warn)":""));
   return out.join("");
 }
 function renderBat(){
@@ -2218,36 +2218,36 @@ function renderBat(){
   const X=sn?.x||{}, cap = sn?.kwhCap ?? cfg.capNew;
   const sohC = v => v==null ? "" : v>=95 ? "var(--ok)" : v>=85 ? "var(--warn)" : "var(--hot)";
   $("batHealth").innerHTML = [
-    tl("SoH (496D)", X.soh!=null?f1(X.soh,1):null, "%", "ABRP'nin okuduğu değer", sohC(X.soh)),
-    tl("SoH (489A)", X.soh2!=null?f1(X.soh2,1):null, "%", "BMS'in ikinci değeri", sohC(X.soh2)),
-    (()=>{ const c=capEst(); return tl("Bizim hesap (şarj kayıtları)", c?f1(c.soh,0):null, "%", c?`${f1(c.kwh,1)} kWh, ${c.n} şarjdan · yeni ${f1(cfg.capNew,1)} kWh'e göre`:"en az %20'lik bir şarj kaydı gerekiyor", sohC(c&&c.soh)); })(),
+    batTile("SoH (496D)", X.soh!=null?f1(X.soh,1):null, "%", "ABRP'nin okuduğu değer", sohC(X.soh)),
+    batTile("SoH (489A)", X.soh2!=null?f1(X.soh2,1):null, "%", "BMS'in ikinci değeri", sohC(X.soh2)),
+    (()=>{ const c=capEst(); return batTile("Bizim hesap (şarj kayıtları)", c?f1(c.soh,0):null, "%", c?`${f1(c.kwh,1)} kWh, ${c.n} şarjdan · yeni ${f1(cfg.capNew,1)} kWh'e göre`:"en az %20'lik bir şarj kaydı gerekiyor", sohC(c&&c.soh)); })(),
     (()=>{ const nom = sn?.kwhNom, cur = sn?.kwhCap, pc = nom && cur ? cur/nom*100 : null;
-      return tl("Araç (AAOS) kapasitesi", cur!=null?f1(cur,1):null, "kWh", cur!=null ? (pc!=null?`etiket ${f1(nom,1)} kWh'in %${f1(pc,1)}'i · sıcaklıkla değişir`:"etiket değeri okunamadı") : "orta ekranda aracın kendi verisiyle gelir", sohC(pc)); })(),
-    tl("Kalan enerji", sn?.kwhLeft!=null?f1(sn.kwhLeft,1):null, "kWh"),
-    tl("Doluya kalan (BMS)", sn?.efull!=null?f1(sn.efull,1):null, "kWh")].join("");
+      return batTile("Araç (AAOS) kapasitesi", cur!=null?f1(cur,1):null, "kWh", cur!=null ? (pc!=null?`etiket ${f1(nom,1)} kWh'in %${f1(pc,1)}'i · sıcaklıkla değişir`:"etiket değeri okunamadı") : "orta ekranda aracın kendi verisiyle gelir", sohC(pc)); })(),
+    batTile("Kalan enerji", sn?.kwhLeft!=null?f1(sn.kwhLeft,1):null, "kWh"),
+    batTile("Doluya kalan (BMS)", sn?.efull!=null?f1(sn.efull,1):null, "kWh")].join("");
   const dmv = sn?.cmax!=null && sn?.cmin!=null ? (sn.cmax-sn.cmin)*1000 : null;
   $("batBms").innerHTML = [
-    tl("Şarj (BMS)", sn?.soc!=null?f1(sn.soc,1):null, "%", X.socd!=null?"göstergede %"+f1(X.socd,0):""),
-    tl("Gerilim", sn?.volt!=null?f1(sn.volt,1):null, "V", X.csum!=null?"hücre toplamı "+f1(X.csum,1)+" V":""),
-    tl("Akım", sn?.cur!=null?f1(sn.cur,1):null, "A"),
-    tl("Güç", sn?.kwAny!=null?f1(sn.kwAny,1):null, "kW"),
-    tl("Deşarj sınırı", X.pdis!=null?f1(X.pdis,0):null, "kW", "çekişte izin verilen en yüksek"),
-    tl("Şarj / rejen sınırı", X.pchg!=null?f1(X.pchg,0):null, "kW", "şarj ve rejende izin verilen en yüksek"),
-    tl("Ortalama sıcaklık", sn?.avg!=null?f1(sn.avg,1):null, "°C", "", heat(sn?.avg,10,35,45)),
-    tl("En sıcak / en soğuk", sn?.max!=null?f1(sn.max,1)+" / "+f1(sn.tmin,1):null, "°C", X.maxNo!=null?"en sıcak sensör "+X.maxNo:""),
-    tl("Soğutma suyu girişi", sn?.cin!=null?f1(sn.cin,1):null, "°C"),
-    tl("IGM sigortası", X.igm!=null?f1(X.igm,1):null, "V"),
-    tl("BMS beslemesi", X.bsup!=null?f1(X.bsup,2):null, "V"),
-    tl("12 V akü", sn?.v12!=null?f1(sn.v12,2):null, "V")].join("");
+    batTile("Şarj (BMS)", sn?.soc!=null?f1(sn.soc,1):null, "%", X.socd!=null?"göstergede %"+f1(X.socd,0):""),
+    batTile("Gerilim", sn?.volt!=null?f1(sn.volt,1):null, "V", X.csum!=null?"hücre toplamı "+f1(X.csum,1)+" V":""),
+    batTile("Akım", sn?.cur!=null?f1(sn.cur,1):null, "A"),
+    batTile("Güç", sn?.kwAny!=null?f1(sn.kwAny,1):null, "kW"),
+    batTile("Deşarj sınırı", X.pdis!=null?f1(X.pdis,0):null, "kW", "çekişte izin verilen en yüksek"),
+    batTile("Şarj / rejen sınırı", X.pchg!=null?f1(X.pchg,0):null, "kW", "şarj ve rejende izin verilen en yüksek"),
+    batTile("Ortalama sıcaklık", sn?.avg!=null?f1(sn.avg,1):null, "°C", "", heat(sn?.avg,10,35,45)),
+    batTile("En sıcak / en soğuk", sn?.max!=null?f1(sn.max,1)+" / "+f1(sn.tmin,1):null, "°C", X.maxNo!=null?"en sıcak sensör "+X.maxNo:""),
+    batTile("Soğutma suyu girişi", sn?.cin!=null?f1(sn.cin,1):null, "°C"),
+    batTile("IGM sigortası", X.igm!=null?f1(X.igm,1):null, "V"),
+    batTile("BMS beslemesi", X.bsup!=null?f1(X.bsup,2):null, "V"),
+    batTile("12 V akü", sn?.v12!=null?f1(sn.v12,2):null, "V")].join("");
   { const el=$("batCellBar");
     if (sn?.cmax!=null && sn?.cmin!=null){ const lo=3.0, hi=4.25, p=v=>Math.max(0,Math.min(100,(v-lo)/(hi-lo)*100)), c=dmv>50?"var(--hot)":dmv>20?"var(--warn)":"var(--ok)";
       el.innerHTML = `<i style="left:${p(sn.cmin)}%;width:${Math.max(1.5,p(sn.cmax)-p(sn.cmin))}%;background:${c}"></i><span style="left:${Math.min(80,p(sn.cmax)+2)}%;color:var(--fg)">${f1(sn.cmin,3)}–${f1(sn.cmax,3)} V</span>`; }
     else el.innerHTML = ""; }
   $("batCells").innerHTML = [
-    tl("En yüksek hücre", sn?.cmax!=null?f1(sn.cmax,3):null, "V", X.cmaxNo!=null?"hücre "+X.cmaxNo:""),
-    tl("En düşük hücre", sn?.cmin!=null?f1(sn.cmin,3):null, "V", X.cminNo!=null?"hücre "+X.cminNo:""),
-    tl("Gerilim farkı", dmv!=null?f1(dmv,0):null, "mV", dmv==null?"":dmv<=20?"çok iyi denge":dmv<=50?"normal":"dengesizlik", dmv==null?"":dmv>50?"var(--hot)":dmv>20?"var(--warn)":"var(--ok)"),
-    tl("Hücre şarjı en yüksek / en düşük", X.csocMax!=null&&X.csocMin!=null?f1(X.csocMax,1)+" / "+f1(X.csocMin,1):null, "%", X.csocMax!=null&&X.csocMin!=null?"fark "+f1(X.csocMax-X.csocMin,2)+" puan":"")].join("");
+    batTile("En yüksek hücre", sn?.cmax!=null?f1(sn.cmax,3):null, "V", X.cmaxNo!=null?"hücre "+X.cmaxNo:""),
+    batTile("En düşük hücre", sn?.cmin!=null?f1(sn.cmin,3):null, "V", X.cminNo!=null?"hücre "+X.cminNo:""),
+    batTile("Gerilim farkı", dmv!=null?f1(dmv,0):null, "mV", dmv==null?"":dmv<=20?"çok iyi denge":dmv<=50?"normal":"dengesizlik", dmv==null?"":dmv>50?"var(--hot)":dmv>20?"var(--warn)":"var(--ok)"),
+    batTile("Hücre şarjı en yüksek / en düşük", X.csocMax!=null&&X.csocMin!=null?f1(X.csocMax,1)+" / "+f1(X.csocMin,1):null, "%", X.csocMax!=null&&X.csocMin!=null?"fark "+f1(X.csocMax-X.csocMin,2)+" puan":"")].join("");
   { const m=sn?.mods, el=$("batModMap");
     if (m && m.length){ const lo=Math.min(...m), hi=Math.max(...m);
       el.innerHTML = m.map((v,i)=>`<div class="${v===lo?"lo":v===hi?"hi":""}" title="Sensör ${i+1}" style="background:${heat(v,15,35,45)}">${f1(v,0)}°</div>`).join("");
@@ -2256,9 +2256,9 @@ function renderBat(){
   $("batChg").innerHTML = carChargeTiles(sn) || `<p class="note">Şarj bilgisi yok (orta ekranda aracın kendi verileriyle gelir).</p>`;
   const ah = cap!=null && sn?.volt>200 ? cap*1000/sn.volt : cap!=null ? cap*1000/400 : null;
   $("batLife").innerHTML = [
-    tl("Toplam deşarj", X.lifeDis!=null?f1(X.lifeDis,0):null, "Ah", X.lifeDis!=null&&ah?"≈ "+f1(X.lifeDis/ah,0)+" eşdeğer tam döngü":""),
-    tl("Şarj sayacı (EE14)", X.lifeChg!=null?f1(X.lifeChg,0):null, "", "birimi kesin değil"),
-    tl("AC şarj enerjisi", X.acLife!=null?f1(X.acLife,0):null, "kWh", "şarj cihazının ömür boyu sayacı")].join("");
+    batTile("Toplam deşarj", X.lifeDis!=null?f1(X.lifeDis,0):null, "Ah", X.lifeDis!=null&&ah?"≈ "+f1(X.lifeDis/ah,0)+" eşdeğer tam döngü":""),
+    batTile("Şarj sayacı (EE14)", X.lifeChg!=null?f1(X.lifeChg,0):null, "", "birimi kesin değil"),
+    batTile("AC şarj enerjisi", X.acLife!=null?f1(X.acLife,0):null, "kWh", "şarj cihazının ömür boyu sayacı")].join("");
 }
 function renderCharge(){
   $("chgFirst").style.display = cfg.signKnown ? "none" : "";
