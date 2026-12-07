@@ -2140,11 +2140,11 @@ function renderHealth(){
 
 function chargeChart(ss){
   const pts = ss ? ss.samples.filter(x=>x.soc!=null) : [];
-  let lo=Math.min(...pts.map(x=>x.soc)), hi=Math.max(...pts.map(x=>x.soc));
-  if (!isFinite(lo)){ lo=0; hi=100; } lo=Math.max(0,Math.floor(lo/10)*10); hi=Math.min(100,Math.max(lo+10,Math.ceil(hi/10)*10));
+  // Eksenler sabit: %0–100 ve 0–160 kW, nominal eğri her zaman tam görünür; şarj bu çerçevede çizilir
+  const lo=0, hi=100;
   chart($("cvCharge"), {xMin:lo, xMax:hi, xFmt:x=>"%"+x.toFixed(0), zero:[true], minSpan:[10,4],
     yFmt:[v=>v.toFixed(0), v=>v.toFixed(0)+"°"],
-    series:[...(cfg.capModel==="64" ? [{color:"#8E999F", dash:[6,5], pts:(()=>{ const o=[]; for (let x=lo; x<=hi; x+=0.5) o.push([x, nomKw(x)]); return o; })()}] : []),
+    series:[{color:"#8E999F", dash:[6,5], pts:(()=>{ const o=[]; for (let x=0; x<=100; x+=0.5){ let k=null; for (const [lim,kw] of NOM_CURVE) if (x<=lim){ k=kw; break; } o.push([x, x<10?null:k]); } return o; })()},
       {color:C.ok, pts:pts.map(x=>[x.soc, x.P==null?null:-x.P])}, {color:C.hot, axis:1, pts:pts.map(x=>[x.soc, x.avg])}]});
 }
 // ---- Nominal şarj eğrisi (EX30 Extended Range 69 kWh, evkx.net ölçümü; %58 üstü 10–80 % = 29,5 dk'ya uyacak şekilde tahmini) ----
@@ -2223,7 +2223,9 @@ function renderBat(){
   $("batHealth").innerHTML = [
     tl("SoH (496D)", X.soh!=null?f1(X.soh,1):null, "%", "ABRP'nin okuduğu değer", sohC(X.soh)),
     tl("SoH (489A)", X.soh2!=null?f1(X.soh2,1):null, "%", "BMS'in ikinci değeri", sohC(X.soh2)),
-    tl("Kullanılabilir kapasite", cap!=null?f1(cap,1):null, "kWh", sn?.kwhCap!=null?"araçtan (sıcaklıkla değişir)":"ayardaki değer"),
+    (()=>{ const c=capEst(); return tl("Bizim hesap (şarj kayıtları)", c?f1(c.soh,0):null, "%", c?`${f1(c.kwh,1)} kWh, ${c.n} şarjdan · yeni ${f1(cfg.capNew,1)} kWh'e göre`:"en az %20'lik bir şarj kaydı gerekiyor", sohC(c&&c.soh)); })(),
+    (()=>{ const nom = sn?.kwhNom, cur = sn?.kwhCap, pc = nom && cur ? cur/nom*100 : null;
+      return tl("Araç (AAOS) kapasitesi", cur!=null?f1(cur,1):null, "kWh", cur!=null ? (pc!=null?`etiket ${f1(nom,1)} kWh'in %${f1(pc,1)}'i · sıcaklıkla değişir`:"etiket değeri okunamadı") : "orta ekranda aracın kendi verisiyle gelir", sohC(pc)); })(),
     tl("Kalan enerji", sn?.kwhLeft!=null?f1(sn.kwhLeft,1):null, "kWh"),
     tl("Doluya kalan (BMS)", sn?.efull!=null?f1(sn.efull,1):null, "kWh")].join("");
   const dmv = sn?.cmax!=null && sn?.cmin!=null ? (sn.cmax-sn.cmin)*1000 : null;
@@ -2469,6 +2471,10 @@ function cjSave(id){
   saveSessions(true); renderCharge();
 }
 
+// Şarj kayıtlarından kapasite tahmini (≥%20'lik şarjlar, şarj miktarıyla ağırlıklı)
+function capEst(){ const rows = sessions.filter(s=>s.type==="charge").map(s=>({s, m:summarize(s)})).filter(x=>x.m.dSoc!=null && x.m.dSoc>=20 && x.s.eIn>1);
+  let w=0, e=0; for (const {s,m} of rows){ w+=m.dSoc; e+=s.eIn/m.dSoc*100*m.dSoc; }
+  return w ? {kwh:e/w, soh: cfg.capNew ? e/w/cfg.capNew*100 : null, n:rows.length} : null; }
 function renderCap(){
   $("capModel").value = cfg.capModel; $("capNew").value = cfg.capNew;
   renderLife();
@@ -4817,6 +4823,7 @@ window.ex30Snap = () => { const n=v=>(v==null||!isFinite(v))?null:+v;
     rng: aaos("RANGE_REMAINING")!=null ? n(aaos("RANGE_REMAINING")/1000) : null,
     kwhLeft: aaos("EV_BATTERY_LEVEL")!=null ? n(aaos("EV_BATTERY_LEVEL")/1000) : n(vals.erem),
     kwhCap: aaos("EV_CURRENT_BATTERY_CAPACITY")!=null ? n(aaos("EV_CURRENT_BATTERY_CAPACITY")/1000) : null,
+    kwhNom: aaos("INFO_EV_BATTERY_CAPACITY")!=null ? n(aaos("INFO_EV_BATTERY_CAPACITY")/1000) : null,
     slip: (()=>{ const k=["w_fl","w_fr","w_rl","w_rr"]; if (!k.every(x=>vals[x]!=null && valT[x] && Date.now()-valT[x]<2500)) return null; return (vals.w_rl+vals.w_rr-vals.w_fl-vals.w_fr)/2; })(),
     inst: n(vals.inst), cons60: n(vals.cons60), grade: n(gradeNow()), jt: journalNow(), batT: n(batTemp()), socAny: n(vals.soc ?? aaosSoc()), cab: n(aaos("HVAC_TEMPERATURE_CURRENT")), cabSet: n(aaos("HVAC_TEMPERATURE_SET")),
     yaw: geo.yaw!=null && Date.now()-geo.yawT<2500 ? geo.yaw : null,
