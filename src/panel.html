@@ -637,6 +637,7 @@ const srcVal = (s, b, signed) => { const st=+s.start||0, ln=Math.min(4, Math.max
   let v=0; for (let i=0;i<ln;i++) v=v*256+(b[st+i]??0);
   if (signed && v >= 2**(8*ln-1)) v -= 2**(8*ln); return v*(+s.scale||1) + (+s.offset||0); };
 function brakeAvg(){ const bk=[vals.brk0,vals.brk1,vals.brk2,vals.brk3].filter(x=>x!=null && isFinite(x)); vals.brake = bk.length ? bk.reduce((a,b)=>a+b,0)/bk.length : null; }
+const slowQ = new Map();   // Sürüş/Performans modunda sırayla okunan yavaş ünite grupları
 async function loopBody(){
   while (running && chW){
     cycle++; const fast = pcfg.interval < 1000;
@@ -665,12 +666,23 @@ async function loopBody(){
     }
     // 2) Oku ve uygula
     const readG = async g => { const res = await readEcu(g.tx, g.rx, g.items.map(i=>i.did)); for (const it of g.items){ const b=res[it.did]; if (b) it.apply(b); } };
-    const all=[...groups.values()], hot=all.filter(g=>g.t==="h"), rest=all.filter(g=>g.t==="w").concat(all.filter(g=>g.t==="s"));
-    // Gaz/fren tüm turu beklemesin: her gruptan önce sıcak üniteler yeniden okunur ve ekran güncellenir
+    const all=[...groups.values()], hot=all.filter(g=>g.t==="h"), warm=all.filter(g=>g.t==="w");
+    let rest;
+    if (FS){
+      // Sürüş/Performans ekranı açıkken: tur = ekranın değerleri (sıcak + ılık) + en çok BİR yavaş ünite grubu.
+      // Yavaş gruplar kuyrukta birikir (aynı ünitenin istekleri birleşir) ve sırayla okunur; böylece ekrandaki
+      // güç/devir/tork gibi değerler tüm yavaş listeyi beklemez, tur ~2–3 kat kısalır.
+      for (const g of all.filter(g=>g.t==="s")){ const k=g.tx+"/"+g.rx, q=slowQ.get(k);
+        if (!q) slowQ.set(k, {tx:g.tx, rx:g.rx, t:"s", items:g.items.slice()});
+        else for (const it of g.items) if (!q.items.some(x=>x.did===it.did)) q.items.push(it); }
+      rest = warm.slice();
+      const first = slowQ.keys().next(); if (!first.done){ rest.push(slowQ.get(first.value)); slowQ.delete(first.value); }
+    } else { slowQ.clear(); rest = warm.concat(all.filter(g=>g.t==="s")); }
+    // Gaz/fren tüm turu beklemesin: her gruptan önce sıcak üniteler yeniden okunur; ekran her gruptan sonra hemen çizilir
     for (const g of rest){
       if (!running) break;
       if (hot.length){ for (const h of hot){ if (running) await readG(h); } brakeAvg(); sample(true); }
-      if (running) await readG(g);
+      if (running){ await readG(g); if (FS && g.t==="w") sample(true); }
     }
     for (const h of hot){ if (running) await readG(h); }
     // 3) 12 V akü: adaptörün kendi ölçümü
@@ -694,8 +706,12 @@ const carIn = o => { const now=Date.now(); lastCarT=now; const ck=o.area ? o.nam
   const r = carRate[ck] || (carRate[ck]={n:0, t0:now, hz:null}); r.n++; if (now-r.t0>=3000){ r.hz=r.n*1000/(now-r.t0); r.n=0; r.t0=now; }
   if (o.name==="PERF_VEHICLE_SPEED" && typeof o.value==="number"){ const t=o.ts||now;
     if (!spdRing.length || t>spdRing.at(-1).t){ spdRing.push({t, v:Math.abs(o.value)*3.6}); while (spdRing.length && t-spdRing[0].t>3000) spdRing.shift(); } } };
-window.__car = o => { carIn(o); if (!running) render(); };
-window.__carB = a => { for (const o of a) carIn(o); if (!running) render(); };
+// OBD çalışırken de aracın hızlı değerleri (güç, hız: saniyede onlarca) Sürüş ekranını beklemeden güncellesin (en çok ~7/sn)
+let carDrawT=0;
+const carDraw = () => { if (!running){ render(); return; } const n=Date.now(); if (n-carDrawT<150) return; carDrawT=n;
+  if (driveMode || perfMode){ try{ sample(false); HOST && window.parent.ex30OnSample && window.parent.ex30OnSample(); }catch{} } };
+window.__car = o => { carIn(o); carDraw(); };
+window.__carB = a => { for (const o of a) carIn(o); carDraw(); };
 window.ex30SpdRing = () => spdRing;
 window.ex30CarRate = () => carRate;
 window.__carStatus = t => { const el=document.getElementById("aaosStatus"); if (el) el.textContent = t; };
