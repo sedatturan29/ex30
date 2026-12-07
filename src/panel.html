@@ -782,7 +782,7 @@ function summarizeAcc(a, endT){
   return {tur:tripName(a), baslangic:localStamp(a.start).slice(0,16), bitis:localStamp(endT).slice(0,16), sure_dk:Math.round((endT-a.start)/60000), surus_dk:Math.round((a.movingMsCar>60e3?a.movingMsCar:a.movingMs)/60000),
     km_arac:r1(a.kmCar), km_gps:r1(a.km), km_sayac:(a.odoStart!=null&&a.odoEnd!=null)?a.odoEnd-a.odoStart:null,
     harcanan_kWh:r2(a.eOut), rejen_kWh:r2(a.eIn), tuketim_kWh100:km>0.5?r1(net/km*100):null, ort_hiz_kmsa:r1(tripAvgSpeed(a)),
-    irtifa_bas_m:r0(a.altStart), irtifa_bit_m:r0(a.altEnd), tirmanis_m:r0(a.up), inis_m:r0(a.down),
+    irtifa_bas_m:r0(a.altStart), irtifa_bit_m:r0(a.altEnd), tirmanis_m:r0(a.up), inis_m:r0(a.down), irtifa_profil: a.prof && a.prof.length>=3 ? a.prof : undefined,
     sarj_bas:r1(a.socStart), sarj_bit:r1(a.socEnd),
     bat_bas_C:r1(st("avg").f), bat_bit_C:r1(st("avg").l), bat_min_C:r1(st("avg").min), bat_maks_C:r1(st("avg").max), bat_ort_C:r1(avg("avg")), hucre_maks_C:r1(st("max").max),
     sogutma_bas_C:r0(st("cin").f), sogutma_bit_C:r0(st("cin").l), sogutma_min_C:r0(st("cin").min), sogutma_maks_C:r0(st("cin").max),
@@ -981,6 +981,9 @@ function onGeo(p){
         a.altEnd=c.altitude; if (a.altRef==null) a.altRef=c.altitude;
         const dAlt=c.altitude-a.altRef;
         if (dAlt>=ALT_STEP){ a.up+=dAlt; a.altRef=c.altitude; } else if (dAlt<=-ALT_STEP){ a.down+=-dAlt; a.altRef=c.altitude; }
+        // Yükseklik profili (yolculuk ayrıntısında çizilir): her ~200 m'de bir nokta, en çok 300 (dolunca seyreltilir)
+        const kmNow = a.kmCar>0.05 ? a.kmCar : a.km; a.prof = a.prof || [];
+        if (!a.prof.length || kmNow - a.prof.at(-1)[0] >= 0.2){ a.prof.push([+kmNow.toFixed(2), Math.round(c.altitude)]); if (a.prof.length>300) a.prof = a.prof.filter((_,i)=>i%2===0); }
       }
     }
     if (c.accuracy<=40) geo.last=pt;
