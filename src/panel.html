@@ -1676,6 +1676,7 @@ function tgOnTrip(h, a, endT){
   if (TG.sum) tgEnqueue({kind:"sum", text:tgTripText(h)});
   if (TG.csv) tgEnqueue({kind:"csv", start:a.start, end:endT, caption:`${h.baslangic.slice(0,16)} yolculuk kaydı (${tgDevice()})`});
 }
+window.ex30TgState = () => ({token:!!TG.token, chat:!!TG.chat, bot:TG.bot||"", chatName:TG.chatName||"", q:tgQ.length, last:TG.last||null, err:TG.err||""});
 function tgRender(){
   const el=$("tgInfo"); if (!el) return;
   $("tgSum").checked=!!TG.sum; $("tgCsv").checked=!!TG.csv;

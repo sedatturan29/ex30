@@ -184,6 +184,15 @@
   .leds{display:inline-flex;gap:10px;align-items:center;margin:0 4px}
   /* EX30 Sürüş (orta ekran / Android Auto ayna sayfası): bağlantı ışıkları, adlar yerine simge */
   .dv-leds{display:none}
+  /* Bağlantı sayfası: kompakt (kaydırmadan sığsın) */
+  #tab-conn .card{padding:10px 14px;margin-top:8px} #tab-conn .card h2{font-size:15px;margin:0 0 6px}
+  #tab-conn .cn-row{gap:8px;align-items:stretch} #tab-conn .cn-row .bigbtn{flex:1;margin:0;padding:12px} #tab-conn .cn-row .sec{white-space:nowrap}
+  #tab-conn .cn-help summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:6px}
+  #tab-conn .cn-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px;margin-top:8px}
+  #tab-conn .cn-steps > *{border:0!important;padding:3px 0!important;margin:0!important;font-size:12.5px}
+  #tab-conn .lv-card .lv-q{margin:0}
+  #tab-conn details > summary b{font-size:15px}
+  @media (max-width:520px){ #tab-conn .cn-steps{grid-template-columns:repeat(2,minmax(0,1fr))} }
   .dv-alert{position:fixed;left:50%;top:calc(var(--aa-t,0px) + 12px);transform:translateX(-50%);z-index:60;padding:10px 18px;border-radius:12px;background:#B23A2E;color:#fff;font-weight:700;font-size:min(3.2vmin,22px);opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
   .dv-alert.show{opacity:1}
   /* Araç ekranının menü düğmeleri gibi: dokununca sağ üstte, düğmelerin solunda belirir, 6 sn sonra kaybolur */
@@ -510,16 +519,20 @@
       <div class="row" style="margin-top:10px"><button id="acToggle" class="sec"></button></div>
       <p class="note" id="acNote"></p>
     </div>
-    <div class="card">
-      <h2>1. Telefon ve tarayıcı kontrolü</h2>
+    <div class="card" id="envCard">
+      <h2>Telefon ve tarayıcı</h2>
+      <div id="envOk" class="note" style="display:none;margin:0"></div>
       <div id="envChecks"></div>
     </div>
     <div class="card">
-      <h2>2. Adaptöre bağlan</h2>
-      <p class="note" style="margin:0 0 10px">Aracı açın (ekran açık olsun) ve Car Scanner'ı kapatın. Adaptörünüz listede <b>IOS-Vlink</b> (Bluetooth LE) ya da <b>Android-Vlink</b> (klasik Bluetooth) olarak görünür. <span id="cnHint"></span></p>
-      <button id="cnFind" class="bigbtn">OBD adaptörünü ara ve bağlan</button>
-      <div class="row" style="margin-top:8px"><button class="sec" id="cnAll">Listede yoksa: tüm cihazları göster</button></div>
-      <div id="stepChecks" style="margin-top:10px"></div>
+      <h2>Adaptöre bağlan</h2>
+      <div class="row cn-row"><button id="cnFind" class="bigbtn">OBD adaptörünü ara ve bağlan</button><button class="sec" id="cnAll">Tüm cihazlar</button></div>
+      <details class="cn-help"><summary>Nasıl?</summary><p class="note" style="margin:6px 0 0">Aracı açın (ekran açık olsun) ve Car Scanner'ı kapatın. Adaptörünüz listede <b>IOS-Vlink</b> (Bluetooth LE) ya da <b>Android-Vlink</b> (klasik Bluetooth) olarak görünür; listede yoksa "Tüm cihazlar". <span id="cnHint"></span></p></details>
+      <div id="stepChecks" class="cn-steps"></div>
+    </div>
+    <div class="card" id="tgCard">
+      <h2>Telegram</h2>
+      <div class="row" style="align-items:center;gap:8px"><span id="tgConnState" class="note" style="margin:0;flex:1"></span><button class="sec mini" id="tgConnSet">Ayarlar</button></div>
     </div>
     <div class="card" id="lkCard" style="display:none">
       <h2>Telefon ve orta ekran</h2>
@@ -528,12 +541,11 @@
       <p class="note" id="lkProg" style="display:none;color:var(--warn)"></p>
       <p class="note" id="lkLast"></p>
     </div>
-    <div class="card" id="rpCard">
-      <h2>Test modu: kaydı tekrar oynat</h2>
+    <div class="card" id="rpCard"><details><summary><b>Test modu: kaydı tekrar oynat</b></summary>
       <p class="note" style="margin-top:0">İndirdiğin bir EX30 Reader kaydını (CSV) seç; Sürüş, Panel, Performans, Yolculuklar ve Şarj ekranları o anki gibi çalışır. Test sırasında hiçbir şey kaydedilmez ve Telegram'a gönderilmez; çıkınca uygulama kaldığı yerden devam eder.</p>
       <label class="filebtn">Kayıt dosyası seç<input type="file" id="rpFile" accept=".csv,text/csv,text/plain"></label>
       <p class="note" id="rpMsg"></p>
-    </div>
+    </details></div>
     <div class="card" id="autoCard" style="display:none">
       <h2>Arabaya binince otomatik başlat</h2>
       <p class="note" style="margin:0 0 10px">Açıksa araç açılıp adaptör uyanınca telefon kendiliğinden bağlanır ve kayda başlar; uygulamayı açmanız gerekmez. Araç kapanınca bağlantı kendiliğinden biter. Önce yukarıdan bir kez <b>IOS-Vlink</b> ile bağlanın, sonra araç açıkken bu düğmeye basın.</p>
@@ -555,9 +567,7 @@
 
     </div>
     <div class="card">
-      <h2>Sorun mu var?</h2>
-      <p class="note" style="margin-top:0">Bu ekrandaki tüm kontrolleri ve kaydı panoya kopyalar ya da Telegram'a dosya olarak gönderir (konum, kilometre ve cihaz adresleri çıkarılır).</p>
-      <div class="row" style="margin-top:8px"><button class="sec" id="cnCopy">Hata raporunu kopyala</button><button class="sec" id="cnTg">Telegram'a gönder</button></div>
+      <div class="row" style="align-items:center;gap:8px"><b style="flex:1">Sorun mu var? Hata raporu</b><button class="sec mini" id="cnCopy">Kopyala</button><button class="sec mini" id="cnTg">Telegram'a gönder</button></div>
       <p class="note" id="cnTgInfo" style="margin-top:6px"></p>
     </div>
   </section>
@@ -987,6 +997,15 @@ const stepState = {};
 function setStep(id, st, detail=""){ stepState[id]={st,detail}; renderSteps(); }
 function chkRow(st, title, detail){ const ic={ok:"✓",bad:"✕",warn:"!",run:"…"}[st]||"·";
   return `<div class="chk ${st||""}"><span class="ic">${ic}</span><div><div class="t">${title}</div>${detail?`<div class="d">${detail}</div>`:""}</div></div>`; }
+// Hepsi uygunsa tek satır; sorun varsa ayrıntılar
+function envDraw(res){ const ok = res.every(r=>r[0]==="ok"); $("envChecks").innerHTML = ok ? "" : res.map(r=>chkRow(...r)).join("");
+  $("envOk").style.display = ok ? "" : "none"; $("envOk").textContent = "✓ "+res.map(r=>r[1]).join(" · "); }
+function tgConnDraw(){ const el=$("tgConnState"); if (!el) return; let t=null; try{ t = panelWin && panelWin.ex30TgState ? panelWin.ex30TgState() : null; }catch{}
+  if (!t){ el.textContent="–"; return; }
+  el.innerHTML = !t.token ? `<span style="color:var(--muted)">● Bağlı değil</span> — Ayarlar'dan bot anahtarını girin`
+    : !t.chat ? `<span style="color:var(--warn)">● Sohbet bulunamadı</span> — botunuza bir mesaj yazıp Ayarlar'da Bağla'ya basın`
+    : `<span style="color:var(--ok)">● Bağlı</span> @${t.bot} → ${t.chatName}` + (t.q?` · <span style="color:var(--warn)">${t.q} mesaj bekliyor</span>`:"") + (t.last?` · son ${new Date(t.last).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}`:"") + (t.err?` · <span style="color:var(--hot)">${t.err}</span>`:""); }
+setInterval(tgConnDraw, 3000); setTimeout(tgConnDraw, 1500);
 function renderSteps(){ $("stepChecks").innerHTML = STEPS.map(([id,t])=>{ const x=stepState[id]; return chkRow(x?.st, t, x?.detail); }).join(""); }
 let envResult = [];
 async function checkEnv(){
@@ -998,7 +1017,7 @@ async function checkEnv(){
     res.push(["ok","Uygulama: EX30 Reader (Android)","Bluetooth uygulamanın kendisi üzerinden kullanılıyor"]);
     let avail=null; try{ avail = await navigator.bluetooth.getAvailability(); }catch{}
     res.push(avail===false ? ["bad","Bluetooth kapalı","Telefonun Bluetooth'unu açın, sonra bu sayfayı aşağı çekmeden 'OBD adaptörünü ara'ya basın."] : ["ok","Bluetooth açık",""]);
-    envResult = res; $("envChecks").innerHTML = res.map(r=>chkRow(...r)).join("");
+    envResult = res; envDraw(res);
     $("cnFind").disabled = $("cnAll").disabled = false;
     return;
   }
@@ -1021,7 +1040,7 @@ async function checkEnv(){
       : ["ok","Web Bluetooth hazır", avail===null ? "Bluetooth durumu okunamadı; bağlanmayı deneyin." : ""]);
   }
   envResult = res;
-  $("envChecks").innerHTML = res.map(r=>chkRow(...r)).join("");
+  envDraw(res);
   const blocked = !("bluetooth" in navigator);
   $("cnFind").disabled = $("cnAll").disabled = blocked;
 }
@@ -3701,6 +3720,7 @@ const errReport = () => ["EX30 Reader hata raporu "+new Date().toISOString(),
   ...envResult.map(r=>`[${r[0]}] ${r[1]}${r[2]?" - "+r[2]:""}`), "",
   ...STEPS.map(([id,t])=>`[${stepState[id]?.st||"-"}] ${t}${stepState[id]?.detail?" - "+stepState[id].detail:""}`), "", $("log").textContent].join("\n");
 $("cnCopy").onclick = () => copyText(errReport(), "Hata raporu");
+$("tgConnSet").onclick = () => { try{ $("btnSet").click(); }catch{} };
 // Telegram'a: konum, kilometre, şasi no ve Bluetooth adresleri ayıklanır (Telegram gizlilik kuralı)
 const tgScrub = t => t.split("\n").filter(l=>!/enlem|boylam|konum|km[_ ]sayac|odometer|kilometre sayac|\bVIN\b|şasi no/i.test(l))
   .map(l=>l.replace(/\b[0-9A-F]{2}(:[0-9A-F]{2}){5}\b/gi,"XX:XX:XX:XX:XX:XX")).join("\n");
@@ -5647,6 +5667,7 @@ function tgOnTrip(h, a, endT){
   if (TG.sum) tgEnqueue({kind:"sum", text:tgTripText(h)});
   if (TG.csv) tgEnqueue({kind:"csv", start:a.start, end:endT, caption:`${h.baslangic.slice(0,16)} yolculuk kaydı (${tgDevice()})`});
 }
+window.ex30TgState = () => ({token:!!TG.token, chat:!!TG.chat, bot:TG.bot||"", chatName:TG.chatName||"", q:tgQ.length, last:TG.last||null, err:TG.err||""});
 function tgRender(){
   const el=$("tgInfo"); if (!el) return;
   $("tgSum").checked=!!TG.sum; $("tgCsv").checked=!!TG.csv;
