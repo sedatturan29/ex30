@@ -13,7 +13,8 @@ import android.content.pm.PackageManager;
 public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
-        if (!Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) return;
+        String a = i.getAction();
+        if (!Intent.ACTION_BOOT_COMPLETED.equals(a) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) return;
         if (!c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) return;
         try { WebHost.onBoot(c.getApplicationContext()); } catch (Throwable ignored) { }
     }

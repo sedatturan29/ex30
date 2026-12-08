@@ -16,15 +16,18 @@
     <application>
         <service android:name=".EX30MediaService" tools:node="remove" />
         <!-- Tam ekran (kendi tasarımımız): yalnızca park halinde -->
-        <activity android:name=".MainActivity" android:label="EX30 Reader">
+        <!-- Uygulama listesinde tek simge: EX30 Reader simgesi sürüş ekranını açar; tam uygulamaya sürüş ekranının
+             menüsündeki "Tam uygulama" ile geçilir. Son kullanılanlarda da görünmez (sürüşte açılamayan pencere gelmesin). -->
+        <activity android:name=".MainActivity" android:label="EX30 Reader" android:excludeFromRecents="true">
             <meta-data android:name="distractionOptimized" tools:node="remove" />
+            <intent-filter tools:node="removeAll" />
         </activity>
 
         <!-- Şablonlu sürüş ekranı: sürüşte de açık kalır -->
         <activity
             android:name="androidx.car.app.activity.CarAppActivity"
             android:exported="true"
-            android:label="EX30 Sürüş"
+            android:label="EX30 Reader"
             android:launchMode="singleTask"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
             <intent-filter>
@@ -48,6 +51,8 @@
             android:directBootAware="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <!-- Güncellemeden sonra da kendiliğinden başla (elle açmak gerekmesin) -->
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
     </application>
