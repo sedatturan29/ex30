@@ -248,12 +248,20 @@
   .nom-rows span i{font-style:normal;color:var(--mut);font-size:14px;margin-left:6px}
   .nom-rows .big{font-size:28px;font-weight:600}
   .nom-rows .short{color:var(--warn)} .nom-rows .good{color:var(--ok)}
-  body.mirror #tab-charge.act{grid-template-rows:minmax(0,1fr) auto}
+  body.mirror #tab-charge.act{grid-template-rows:minmax(0,1fr) auto auto}
   body.mirror #tab-charge .grid{grid-column:1;grid-row:1}
-  body.mirror #nomCard{grid-column:1;grid-row:2;margin:1px 0 0 0 !important;padding:10px 14px}
+  /* Araç tarafı ve "kaçta bitirmeliyim" kutuları: ana kutuların altında ayrı satırda, küçük (üst üste binmesin) */
+  body.mirror #tab-charge #chgCarGrid{grid-row:2;grid-template-columns:repeat(4,minmax(0,1fr))}
+  body.mirror #tab-charge #chgCarGrid:empty{display:none}
+  body.mirror #tab-charge #chgCarGrid .tile{padding:6px 10px}
+  body.mirror #tab-charge #chgCarGrid .tile .v{font-size:clamp(16px,3.4vh,30px)}
+  body.mirror #tab-charge #chgCarGrid .tile .r{display:none}
+  body.mirror #tab-charge #chgCarGrid .tile .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.mirror #tab-charge #chgCarGrid .tile .k{font-size:12px}
+  body.mirror #nomCard{grid-column:1;grid-row:3;margin:1px 0 0 0 !important;padding:10px 14px}
   body.mirror #nomCard h2{display:none} body.mirror #nomNote{display:none}
   body.mirror .nom-rows{gap:2px 12px} body.mirror .nom-rows .big{font-size:clamp(20px,4.6vh,40px)}
-  body.mirror #chgChartCard{grid-column:2;grid-row:1 / span 2}
+  body.mirror #chgChartCard{grid-column:2;grid-row:1 / span 3}
   #chgMirrorEmpty{display:none}
   body.mirror .bar, body.mirror #tabs, body.mirror #log, body.mirror #pfReset{display:none !important}
   body.mirror main, body.mirror .wrap{padding-top:0 !important}
@@ -2129,15 +2137,28 @@ function chart(cv, o){
   g.strokeStyle="#252b35";
   for (let i=0;i<=4;i++){
     const yy=T+(H-T-B)*i/4; g.beginPath(); g.moveTo(L,yy); g.lineTo(W-R,yy); g.stroke();
-    if (rng[0]){ const v=rng[0][1]-(rng[0][1]-rng[0][0])*i/4; g.fillStyle="#8a94a6"; g.fillText(o.yFmt?.[0]?o.yFmt[0](v):v.toFixed(0), 2, yy+4); }
+    if (rng[0] && !o.yTicks0){ const v=rng[0][1]-(rng[0][1]-rng[0][0])*i/4; g.fillStyle="#8a94a6"; g.fillText(o.yFmt?.[0]?o.yFmt[0](v):v.toFixed(0), 2, yy+4); }
     if (rng[1]){ const v=rng[1][1]-(rng[1][1]-rng[1][0])*i/4; const tx=o.yFmt?.[1]?o.yFmt[1](v):v.toFixed(0); g.fillStyle="#8a94a6"; g.fillText(tx, W-R+4, yy+4); }
   }
   g.fillStyle="#8a94a6";
   for (let i=0;i<=4;i++){ const x=o.xMin+(o.xMax-o.xMin)*i/4, tx=o.xFmt(x), w=g.measureText(tx).width; g.fillText(tx, Math.min(Math.max(X(x)-w/2, 0), W-w), H-4); }
+  // Sol eksende özel işaretler (ör. nominal eğrinin basamakları): çakışan etiketler atlanır, çizgi işareti hep konur
+  if (o.yTicks0 && rng[0]){ let lastY=-99; g.fillStyle="#8a94a6";
+    for (const v of [...o.yTicks0].sort((a,b)=>b-a)){ const yy=Y(v,0); if (yy<T-2 || yy>H-B+2) continue;
+      g.strokeStyle="#8E999F"; g.beginPath(); g.moveTo(L-4,yy); g.lineTo(L,yy); g.stroke();
+      if (yy-lastY>=11){ const tx=String(Math.round(v)), w=g.measureText(tx).width; g.fillText(tx, L-6-w, yy+4); lastY=yy; } } }
+  const tags=[];
   for (const s of o.series){ const ax=s.axis||0; if (!rng[ax]) continue;
+    if (s.tag){ const lp=[...s.pts].reverse().find(([x,y])=>y!=null && x>=o.xMin && x<=o.xMax); if (lp) tags.push({ax, c:s.color, x:X(lp[0]), y:Y(lp[1],ax), t:s.tag(lp[1])}); }
     g.strokeStyle=s.color; g.lineWidth=s.dash?1.6:2.2; g.setLineDash(s.dash||[]); g.beginPath(); let on=false;
     for (const [x,y] of s.pts){ if (y==null || x<o.xMin || x>o.xMax){ on=false; continue; } const px=X(x), py=Y(y,ax); on?g.lineTo(px,py):g.moveTo(px,py); on=true; }
     g.stroke(); g.setLineDash([]); }
+  // Çizgilerin son değeri, kendi ekseninde hizalı renkli etiket (noktadan eksene ince kesikli kılavuz)
+  g.font="bold 11px system-ui";
+  for (const t of tags){ const left=t.ax===0, ax=left?L:W-R, w=g.measureText(t.t).width+8, y=Math.max(T+7,Math.min(H-B-7,t.y));
+    g.strokeStyle=t.c; g.globalAlpha=.55; g.setLineDash([2,3]); g.beginPath(); g.moveTo(t.x,t.y); g.lineTo(ax,t.y); g.stroke(); g.setLineDash([]); g.globalAlpha=1;
+    const bx=left?Math.max(0,ax-w):Math.min(W-w,ax); g.fillStyle=t.c; g.fillRect(bx,y-8,w,16); g.fillStyle="#0b0f13"; g.fillText(t.t,bx+4,y+4); }
+  g.font="11px system-ui";
 }
 const C = {hot:"#ff7a45", warn:"#f5c04a", acc:"#4ea1ff", ok:"#3ccf8e"};
 
@@ -2213,9 +2234,9 @@ function chargeChart(ss){
   // Eksenler sabit: %0–100 ve 0–160 kW, nominal eğri her zaman tam görünür; şarj bu çerçevede çizilir
   const lo=0, hi=100;
   chart($("cvCharge"), {xMin:lo, xMax:hi, xFmt:x=>"%"+x.toFixed(0), zero:[true], minSpan:[10,4],
-    yFmt:[v=>v.toFixed(0), v=>v.toFixed(0)+"°"],
+    yFmt:[v=>v.toFixed(0), v=>v.toFixed(0)+"°"], yTicks0:[0, ...NOM_CURVE.map(x=>x[1])],
     series:[{color:"#8E999F", dash:[6,5], pts:(()=>{ const o=[]; for (let x=0; x<=100; x+=0.5){ let k=null; for (const [lim,kw] of NOM_CURVE) if (x<=lim){ k=kw; break; } o.push([x, x<10?null:k]); } return o; })()},
-      {color:C.ok, pts:pts.map(x=>[x.soc, x.P==null?null:-x.P])}, {color:C.hot, axis:1, pts:pts.map(x=>[x.soc, x.avg])}]});
+      {color:C.ok, tag:v=>Math.round(v)+" kW", pts:pts.map(x=>[x.soc, x.P==null?null:-x.P])}, {color:C.hot, axis:1, tag:v=>v.toFixed(1).replace(".",",")+"°", pts:pts.map(x=>[x.soc, x.avg])}]});
 }
 // ---- Nominal şarj eğrisi (EX30 Extended Range 69 kWh, evkx.net ölçümü; %58 üstü 10–80 % = 29,5 dk'ya uyacak şekilde tahmini) ----
 const NOM_CURVE = [[33,157],[38,143],[41,136],[43,129],[47,115],[52,100],[57,87],[62,75],[67,65],[72,55],[77,47],[80,42],[90,30],[100,12]];
@@ -2320,7 +2341,7 @@ function chgEta(s0, s1, pin, cap){ if (s0==null || !(pin>1) || s1<=s0) return nu
 function chgEtaTiles(soc, pin, cap){
   if (!active.charge || soc==null || !(pin>1)) return "";
   let lim=null; try{ const cc=panelWin&&panelWin.ex30CarCharge?panelWin.ex30CarCharge():null; lim=cc&&cc.lim; }catch{}
-  const tg=[80,90,100].filter(x=>x>soc+0.5), out=tg.map(x=>{ const ms=chgEta(soc,x,pin,cap||64); return batTile(`%${x}'a kalan`, ms!=null?dur(ms):null, "", x===80?"bundan sonra güç belirgin düşer":x===lim?"aracın hedefi":""); });
+  const tg=[80,90,100].filter(x=>x>soc+0.5), out=tg.map(x=>{ const ms=chgEta(soc,x,pin,cap||64); return batTile(`%${x}'${x===90?"a":"e"} kalan`, ms!=null?dur(ms):null, "", x===80?"bundan sonra güç belirgin düşer":x===lim?"aracın hedefi":""); });
   const a=chgEta(Math.max(soc,80),100,pin,cap||64), b=chgEta(soc,Math.max(soc,80),pin,cap||64);
   if (a!=null && soc<80) out.push(batTile("Öneri", "%80'de kes", "", `%80'e ${dur(b)}; son %20 için ${dur(a)} daha gerekir`));
   return out.join(""); }
@@ -3543,7 +3564,7 @@ const dvKwh = s => { const k = s.kwhLeft ?? (s.socAny!=null && (s.kwhCap ?? cfg.
 const DV_TEMPS = [["avg","Batarya"],["cin","Soğutma suyu"],["motor","Motor"],["max","En sıcak hücre"],["cout","Güç devresi"],["cab","Kabin"],["out","Dış"]];
 const DV_RATE = [["avg","Batarya",1.2],["motor","Motor",3]];   // [anahtar, ad, tam sapma °C/dk]
 // Isınma/soğuma: gösterge yerine renkli değer kutucukları (ısınma kırmızıya, soğuma maviye; renk tam sapmada doyar)
-const DV_RATE_T = [["avg","Batarya °C/dk",1.2],["motor","Motor °C/dk",3],["cin","Su °C/dk",3]];
+const DV_RATE_T = [["avg","Batarya",1.2],["motor","Motor",3],["cin","Soğutma suyu",3]];
 const dvGauge = (k,l) => `<div class="dv-g" id="dvg-${k}"><svg viewBox="-60 -56 120 66" aria-hidden="true"><path class="bg" d="M-48 0 A48 48 0 0 1 48 0"/><path class="fg" d=""/><line class="nd" x1="0" y1="0" x2="0" y2="-40"/><circle r="4"/></svg><b>–</b><span>${l} °C/dk</span></div>`;
 const DV_TROW = `<div class="dv-temps" id="dvTemps">${DV_TEMPS.map(([k,l])=>`<div class="tt" id="dvt-${k}"><b>–</b><span>${l}</span></div>`).join("")}${DV_RATE_T.map(([k,l])=>`<div class="tt" id="dvr-${k}"><b>–</b><span>${l}</span></div>`).join("")}</div>`;
 const DV_PED = `<div class="dv-ped" id="dvPed"><div class="dv-pv brk"><i>Fren</i><b id="dvBrkPct" class="off">–</b></div><div class="dv-rib dv-prib" id="dvPedRib" title="Fren %100 … 0 … %100 Gaz"><div class="f b"></div><div class="f g"></div><div class="z" style="left:50%"></div></div><div class="dv-pv gas"><b id="dvGasPct" class="off">–</b><i>Gaz</i></div></div>`;
@@ -3660,9 +3681,17 @@ function dvTemps(s){
     if (k==="max") el.lastElementChild.textContent = s.tmin!=null ? `Hücre ${f1(s.tmin,0)}–${f1(s.max,0)}°` : "En sıcak hücre"; }
   const now=Date.now();
   if (now-rateT>=2000){ rateT=now; for (const k of [...DV_RATE.map(x=>x[0]), "cin"]){ const v = k==="avg" ? (s.avg ?? s.batT) : s[k]; if (v!=null){ rateRing[k].push([now,v]); while (rateRing[k].length && rateRing[k][0][0]<now-200000) rateRing[k].shift(); } } }
-  for (const [k,,full] of DV_RATE_T){ const r=rateOf(k), el=$("dvr-"+k); if (!el) continue; const b=el.querySelector("b");
-    b.textContent = r==null ? "–" : (r>0.005?"+":r<-0.005?"−":"")+f1(Math.abs(r), Math.abs(r)<10?2:0);
-    b.style.color = r==null ? "" : rateColor(Math.max(-1,Math.min(1,r/full))); }
+  // Kim kimi ısıtıyor/soğutuyor: batarya devresindeki su bataryadan sıcaksa ısıtır, soğuksa soğutur (2 °C'den az fark: etkisiz)
+  const bT = s.avg ?? s.batT, wT = s.cin, gap = bT!=null && wT!=null ? wT-bT : null;
+  const yon = r => r==null ? "" : r>=0.05 ? " ısınıyor" : r<=-0.05 ? " soğuyor" : " sabit";
+  for (const [k,l,full] of DV_RATE_T){ const r=rateOf(k), el=$("dvr-"+k); if (!el) continue; const b=el.querySelector("b");
+    b.textContent = r==null ? "–" : (r>0.005?"+":r<-0.005?"−":"")+f1(Math.abs(r), Math.abs(r)<10?2:0)+"°/dk";
+    b.style.color = r==null ? "" : rateColor(Math.max(-1,Math.min(1,r/full)));
+    let sub = l+yon(r);
+    if (k==="avg" && gap!=null && Math.abs(gap)>=2) sub += gap>0 ? ` · su ısıtıyor (${f1(wT,0)}°)` : ` · su soğutuyor (${f1(wT,0)}°)`;
+    if (k==="cin" && gap!=null && Math.abs(gap)>=2) sub += gap>0 ? " · bataryayı ısıtıyor" : " · bataryayı soğutuyor";
+    if (k==="motor" && r!=null && r>=0.05 && (s.kw??0)>15) sub += " · çekişten";
+    const sp=el.lastElementChild; if (sp.textContent!==sub) sp.textContent=sub; }
 }
 // Ekonomi LED'i: fark = anlık − yolculuk ortalaması (kWh/100 km). ±12'de tam genişlik.
 // Renk: ortalamanın 12 altı koyu yeşil → ortalama sarı → 12 üstü kırmızı; durunca söner.
@@ -3895,7 +3924,7 @@ if (location.hash==="#panel") setTimeout(()=>goTab("panel"), 0);
 // Ayna modu (Android Auto / orta ekran sürüş ekranı): sadece Panel ya da Performans, üst çubuk ve sekmeler gizli
 if (/mirror/.test(location.hash)){ document.body.classList.add("mirror"); const go=()=>goTab(/perf/.test(location.hash)?"perf":/panel/.test(location.hash)?"panel":/trip/.test(location.hash)?"trip":/charge/.test(location.hash)?"charge":/alper/.test(location.hash)?"alper":"drive"); if (document.readyState==="complete") go(); else window.addEventListener("load", go); }
 // Ayna durumu: panelin durumu + telefonda açık sekme + süren şarj (Android Auto'da Şarj ve "telefondaki ekran" için)
-const MIRROR_TABS = ["drive","panel","perf","trip","charge","bat","alper"];
+const MIRROR_TABS = ["drive","conn","panel","perf","trip","charge","bat","alper"];
 window.ex30MirrorState = () => { try{ ensurePanel(); const p = panelWin && panelWin.ex30MirrorState ? panelWin.ex30MirrorState() : null;
   const c = active.charge, last = hist[hist.length-1] || null;
   let chg = null;
@@ -4732,7 +4761,10 @@ window.__carStatus = t => { const el=document.getElementById("aaosStatus"); if (
 function aaosPower(){ const v=aaos("EV_BATTERY_INSTANTANEOUS_CHARGE_RATE"); return v==null ? null : v/1e6; }
 function aaosSpeed(){ const v = aaos("PERF_VEHICLE_SPEED") ?? aaos("PERF_VEHICLE_SPEED_DISPLAY"); return v==null ? null : Math.abs(v)*3.6; }
 function aaosTire(w){ const v = aaos("TIRE_PRESSURE@"+WHEEL_AREA[w]); return v==null ? null : v*0.1450377; }   // kPa → psi
-function carSpeed(){ const a = aaosSpeed(); if (a!=null) return {v:a, src:"Araç"}; if (defined("vspd") && vals.vspd!=null) return {v:vals.vspd, src:"Araç"}; return {v:null, src:"GPS"}; }
+// OBD hızı yalnızca tazeyse (5 sn): bağlantı yavaşlayınca son okunan hız kalıp ortalama hızı bozmasın
+function carSpeed(){ const a = aaosSpeed(); if (a!=null) return {v:a, src:"Araç"}; if (defined("vspd") && vals.vspd!=null && Date.now()-(valT.vspd||0)<5000) return {v:vals.vspd, src:"Araç"}; return {v:null, src:"GPS"}; }
+// Vites P ya da şarj: ortalama hıza (sürüş süresine) sayılmaz
+const inPark = () => (aaos("GEAR_SELECTION") ?? aaos("CURRENT_GEAR"))===4 || CHG.on;
 function renderAaos(){ const el=$("aaosList"); if (!el) return; const keys=Object.keys(carv).sort();
   el.textContent = keys.length ? keys.map(k=>k+" = "+(typeof carv[k]==="number" ? +carv[k].toFixed(3) : JSON.stringify(carv[k]))).join("\n") : "Henüz değer gelmedi"; }
 
@@ -4966,7 +4998,7 @@ function sample(fromLoop){
         a.eOut+=Math.max(Pm,0)*dth; if (!still) a.eIn+=Math.max(-Pm,0)*dth;
         if (!still && Pm>ECO_HI_KW) a.eHi=(a.eHi||0)+Pm*dth;   // eko puanı: sert hızlanma enerjisi
         if (still){ a.msStill=(a.msStill||0)+dth*3600e3; if (Pm>0) a.eStill=(a.eStill||0)+Pm*dth; } }   // dururken klima / yardımcı tüketim
-      if (vs!=null && lastS.vs!=null){ const vm=(vs+lastS.vs)/2, ms=dth*3600e3; a.kmCar += vm*dth; if (vm>3) a.movingMsCar += ms;
+      if (vs!=null && lastS.vs!=null){ const vm=(vs+lastS.vs)/2, ms=dth*3600e3; const pk=inPark(); if (!pk) a.kmCar += vm*dth; if (vm>3 && !pk) a.movingMsCar += ms;
         if (vm>ECO_FAST) a.msFast=(a.msFast||0)+ms; if (vm>140) a.ms140=(a.ms140||0)+ms; if (vm>80) a.msHw=(a.msHw||0)+ms;
         if (vs<3 && lastS.vs>=3) a.stops=(a.stops||0)+1;                       // dur-kalk
         if (vm>60){ a.osc=(a.osc||0)+Math.abs(vs-lastS.vs); a.kmCr=(a.kmCr||0)+vm*dth; } }   // seyir hızında dalgalanma (km/s değişimi / km)
@@ -5040,7 +5072,7 @@ function onGeo(p){
     if (c.accuracy<=60) for (const a of accs()){ const q=[+c.latitude.toFixed(3), +c.longitude.toFixed(3)]; if (!a.p0) a.p0=q; a.p1=q; }
     if (geo.last && c.accuracy<=40){
       const d=hav(geo.last,pt), dt=(pt.t-geo.last.t)/1000;
-      if (dt>0 && d/dt<70){ if (v==null) v=d/dt*3.6; for (const a of accs()){ if (d>=3) a.km += d/1000; if (v>3) a.movingMs += dt*1000; } }
+      if (dt>0 && d/dt<70){ if (v==null) v=d/dt*3.6; for (const a of accs()){ if (inPark()) continue; if (d>=3) a.km += d/1000; if (v>3) a.movingMs += dt*1000; } }
     }
     if (c.altitude!=null && isFinite(c.altitude) && (c.altitudeAccuracy==null || c.altitudeAccuracy<=25) && c.accuracy<=40){
       geo.alt=c.altitude; geo.altT=Date.now();

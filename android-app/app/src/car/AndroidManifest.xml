@@ -18,7 +18,8 @@
         <!-- Tam ekran (kendi tasarımımız): yalnızca park halinde -->
         <!-- Uygulama listesinde tek simge: EX30 Reader simgesi sürüş ekranını açar; tam uygulamaya sürüş ekranının
              menüsündeki "Tam uygulama" ile geçilir. Son kullanılanlarda da görünmez (sürüşte açılamayan pencere gelmesin). -->
-        <activity android:name=".MainActivity" android:label="EX30 Reader" android:excludeFromRecents="true">
+        <activity android:name=".MainActivity" android:label="EX30 Reader" android:excludeFromRecents="true"
+            android:taskAffinity="com.ex30.batarya.tam">
             <meta-data android:name="distractionOptimized" tools:node="remove" />
             <intent-filter tools:node="removeAll" />
         </activity>

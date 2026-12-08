@@ -729,7 +729,10 @@ window.__carStatus = t => { const el=document.getElementById("aaosStatus"); if (
 function aaosPower(){ const v=aaos("EV_BATTERY_INSTANTANEOUS_CHARGE_RATE"); return v==null ? null : v/1e6; }
 function aaosSpeed(){ const v = aaos("PERF_VEHICLE_SPEED") ?? aaos("PERF_VEHICLE_SPEED_DISPLAY"); return v==null ? null : Math.abs(v)*3.6; }
 function aaosTire(w){ const v = aaos("TIRE_PRESSURE@"+WHEEL_AREA[w]); return v==null ? null : v*0.1450377; }   // kPa → psi
-function carSpeed(){ const a = aaosSpeed(); if (a!=null) return {v:a, src:"Araç"}; if (defined("vspd") && vals.vspd!=null) return {v:vals.vspd, src:"Araç"}; return {v:null, src:"GPS"}; }
+// OBD hızı yalnızca tazeyse (5 sn): bağlantı yavaşlayınca son okunan hız kalıp ortalama hızı bozmasın
+function carSpeed(){ const a = aaosSpeed(); if (a!=null) return {v:a, src:"Araç"}; if (defined("vspd") && vals.vspd!=null && Date.now()-(valT.vspd||0)<5000) return {v:vals.vspd, src:"Araç"}; return {v:null, src:"GPS"}; }
+// Vites P ya da şarj: ortalama hıza (sürüş süresine) sayılmaz
+const inPark = () => (aaos("GEAR_SELECTION") ?? aaos("CURRENT_GEAR"))===4 || CHG.on;
 function renderAaos(){ const el=$("aaosList"); if (!el) return; const keys=Object.keys(carv).sort();
   el.textContent = keys.length ? keys.map(k=>k+" = "+(typeof carv[k]==="number" ? +carv[k].toFixed(3) : JSON.stringify(carv[k]))).join("\n") : "Henüz değer gelmedi"; }
 
@@ -963,7 +966,7 @@ function sample(fromLoop){
         a.eOut+=Math.max(Pm,0)*dth; if (!still) a.eIn+=Math.max(-Pm,0)*dth;
         if (!still && Pm>ECO_HI_KW) a.eHi=(a.eHi||0)+Pm*dth;   // eko puanı: sert hızlanma enerjisi
         if (still){ a.msStill=(a.msStill||0)+dth*3600e3; if (Pm>0) a.eStill=(a.eStill||0)+Pm*dth; } }   // dururken klima / yardımcı tüketim
-      if (vs!=null && lastS.vs!=null){ const vm=(vs+lastS.vs)/2, ms=dth*3600e3; a.kmCar += vm*dth; if (vm>3) a.movingMsCar += ms;
+      if (vs!=null && lastS.vs!=null){ const vm=(vs+lastS.vs)/2, ms=dth*3600e3; const pk=inPark(); if (!pk) a.kmCar += vm*dth; if (vm>3 && !pk) a.movingMsCar += ms;
         if (vm>ECO_FAST) a.msFast=(a.msFast||0)+ms; if (vm>140) a.ms140=(a.ms140||0)+ms; if (vm>80) a.msHw=(a.msHw||0)+ms;
         if (vs<3 && lastS.vs>=3) a.stops=(a.stops||0)+1;                       // dur-kalk
         if (vm>60){ a.osc=(a.osc||0)+Math.abs(vs-lastS.vs); a.kmCr=(a.kmCr||0)+vm*dth; } }   // seyir hızında dalgalanma (km/s değişimi / km)
@@ -1037,7 +1040,7 @@ function onGeo(p){
     if (c.accuracy<=60) for (const a of accs()){ const q=[+c.latitude.toFixed(3), +c.longitude.toFixed(3)]; if (!a.p0) a.p0=q; a.p1=q; }
     if (geo.last && c.accuracy<=40){
       const d=hav(geo.last,pt), dt=(pt.t-geo.last.t)/1000;
-      if (dt>0 && d/dt<70){ if (v==null) v=d/dt*3.6; for (const a of accs()){ if (d>=3) a.km += d/1000; if (v>3) a.movingMs += dt*1000; } }
+      if (dt>0 && d/dt<70){ if (v==null) v=d/dt*3.6; for (const a of accs()){ if (inPark()) continue; if (d>=3) a.km += d/1000; if (v>3) a.movingMs += dt*1000; } }
     }
     if (c.altitude!=null && isFinite(c.altitude) && (c.altitudeAccuracy==null || c.altitudeAccuracy<=25) && c.accuracy<=40){
       geo.alt=c.altitude; geo.altT=Date.now();

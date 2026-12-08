@@ -65,6 +65,12 @@ final class WebHost {
     static WebHost peek() { return inst; }
 
     /** Android Auto ekranı açıldı: ekran yoksa ekransız başlat ve bağlan. */
+    /** Olay kaydına bir satır (WebView varsa). */
+    static void jsLog(String m) {
+        final WebHost w = inst; if (w == null) return;
+        w.h.post(() -> w.web.evaluateJavascript("typeof log==='function'&&log(" + org.json.JSONObject.quote(m) + ")", null));
+    }
+
     static void onCarStart(Context c) {
         carSession = true;
         autoReq = true;

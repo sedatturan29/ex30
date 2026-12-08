@@ -310,6 +310,7 @@ public class DashScreen extends Screen {
             } catch (Throwable ignored) { }
             Row[] rows = {
                 row("Sürüş", "Güç, yolculuk, ekonomi çizgisi, sıcaklıklar", "drive"),
+                row("Bağlantı", "OBD, Telegram, bağlantı adımları", "conn"),
                 row("Performans", "Hız, kW, pedallar, G-metre", "perf"),
                 row("Alper", "Aracın kendi verileri, tüm değerler", "alper"),
                 row("Şarj", "Şarj gücü, şarj yüzdesi ve şarj eğrisi", "charge"),
@@ -321,12 +322,17 @@ public class DashScreen extends Screen {
             ItemList.Builder lb = new ItemList.Builder();
             // Orta ekran: tam EX30 Reader'a elle geçiş (ışıkta bağlantı sayfasına bakmak için); hızlanınca yine Sürüş'e geçilir
             if (getCarContext().getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)) {
-                lb.addItem(new Row.Builder().setTitle("Tam uygulama").addText("EX30 Reader: bağlantı, ayarlar, kayıtlar").setOnClickListener(() -> {
+                lb.addItem(new Row.Builder().setTitle("Tam uygulama").addText("Ayarlar, kayıtlar (Volvo yalnızca P'de açar)").setOnClickListener(() -> {
                     try {
                         android.content.Intent i = new android.content.Intent(getCarContext(), MainActivity.class);
-                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
                         getCarContext().startActivity(i);
-                    } catch (Throwable t) { android.util.Log.w("EX30Car", "tam uygulama açılamadı", t); }
+                        WebHost.jsLog("Sürüş menüsünden tam uygulama açıldı");
+                    } catch (Throwable t) {
+                        android.util.Log.w("EX30Car", "tam uygulama açılamadı", t);
+                        WebHost.jsLog("Tam uygulama açılamadı: " + t);
+                        androidx.car.app.CarToast.makeText(getCarContext(), "Tam uygulama açılamadı", androidx.car.app.CarToast.LENGTH_LONG).show();
+                    }
                 }).build());
                 lim--;
             }
