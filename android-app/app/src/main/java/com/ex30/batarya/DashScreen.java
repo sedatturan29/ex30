@@ -64,6 +64,20 @@ public class DashScreen extends Screen {
         }
     };
     private int n;
+    private float lastX, lastY;   // son dokunuş (kaydırma o noktadaki alana uygulanır)
+    private boolean ownPush;      // kendi menü/bağlantı ekranımız açıldı: sayfayı ayırma (beyaz parlama olmasın)
+
+    /** Sentetik dokunuş: sanal ekrandaki WebView'a (yüzey pikseli = sanal ekran pikseli). */
+    private static void tap(WebView w, float x, float y) {
+        int[] o = new int[2]; w.getLocationOnScreen(o);
+        float lx = x - o[0], ly = y - o[1];
+        long t = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent d = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, lx, ly, 0);
+        android.view.MotionEvent u = android.view.MotionEvent.obtain(t, t + 60, android.view.MotionEvent.ACTION_UP, lx, ly, 0);
+        d.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN); u.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+        w.dispatchTouchEvent(d); w.dispatchTouchEvent(u); d.recycle(); u.recycle();
+    }
+    void pushOwn(Screen s) { ownPush = true; getScreenManager().push(s); }
     private float gx, gy; private long gT; private boolean gSwiped;   // kaydırma hareketi
     private Boolean connOn;   // OBD bağlı mı (düğme rengi)
 
@@ -73,8 +87,14 @@ public class DashScreen extends Screen {
         @Override public void onVisibleAreaChanged(@NonNull Rect r) { h.post(() -> { visible = new Rect(r); applyInset(); }); }
         @Override public void onStableAreaChanged(@NonNull Rect r) { }
         // Ekrana dokununca (sistem menü düğmelerini gösterirken) bağlantı ışıkları da belirsin
+        // Canlı modda dokunuş sayfaya iletilir: düğmeler, sekmeler, ayarlar çalışır (tam uygulama da bu ekranda)
         @Override public void onClick(float x, float y) {
-            h.post(() -> { if (mirror != null) mirror.evaluateJavascript("window.ex30ShowLeds&&ex30ShowLeds()", null); });
+            h.post(() -> {
+                if (mirror == null) return;
+                lastX = x; lastY = y;
+                if (live) tap(mirror, x, y);
+                mirror.evaluateJavascript("window.ex30ShowLeds&&ex30ShowLeds()", null);
+            });
         }
         // Kaydırma: ekranın her yerinde. Yatay sürükleme genişliğin %15'ini geçince (hızlı fırlatma beklenmeden) sayfa değişir;
         // dikey sürükleme sayfayı kaydırır. Bir harekette tek sayfa geçişi (350 ms ara yeni hareket sayılır).
@@ -82,28 +102,43 @@ public class DashScreen extends Screen {
             long now = android.os.SystemClock.uptimeMillis();
             if (now - gT > 350) { gx = 0; gy = 0; gSwiped = false; }
             gT = now; gx += dx; gy += dy;
-            if (!gSwiped && Math.abs(gx) > Math.max(60, sw * 0.15f) && Math.abs(gx) > 1.5f * Math.abs(gy)) {
+            if (!gSwiped && !"full".equals(page) && Math.abs(gx) > Math.max(60, sw * 0.15f) && Math.abs(gx) > 1.5f * Math.abs(gy)) {
                 gSwiped = true; final int dir = gx > 0 ? 1 : -1; h.post(() -> swipePage(dir)); return; }
             if (gSwiped || Math.abs(gx) > 1.5f * Math.abs(gy)) return;   // yatay hareket: sayfayı dikey kaydırma
-            h.post(() -> { if (mirror != null) mirror.evaluateJavascript("window.scrollBy(0," + Math.round(dy) + ");window.ex30ShowLeds&&ex30ShowLeds()", null); });
+            // Dikey: son dokunulan yerdeki kaydırılabilir alan (ayar penceresi, liste) ya da sayfa kayar
+            h.post(() -> { if (mirror != null) mirror.evaluateJavascript("window.ex30CarScroll?ex30CarScroll(" + Math.round(dy) + "," + Math.round(lastX) + "," + Math.round(lastY) + "):window.scrollBy(0," + Math.round(dy) + ");window.ex30ShowLeds&&ex30ShowLeds()", null); });
         }
         @Override public void onFling(float vx, float vy) {
             if (gSwiped) return;
             // Belirgin yatay kaydırma: ekranlar arasında geç (sola kaydır → sonraki, sağa kaydır → önceki)
-            if (Math.abs(vx) > 800 && Math.abs(vx) > 1.5f * Math.abs(vy)) { gSwiped = true; h.post(() -> swipePage(vx < 0 ? 1 : -1)); return; }
-            h.post(() -> { if (mirror != null) mirror.evaluateJavascript("window.scrollBy({top:" + Math.round(-vy / 4) + ",behavior:'smooth'})", null); });
+            if (!"full".equals(page) && Math.abs(vx) > 800 && Math.abs(vx) > 1.5f * Math.abs(vy)) { gSwiped = true; h.post(() -> swipePage(vx < 0 ? 1 : -1)); return; }
+            h.post(() -> { if (mirror != null) mirror.evaluateJavascript("window.ex30CarScroll?ex30CarScroll(" + Math.round(-vy / 4) + "," + Math.round(lastX) + "," + Math.round(lastY) + ",1):window.scrollBy({top:" + Math.round(-vy / 4) + ",behavior:'smooth'})", null); });
         }
     };
 
     public DashScreen(@NonNull CarContext ctx) {
         super(ctx);
         try { ctx.getCarService(AppManager.class).setSurfaceCallback(cb); } catch (Throwable ignored) { }
+        // Tek simge: tam uygulama (MainActivity) hiç açılmasa da izinler buradan, tek pencerede istenir
+        if (ctx.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)) {
+            java.util.List<String> need = new java.util.ArrayList<>();
+            if (android.os.Build.VERSION.SDK_INT >= 31) { need.add(android.Manifest.permission.BLUETOOTH_SCAN); need.add(android.Manifest.permission.BLUETOOTH_CONNECT); }
+            if (android.os.Build.VERSION.SDK_INT >= 33) need.add(android.Manifest.permission.POST_NOTIFICATIONS);
+            java.util.Collections.addAll(need, CarBridge.RUNTIME_PERMS);
+            java.util.List<String> miss = new java.util.ArrayList<>();
+            for (String q : need) if (ctx.checkSelfPermission(q) != android.content.pm.PackageManager.PERMISSION_GRANTED) miss.add(q);
+            if (!miss.isEmpty()) h.postDelayed(() -> {
+                try { getCarContext().requestPermissions(miss, (ok, no) -> WebHost.jsLog("İzinler: verilen " + ok.size() + ", reddedilen " + no.size())); }
+                catch (Throwable t) { WebHost.jsLog("İzin istenemedi: " + t); }
+            }, 800);
+        }
         getLifecycle().addObserver((LifecycleEventObserver) (s, e) -> {
-            if (e == Lifecycle.Event.ON_START) { h.removeCallbacks(tick); h.post(tick); WebHost.carPage(page);
+            if (e == Lifecycle.Event.ON_START) { h.removeCallbacks(tick); h.post(tick); WebHost.carPage(page); ownPush = false;
                 WebHost w = WebHost.peek();
                 if (live && pres != null && w != null && !w.inCar()) { w.attachCar(pres, "follow".equals(page) ? "drive" : page); mirror = w.web; h.postDelayed(this::applyInset, 300); } }
             else if (e == Lifecycle.Event.ON_STOP) { h.removeCallbacks(tick); WebHost.carPage(null);
-                if (live) { WebHost w = WebHost.peek(); if (w != null) w.detachCar(); } }
+                // Kendi menümüz açılırken sayfa yerinde kalır: geri dönünce yeniden kurulmaz, ekran parlamaz
+                if (live && !ownPush) { WebHost w = WebHost.peek(); if (w != null) w.detachCar(); } }
             else if (e == Lifecycle.Event.ON_DESTROY) detach();
         });
     }
@@ -118,6 +153,7 @@ public class DashScreen extends Screen {
             vd = dm.createVirtualDisplay("ex30-dash", c.getWidth(), c.getHeight(), c.getDpi(), s,
                     DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY);
             pres = new Presentation(ctx, vd.getDisplay());
+            try { pres.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF0E1116)); } catch (Throwable ignored) { }
             sw = c.getWidth(); sh = c.getHeight(); sdpi = c.getDpi();
             // Orta ekran (AAOS): uygulamanın kendi sayfası buraya taşınır — canlı, ayna değil
             WebHost host = WebHost.peek();
@@ -172,7 +208,8 @@ public class DashScreen extends Screen {
         WebHost.carPage(p);
         if (mirror == null) return;
         applyFollow();
-        if (!"follow".equals(p)) mirror.evaluateJavascript("goTab('" + p + "');window.scrollTo(0,0)", null);
+        if ("full".equals(p)) mirror.evaluateJavascript("window.ex30CarFull&&ex30CarFull(true)", null);
+        else if (!"follow".equals(p)) mirror.evaluateJavascript("window.ex30CarFull&&ex30CarFull(false);goTab('" + p + "');window.scrollTo(0,0)", null);
     }
 
     /** "Telefondaki ekran": ayna, telefonda açık sekmeyi izler. */
@@ -205,12 +242,12 @@ public class DashScreen extends Screen {
         // Ekranı kaplamasın diye tek, küçük menü düğmesi; sayfalar listeden seçilir
         Action menu = new Action.Builder()
                 .setIcon(new CarIcon.Builder(IconCompat.createWithResource(getCarContext(), R.drawable.ic_ex30_menu)).build())
-                .setOnClickListener(() -> getScreenManager().push(new MoreScreen(getCarContext(), this))).build();
+                .setOnClickListener(() -> pushOwn(new MoreScreen(getCarContext(), this))).build();
         CarIcon.Builder ib = new CarIcon.Builder(IconCompat.createWithResource(getCarContext(), R.drawable.ic_ex30_obd));
         if (Boolean.TRUE.equals(connOn)) ib.setTint(androidx.car.app.model.CarColor.GREEN);
         else if (Boolean.FALSE.equals(connOn)) ib.setTint(androidx.car.app.model.CarColor.RED);
         Action obd = new Action.Builder().setIcon(ib.build())
-                .setOnClickListener(() -> getScreenManager().push(new ConnScreen(getCarContext()))).build();
+                .setOnClickListener(() -> pushOwn(new ConnScreen(getCarContext()))).build();
         return new NavigationTemplate.Builder()
                 .setActionStrip(new ActionStrip.Builder().addAction(obd).addAction(menu).build())
                 .build();
@@ -320,20 +357,9 @@ public class DashScreen extends Screen {
                 row("Telefondaki ekran", "Telefonda hangi sekme açıksa onu gösterir", "follow")
             };
             ItemList.Builder lb = new ItemList.Builder();
-            // Orta ekran: tam EX30 Reader'a elle geçiş (ışıkta bağlantı sayfasına bakmak için); hızlanınca yine Sürüş'e geçilir
+            // Orta ekran: tam uygulama bu ekranın içinde açılır (dokunuşlar sayfaya iletilir); araç 2 km/s'yi geçince Sürüş'e döner
             if (getCarContext().getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)) {
-                lb.addItem(new Row.Builder().setTitle("Tam uygulama").addText("Ayarlar, kayıtlar (Volvo yalnızca P'de açar)").setOnClickListener(() -> {
-                    try {
-                        android.content.Intent i = new android.content.Intent(getCarContext(), MainActivity.class);
-                        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-                        getCarContext().startActivity(i);
-                        WebHost.jsLog("Sürüş menüsünden tam uygulama açıldı");
-                    } catch (Throwable t) {
-                        android.util.Log.w("EX30Car", "tam uygulama açılamadı", t);
-                        WebHost.jsLog("Tam uygulama açılamadı: " + t);
-                        androidx.car.app.CarToast.makeText(getCarContext(), "Tam uygulama açılamadı", androidx.car.app.CarToast.LENGTH_LONG).show();
-                    }
-                }).build());
+                lb.addItem(row("Tam uygulama", "Tüm sekmeler ve ayarlar (araç dururken)", "full"));
                 lim--;
             }
             for (int i = 0; i < rows.length && i < Math.max(1, lim); i++) lb.addItem(rows[i]);

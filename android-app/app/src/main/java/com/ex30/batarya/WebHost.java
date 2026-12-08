@@ -311,6 +311,8 @@ final class WebHost {
         if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
         wrap.setBaseContext(pres.getContext());
         android.widget.FrameLayout box = new android.widget.FrameLayout(pres.getContext());
+        box.setBackgroundColor(0xFF0E1116);   // sayfa geçişlerinde beyaz parlama olmasın
+        web.setBackgroundColor(0xFF0E1116);
         box.addView(web, new ViewGroup.LayoutParams(-1, -1));
         pres.setContentView(box);
         inCar = true;

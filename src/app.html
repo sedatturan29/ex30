@@ -264,6 +264,8 @@
   body.mirror #chgChartCard{grid-column:1;grid-row:4}
   #chgMirrorEmpty{display:none}
   body.mirror .bar, body.mirror #tabs, body.mirror #log, body.mirror #pfReset{display:none !important}
+  /* Sürüş içinde tam uygulama: sağ üstteki araç düğmeleri (OBD, menü) üst çubuğun üstüne binmesin */
+  body.carfull{padding-top:calc(var(--aa-t,0px) + 76px);padding-left:var(--aa-l,0px);padding-right:var(--aa-r,0px);padding-bottom:var(--aa-b,0px)}
   body.mirror main, body.mirror .wrap{padding-top:0 !important}
   /* ---- Performans ---- */
 
@@ -3950,8 +3952,23 @@ let carLive = null;
 window.ex30CarMode = (on, p) => { const b=document.body;
   if (on){ if (!carLive) carLive = {tab, aaos:b.classList.contains("aaos")};
     b.classList.add("mirror"); b.classList.remove("aaos");
-    goTab(p && MIRROR_TABS.includes(p) ? p : "drive"); window.scrollTo(0,0); try{ dvLedsDraw(ledList()); }catch{} }
-  else if (carLive){ const c=carLive; carLive=null; b.classList.remove("mirror"); if (c.aaos) b.classList.add("aaos"); goTab(c.tab||"conn"); } };
+    goTab(p && MIRROR_TABS.includes(p) ? p : "drive"); window.scrollTo(0,0); try{ dvLedsDraw(ledList()); }catch{}
+    if (p==="full") ex30CarFull(true); }
+  else if (carLive){ const c=carLive; carLive=null; b.classList.remove("mirror","carfull"); if (c.aaos) b.classList.add("aaos"); goTab(c.tab||"conn"); } };
+// EX30 Sürüş içinde tam uygulama: sekmeler, ayarlar, kayıtlar (dokunuşlar sayfaya iletilir). Yalnızca araç dururken;
+// hız 2 km/s'yi geçince Sürüş ekranına döner (eski tam uygulama → Sürüş geçişiyle aynı kural).
+const carSpd = () => { try{ const sn=panelWin&&panelWin.ex30Snap?panelWin.ex30Snap():null; return sn?.spd ?? null; }catch{ return null; } };
+window.ex30CarFull = on => { const b=document.body; if (!carLive) return;
+  if (on){ if ((carSpd()??0) > 2){ log("Tam uygulama yalnızca araç dururken açılır"); return; }
+    b.classList.remove("mirror"); b.classList.add("carfull"); goTab(carLive.full || "conn"); window.scrollTo(0,0); }
+  else if (b.classList.contains("carfull")){ carLive.full = tab; b.classList.remove("carfull"); b.classList.add("mirror"); goTab(MIRROR_TABS.includes(tab)?tab:"drive"); } };
+setInterval(() => { if (document.body.classList.contains("carfull") && (carSpd()??0) > 2){ ex30CarFull(false); goTab("drive"); } }, 1000);
+// Araç ekranında kaydırma: son dokunulan noktadaki kaydırılabilir alan (ayar penceresi, liste, panel çerçevesi) yoksa sayfa
+window.ex30CarScroll = (dy, x, y, smooth) => { const k=window.devicePixelRatio||1; let doc=document, cx=x/k, cy=y/k, el=doc.elementFromPoint(cx,cy);
+  for (let n=0; el && el.tagName==="IFRAME" && n<3; n++){ try{ const r=el.getBoundingClientRect(); doc=el.contentDocument; cx-=r.left; cy-=r.top; el=doc.elementFromPoint(cx,cy); }catch{ break; } }
+  for (; el && el!==doc.body && el!==doc.documentElement; el=el.parentElement){ const st=getComputedStyle(el);
+    if (/(auto|scroll)/.test(st.overflowY) && el.scrollHeight>el.clientHeight+2){ el.scrollBy({top:dy, behavior:smooth?"smooth":"auto"}); return; } }
+  (doc.defaultView||window).scrollBy({top:dy, behavior:smooth?"smooth":"auto"}); };
 window.ex30MirrorApply = s => { try{
   if (s && typeof s==="object" && "p" in s){
     const f=$("panelFrame").contentWindow; if (s.p && f && f.ex30MirrorApply) f.ex30MirrorApply(s.p);
