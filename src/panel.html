@@ -817,6 +817,10 @@ function summarizeAcc(a, endT){
     fren_rejen_kWh:r2(a.eBrkReg), fren_rejen_orani_yuzde:((a.eBrk||0)+(a.eBrkReg||0))>0.01 ? r1((a.eBrkReg||0)/((a.eBrk||0)+(a.eBrkReg||0))*100) : null,
     ...ecoScore(a, km, net),
     eko_anlar: ecoMoments(a),
+    rota_bas: a.p0 || undefined, rota_bit: a.p1 || undefined,
+    // Isıtma/klima tahmini: dururken ölçülen ortalama güçten taban yük (~0,45 kW: 12 V sistemler) çıkarılır, yolculuk süresine yayılır
+    klima_kW_tahmini: (a.msStill||0)>60e3 ? r2(Math.max(0, (a.eStill||0)/(a.msStill/3600e3) - 0.45)) : undefined,
+    klima_kWh_tahmini: (a.msStill||0)>60e3 ? r2(Math.max(0, (a.eStill||0)/(a.msStill/3600e3) - 0.45) * (endT-a.start)/3600e3) : undefined,
     kaynak:a.src||null};
 }
 // ---- Eko puanı (0–100): bu yolculuğun koşullarında ulaşılabilecek en verimli ve güvenli sürüşe yakınlık ----
@@ -1027,6 +1031,8 @@ function onGeo(p){
       geo.hdg=c.heading; geo.hdgT=p.timestamp;
     } else if (c.speed!=null && c.speed<=3){ geo.hdg=null; geo.yaw=null; }
     let v = c.speed!=null && c.speed>=0 ? c.speed*3.6 : null;
+    // Rota karşılaştırması için başlangıç/bitiş noktası (~100 m'ye yuvarlı; yalnızca telefonda kalır, Telegram'a gitmez)
+    if (c.accuracy<=60) for (const a of accs()){ const q=[+c.latitude.toFixed(3), +c.longitude.toFixed(3)]; if (!a.p0) a.p0=q; a.p1=q; }
     if (geo.last && c.accuracy<=40){
       const d=hav(geo.last,pt), dt=(pt.t-geo.last.t)/1000;
       if (dt>0 && d/dt<70){ if (v==null) v=d/dt*3.6; for (const a of accs()){ if (d>=3) a.km += d/1000; if (v>3) a.movingMs += dt*1000; } }
@@ -1611,6 +1617,7 @@ function tgTripText(h){
   L.push(`${f(km)} km` + (h.ort_hiz_kmsa!=null?`, ortalama ${f(h.ort_hiz_kmsa,0)} km/s`:""));
   if (h.tuketim_kWh100!=null) L.push(`Tüketim ${f(h.tuketim_kWh100)} kWh/100 km (harcanan ${f(h.harcanan_kWh,2)}, rejen ${f(h.rejen_kWh,2)} kWh)`);
   if (h.eko_puan!=null) L.push(`Eko puanı ${h.eko_puan}/100`);
+  if (h.klima_kWh_tahmini!=null && h.harcanan_kWh>0.3) L.push(`Isıtma/klima ≈ ${h.klima_kWh_tahmini.toFixed(1)} kWh (harcananın %${Math.round(h.klima_kWh_tahmini/h.harcanan_kWh*100)}, ~${h.klima_kW_tahmini.toFixed(1)} kW; dururken ölçülene göre tahmin)`);
   if (h.eko_anlar && h.eko_anlar.length) L.push("Puanı en çok düşüren anlar:\n• "+h.eko_anlar.join("\n• "));
   if (h.sarj_bas!=null) L.push(`Şarj %${f(h.sarj_bas,0)} → %${f(h.sarj_bit,0)}`);
   if (h.bat_bas_C!=null) L.push(`Batarya ${f(h.bat_bas_C,0)} → ${f(h.bat_bit_C,0)} °C (en yüksek ${f(h.bat_maks_C,0)})`);
