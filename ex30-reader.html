@@ -4498,8 +4498,16 @@ const carIn = o => { const now=Date.now(); lastCarT=now; const ck=o.area ? o.nam
 let carDrawT=0;
 const carDraw = () => { if (!running){ render(); return; } const n=Date.now(); if (n-carDrawT<150) return; carDrawT=n;
   if (driveMode || perfMode){ try{ sample(false); HOST && window.parent.ex30OnSample && window.parent.ex30OnSample(); }catch{} } };
-window.__car = o => { carIn(o); carDraw(); };
-window.__carB = a => { for (const o of a) carIn(o); carDraw(); };
+// Park: vites P'ye alınınca ya da araç kapanınca yolculuk BEKLEMEDEN biter ve Telegram özeti hemen gider.
+// Önceden P'de 20 sn bekleniyordu; araçtan hemen inilince orta ekran uykuya geçip yolculuk ertesi sürüşe kadar açık kalıyordu.
+// P'den sonra 5 dk içinde yola devam edilirse aynı yolculuk sürer (özet o yolculuk bitince yeniden gider).
+const carEndCheck = o => { if (MIRROR || REMOTE.on || !trips.auto) return;
+  const v = typeof o.value==="number" ? o.value : null; if (v==null) return;
+  const still = (aaosSpeed() ?? 0) < 1;
+  if ((o.name==="GEAR_SELECTION" || o.name==="CURRENT_GEAR") && v===4 && still){ log("Vites P: otomatik yolculuk bitti"); endAuto(true); }
+  else if (o.name==="IGNITION_STATE" && (v===1 || v===2)){ log("Araç kapandı: otomatik yolculuk bitti"); endAuto(); } };
+window.__car = o => { carIn(o); try{ carEndCheck(o); }catch{} carDraw(); };
+window.__carB = a => { for (const o of a){ carIn(o); try{ carEndCheck(o); }catch{} } carDraw(); };
 window.ex30SpdRing = () => spdRing;
 window.ex30CarRate = () => carRate;
 window.__carStatus = t => { const el=document.getElementById("aaosStatus"); if (el) el.textContent = t; };
@@ -4556,7 +4564,7 @@ function tripTick(now, vs){
   // Kontak kapandıysa (aracın bildirdiği LOCK/OFF) hemen bitir
   else if (trips.auto && trips.auto.lastMove && !moving && [1,2].includes(aaos("IGNITION_STATE"))){ log("Araç kapandı: otomatik yolculuk bitti"); endAuto(); }
   // Vites P'deyse ve araç 20 sn duruyorsa bitir; 5 dk içinde yola devam edilirse aynı yolculuk sürer
-  else if (trips.auto && trips.auto.lastMove && !moving && (aaos("GEAR_SELECTION") ?? aaos("CURRENT_GEAR"))===4 && now - trips.auto.lastMove > 20000){ log("Vites P: otomatik yolculuk bitti"); endAuto(true); }
+  else if (trips.auto && trips.auto.lastMove && !moving && (aaos("GEAR_SELECTION") ?? aaos("CURRENT_GEAR"))===4 && now - trips.auto.lastMove > 3000){ log("Vites P: otomatik yolculuk bitti"); endAuto(true); }
   if (now-lastTripSave>10000){ lastTripSave=now; saveTrip(); }
   const outT = aaos("ENV_OUTSIDE_TEMPERATURE");
   for (const a of accs()){
