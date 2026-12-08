@@ -458,6 +458,7 @@
     <button data-tab="perf">Performans</button>
     <button data-tab="charge">Şarj<span class="rec"></span></button>
     <button data-tab="bat">Batarya</button>
+    <button data-tab="ana">Analiz</button>
     <button data-tab="cap">Kapasite</button>
     <button data-tab="trip">Yolculuklar</button>
     <button data-tab="heat">Isıtma testi<span class="rec"></span></button>
@@ -623,6 +624,12 @@
   </section>
 
   <!-- ============ KAPASİTE ============ -->
+  <section id="tab-ana">
+    <div class="card"><h2>Hız – tüketim</h2><svg id="anSpd" viewBox="0 0 640 260" style="width:100%;height:auto;display:block"></svg><p class="note" id="anSpdNote"></p></div>
+    <div class="card"><h2>Sıcaklık – tüketim</h2><svg id="anTmp" viewBox="0 0 640 260" style="width:100%;height:auto;display:block"></svg><p class="note" id="anTmpNote"></p></div>
+    <div class="card"><h2>Şarj hızı karnesi</h2><div id="anChg"></div><p class="note">Her şarjın gücü, tüm şarjlarında aynı şarj seviyesinde (5 puanlık dilim) görülen en yüksek güce oranlanır. %100 = o seviyede şimdiye kadarki en iyi şarjın kadar hızlı. Düşükse sebep çoğunlukla soğuk batarya ya da istasyonun gücüdür; batarya sıcaklığı yanında yazar.</p></div>
+    <div class="card"><h2>Batarya sağlığı (zamanla)</h2><svg id="anSoh" viewBox="0 0 640 220" style="width:100%;height:auto;display:block"></svg><p class="note" id="anSohNote"></p></div>
+  </section>
   <section id="tab-cap">
     <div class="card" style="margin-top:0">
       <h2>Batarya</h2>
@@ -1370,6 +1377,7 @@ function chargeTg(ss, manual){
     ss.meta.station ? `İstasyon: ${ss.meta.station}` : null,
     ss.meta.cost!=null ? `Tutar ${f1(ss.meta.cost,2)} TL` : null,
     gaps.length ? `⚠ ${gaps.map(g=>Math.round((g.to-g.from)/60000)+" dk").join(", ")} kayıt yok (orta ekran uyudu); bu arada %${gaps.map(g=>f1(g.dSoc,1)).join("/")} — enerji yüzde farkından tahmin` : null,
+    (()=>{ const k=chgKarne().get(ss.id); return k!=null ? `Şarj hızı karnesi %${k} (aynı şarj seviyesindeki en iyi şarjına göre)` : null; })(),
     ss.meta.endReason ? `Bitiş: ${ss.meta.endReason}` : null].filter(Boolean);
   let rows = sessionCsv(ss).split("\n"); if (rows.length>1501){ const k=Math.ceil((rows.length-1)/1500); rows=[rows[0]].concat(rows.slice(1).filter((_,i)=>i%k===0)); }
   const name = "EX30_sarj_"+st.toLocaleString("sv-SE").slice(0,16).replace(/[: ]/g,"-")+".csv";
@@ -2127,6 +2135,7 @@ function renderAll(){
   if (tab==="charge") renderCharge();
   if (tab==="bat") renderBat();
   if (tab==="cap") renderCap();
+  if (tab==="ana") renderAna();
   if (tab==="trip") renderTrip();
   if (tab==="park") renderPark();
   if (tab==="heat") renderHeat();
@@ -2526,6 +2535,63 @@ function cjSave(id){
 function capEst(){ const rows = sessions.filter(s=>s.type==="charge").map(s=>({s, m:summarize(s)})).filter(x=>x.m.dSoc!=null && x.m.dSoc>=20 && x.s.eIn>1);
   let w=0, e=0; for (const {s,m} of rows){ w+=m.dSoc; e+=s.eIn/m.dSoc*100*m.dSoc; }
   return w ? {kwh:e/w, soh: cfg.capNew ? e/w/cfg.capNew*100 : null, n:rows.length} : null; }
+// ---- Analiz sekmesi ----
+const AN_C = {ax:"#3A444C", tx:"#8E999F", fg:"#ECEFEC", bar:"#6CB4FF", pt:"#59D68A", ln:"#F2C14E"};
+function anAxes(W,H,L,B,xs,ys,xl,yl){ let g=`<line x1="${L}" y1="${H-B}" x2="${W-10}" y2="${H-B}" stroke="${AN_C.ax}"/><line x1="${L}" y1="10" x2="${L}" y2="${H-B}" stroke="${AN_C.ax}"/>`;
+  for (const [v,x] of xs) g+=`<text x="${x}" y="${H-B+18}" fill="${AN_C.tx}" font-size="13" text-anchor="middle">${v}</text>`;
+  for (const [v,y] of ys) g+=`<text x="${L-6}" y="${y+4}" fill="${AN_C.tx}" font-size="13" text-anchor="end">${v}</text><line x1="${L}" y1="${y}" x2="${W-10}" y2="${y}" stroke="${AN_C.ax}" stroke-opacity=".35"/>`;
+  return g+`<text x="${W-10}" y="${H-4}" fill="${AN_C.tx}" font-size="12" text-anchor="end">${xl}</text><text x="${L+4}" y="20" fill="${AN_C.tx}" font-size="12">${yl}</text>`; }
+// Şarj hızı karnesi: oturum başına medyan (P / aynı SoC dilimindeki en iyi P)
+function chgKarne(){ const cs=sessions.filter(s=>s.type==="charge" && s.samples && s.samples.length>5), best={};
+  for (const s of cs) for (const x of s.samples) if (x.P!=null && x.P<-1 && x.soc!=null){ const b=Math.floor(x.soc/5); best[b]=Math.max(best[b]||0, -x.P); }
+  const out=new Map();
+  for (const s of cs){ const r=s.samples.filter(x=>x.P!=null && x.P<-1 && x.soc!=null && best[Math.floor(x.soc/5)]>3).map(x=>-x.P/best[Math.floor(x.soc/5)]).sort((a,b)=>a-b);
+    if (r.length>=5) out.set(s.id, Math.round(r[Math.floor(r.length/2)]*100)); }
+  return out; }
+function renderAna(){
+  // Hız–tüketim
+  { let sb={}; try{ sb = panelWin && panelWin.ex30SpdBins ? panelWin.ex30SpdBins() : {}; }catch{}
+    const W=640,H=260,L=46,B=30, bins=Object.keys(sb).map(Number).filter(b=>sb[b][0]>=1).sort((a,b)=>a-b);
+    const vals=bins.map(b=>[b, sb[b][1]/sb[b][0]*100, sb[b][0]]), ym=Math.max(25, ...vals.map(v=>v[1]+2));
+    const X=b=>L+(b+0.5)/17*(W-L-10), Y=v=>H-B-v/ym*(H-B-20);
+    let g=anAxes(W,H,L,B,[0,4,8,12,16].map(b=>[b*10,X(b)-((W-L-10)/17)/2]),[0,10,20].filter(v=>v<ym).map(v=>[v,Y(v)]),"km/s","kWh/100 km");
+    for (const [b,v,km] of vals){ const bw=(W-L-10)/17-6; g+=`<rect x="${X(b)-bw/2}" y="${Y(Math.max(v,0))}" width="${bw}" height="${Math.abs(Y(0)-Y(Math.max(v,0)))}" rx="3" fill="${AN_C.bar}" fill-opacity="${Math.min(1,.35+km/50)}"/><text x="${X(b)}" y="${Y(Math.max(v,0))-5}" fill="${AN_C.fg}" font-size="13" font-weight="700" text-anchor="middle">${f1(v,0)}</text>`; }
+    $("anSpd").innerHTML=g;
+    $("anSpdNote").textContent = vals.length ? `Tüm sürüşlerinden (OBD ya da aracın gücüyle), 10 km/s'lik dilimler; soluk çubuk = az veri. Isıtma ve yokuş dahil gerçek tüketim. Toplam ${f1(vals.reduce((a,v)=>a+v[2],0),0)} km.` : "Henüz veri yok: bu sürümle yapılan sürüşlerden birikmeye başlar."; }
+  // Sıcaklık–tüketim (yolculuk başına bir nokta)
+  { const pts=jrAll().map(h=>[h.dis_sicaklik_ort_C ?? h.bat_bas_C, h.tuketim_kWh100, (h.km_arac>0.5?h.km_arac:h.km_gps)||0]).filter(p=>p[0]!=null && p[1]!=null && p[2]>=5 && p[1]>5 && p[1]<45);
+    const W=640,H=260,L=46,B=30, xmin=Math.min(-5,...pts.map(p=>p[0])), xmax=Math.max(30,...pts.map(p=>p[0])), ym=Math.max(30,...pts.map(p=>p[1]+2));
+    const X=t=>L+(t-xmin)/(xmax-xmin)*(W-L-10), Y=v=>H-B-v/ym*(H-B-20);
+    let g=anAxes(W,H,L,B,[0,10,20,30].filter(t=>t>=xmin&&t<=xmax).map(t=>[t+"°",X(t)]),[0,10,20,30].filter(v=>v<ym).map(v=>[v,Y(v)]),"dış sıcaklık °C","kWh/100 km");
+    for (const p of pts) g+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${Math.min(9,3+p[2]/15)}" fill="${AN_C.pt}" fill-opacity=".7"/>`;
+    let note="Yolculuk başına bir nokta (5 km üstü; büyüklük = mesafe). Dış sıcaklık yoksa batarya başlangıç sıcaklığı kullanılır.";
+    if (pts.length>=4){ let sw=0,sx=0,sy=0,sxx=0,sxy=0; for (const [x,y,w] of pts){ sw+=w; sx+=w*x; sy+=w*y; sxx+=w*x*x; sxy+=w*x*y; }
+      const k=(sw*sxy-sx*sy)/(sw*sxx-sx*sx||1), c=(sy-k*sx)/sw, f=t=>k*t+c;
+      g+=`<line x1="${X(xmin)}" y1="${Y(f(xmin))}" x2="${X(xmax)}" y2="${Y(f(xmax))}" stroke="${AN_C.ln}" stroke-width="2.5" stroke-dasharray="6 5"/>`;
+      note=`Eğilim: 0 °C'de ~${f1(f(0),1)}, 10 °C'de ~${f1(f(10),1)}, 20 °C'de ~${f1(f(20),1)} kWh/100 km (her 1 °C ≈ ${f1(-k,2)}). `+note; }
+    $("anTmp").innerHTML=g; $("anTmpNote").textContent=note; }
+  // Şarj karnesi
+  { const k=chgKarne(), cs=sessions.filter(s=>s.type==="charge" && k.has(s.id)).slice(-12).reverse();
+    $("anChg").innerHTML = cs.length ? `<table class="tbl"><tr><th>Tarih</th><th>Şarj</th><th>Batarya</th><th>Karne</th></tr>${cs.map(s=>{ const m=summarize(s), v=k.get(s.id);
+      return `<tr><td>${dt(s.start)}</td><td>%${fmt(m.socA,0)}→%${fmt(m.socB,0)}</td><td>${fmt(m.tA,0)}→${fmt(m.tB,0)}°C</td><td style="font-weight:700;color:${v>=85?"#59D68A":v>=60?"#F2C14E":"#FF6B5B"}">%${v}</td></tr>`; }).join("")}</table>` : `<p class="note">En az birkaç dakikalık güç verisi olan şarj kaydı gerekiyor.</p>`; }
+  // SoH zamanla
+  { const hs=store.get("sohHist", []), W=640,H=220,L=46,B=30;
+    if (hs.length){ const ser=[["soh","#59D68A","SoH 496D"],["soh2","#6CB4FF","SoH 489A"],["capPct","#F2C14E","bizim hesap"],["aaosPct","#C58BFF","araç kapasitesi"]];
+      const all=hs.flatMap(h=>ser.map(([k])=>h[k]).filter(v=>v!=null)), lo=Math.floor(Math.min(90,...all)), hi=Math.ceil(Math.max(101,...all));
+      const t0=new Date(hs[0].d).getTime(), t1=Math.max(t0+86400e3, new Date(hs.at(-1).d).getTime()), X=d=>L+(new Date(d).getTime()-t0)/(t1-t0)*(W-L-10), Y=v=>H-B-(v-lo)/(hi-lo)*(H-B-20);
+      let g=anAxes(W,H,L,B,[[hs[0].d.slice(5),X(hs[0].d)],[hs.at(-1).d.slice(5),X(hs.at(-1).d)]],[lo,Math.round((lo+hi)/2),hi].map(v=>[v,Y(v)]),"tarih","%");
+      for (const [k,c] of ser){ const p=hs.filter(h=>h[k]!=null); if (!p.length) continue;
+        g+=`<polyline points="${p.map(h=>X(h.d)+","+Y(h[k])).join(" ")}" fill="none" stroke="${c}" stroke-width="2.5"/>`+p.map(h=>`<circle cx="${X(h.d)}" cy="${Y(h[k])}" r="3" fill="${c}"/>`).join(""); }
+      $("anSoh").innerHTML=g; $("anSohNote").innerHTML=ser.map(([k,c,l])=>`<span style="color:${c}">■</span> ${l}`).join(" · ")+` · günde bir kayıt, ${hs.length} gün.`; }
+    else { $("anSoh").innerHTML=""; $("anSohNote").textContent="Günde bir kez (OBD bağlıyken) kaydedilir; bu sürümden sonra birikmeye başlar."; } }
+}
+// SoH günlük kaydı (Analiz grafiği için): OBD bağlıyken günde bir
+setInterval(() => { let sn=null; try{ sn = panelWin && panelWin.ex30Snap ? panelWin.ex30Snap() : null; }catch{} const X=sn?.x||{};
+  if (X.soh==null && X.soh2==null) return; const d=new Date().toLocaleDateString("sv-SE"), hs=store.get("sohHist", []);
+  if (hs.length && hs.at(-1).d===d) return;
+  const c=capEst(), nom=sn?.kwhNom, cur=sn?.kwhCap;
+  hs.push({d, soh:X.soh!=null?Math.round(X.soh*10)/10:null, soh2:X.soh2!=null?Math.round(X.soh2*10)/10:null, capPct:c&&c.soh!=null?Math.round(c.soh*10)/10:null, aaosPct:nom&&cur?Math.round(cur/nom*1000)/10:null});
+  while (hs.length>730) hs.shift(); store.set("sohHist", hs); }, 60000);
 function renderCap(){
   $("capModel").value = cfg.capModel; $("capNew").value = cfg.capNew;
   renderLife();
@@ -2653,6 +2719,7 @@ function jrDetails(h){
     d("Harcanan", h.harcanan_kWh!=null?f1(h.harcanan_kWh,2)+" kWh":null), d("Rejen", h.rejen_kWh!=null?f1(h.rejen_kWh,2)+" kWh":null),
     d("Rejen oranı", h.harcanan_kWh>0.05&&h.rejen_kWh!=null?"%"+f1(h.rejen_kWh/h.harcanan_kWh*100):null),
     d("Eko puanı", jrEco(h)),
+    d("Puanı düşüren anlar", h.eko_anlar && h.eko_anlar.length ? h.eko_anlar.join(" · ") : null),
     d("Şarj", h.sarj_bas!=null?`%${f1(h.sarj_bas)} → %${f1(h.sarj_bit)}`:null),
     (()=>{ const p=jrPark(h); if (!p) return ""; const hs = p.hrs<1 ? Math.round(p.hrs*60)+" dk" : f1(p.hrs,1)+" sa";
       return d("Öncesinde park", p.chg ? `${hs} · arada şarj var` : `${hs} · %${f1(Math.max(0,p.d),2)} ≈ ${f1(Math.max(0,p.kwh),2)} kWh`+(p.kwh>0.6 && p.kwh/p.hrs>0.05 ? " (ön ısıtma / uzaktan klima olası)" : "")); })(),

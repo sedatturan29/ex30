@@ -816,6 +816,7 @@ function summarizeAcc(a, endT){
     sert_fren_sayisi:a.hardBrk||0, maks_yavaslama_g:r2(a.maxDec), mekanik_fren_kWh_tahmini:r2(a.eBrk),
     fren_rejen_kWh:r2(a.eBrkReg), fren_rejen_orani_yuzde:((a.eBrk||0)+(a.eBrkReg||0))>0.01 ? r1((a.eBrkReg||0)/((a.eBrk||0)+(a.eBrkReg||0))*100) : null,
     ...ecoScore(a, km, net),
+    eko_anlar: ecoMoments(a),
     kaynak:a.src||null};
 }
 // ---- Eko puanı (0–100): bu yolculuğun koşullarında ulaşılabilecek en verimli ve güvenli sürüşe yakınlık ----
@@ -829,6 +830,27 @@ function summarizeAcc(a, endT){
 // Güvenlik: 140+ km/s süresi puanı tavanlar (her %1 → −3, en düşük 50). Aynı kayıp iki kez cezalanmasın diye verim
 // dışındaki bölümler enerji değil davranış ölçer. Katsayılar 13.11–04.12 arası 16 yolculukla ayarlandı.
 const ECO_HI_KW = 50, ECO_FAST = 120;
+// Önerili özet: puanı en çok düşüren anlar, saatleriyle ve ne yapılabileceğiyle
+function ecoMoments(a){ const hm=t=>new Date(t).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"}), o=[];
+  for (const e of a.evB||[]) if (e.kWh>=0.02) o.push(`${hm(e.t)} ${e.v0}→${e.v1??"?"} km/s fren: sürtünmeli frende ~${Math.round(e.kWh*1000)} Wh ısıya gitti (en çok ${e.pk} kW). Daha erken gazı bırakıp rejenle yavaşlamak bunu geri kazanırdı.`);
+  for (const e of a.evA||[]) o.push(`${hm(e.t)} ${e.v0}→${e.v1} km/s hızlanma: ${e.pk} kW'a çıkıldı. Aynı hıza 50–60 kW ile çıkmak tüketimi belirgin düşürür.`);
+  return o.length ? o.slice(0,4) : undefined; }
+// Hız–tüketim dilimleri (kalıcı)
+let spdB=null, spdBinsDirty=false;
+const spdBins = () => spdB || (spdB = store.get("spdBins", {}));
+setInterval(()=>{ if (spdBinsDirty){ spdBinsDirty=false; store.set("spdBins", spdB); } }, 30000);
+window.ex30SpdBins = () => spdBins();
+// ---- Telegram uyarıları: 12 V akü düşük (park, 5 dk sürerse; 12 saatte bir) ve şarj hedefe ulaştı (şarj başına bir kez) ----
+const ALERT = {v12T:0, v12Low:0, tgtDone:false};
+setInterval(() => { if (MIRROR || REPLAY.on || !TG.token || !TG.chat) return; const now=Date.now();
+  const v12=vals.v12, still=(carSpeed().v ?? 0) < 1;
+  if (v12!=null && still && v12 < 12.0){ if (!ALERT.v12Low) ALERT.v12Low=now;
+    else if (now-ALERT.v12Low > 5*60e3 && now-ALERT.v12T > 12*3600e3){ ALERT.v12T=now; tgEnqueue({kind:"sum", text:`⚠ 12 V akü düşük: ${v12.toFixed(2)} V (araç park halinde). Uzun süre böyle kalırsa araç açılmayabilir.`}); log("Uyarı: 12 V akü düşük"); } }
+  else ALERT.v12Low=0;
+  if (CHG.on){ const lim=aaos("EV_CHARGE_PERCENT_LIMIT"), soc=vals.soc ?? aaosSoc();
+    if (!ALERT.tgtDone && lim!=null && lim>0 && soc!=null && soc >= lim-0.5){ ALERT.tgtDone=true; tgEnqueue({kind:"sum", text:`🔋 Şarj hedefe ulaştı: %${Math.round(soc)} (hedef %${Math.round(lim)}).`}); log("Uyarı: şarj hedefe ulaştı"); } }
+  else ALERT.tgtDone=false;
+}, 15000);
 const ECO_W = {verim:[40,40,40], hiz:[10,20,35], hizlanma:[20,15,10], yavaslama:[15,10,5], ongoru:[10,10,5], klima:[5,5,5]};
 // Eski yolculuklar (ayrıntılı sayaçlar yokken kaydedilenler): özetteki alanlardan yaklaşık puan — verim, yavaşlama, öngörü, hız ortalaması
 window.ex30EcoApprox = h => { try{
@@ -939,9 +961,20 @@ function sample(fromLoop){
         if (vm>ECO_FAST) a.msFast=(a.msFast||0)+ms; if (vm>140) a.ms140=(a.ms140||0)+ms; if (vm>80) a.msHw=(a.msHw||0)+ms;
         if (vs<3 && lastS.vs>=3) a.stops=(a.stops||0)+1;                       // dur-kalk
         if (vm>60){ a.osc=(a.osc||0)+Math.abs(vs-lastS.vs); a.kmCr=(a.kmCr||0)+vm*dth; } }   // seyir hızında dalgalanma (km/s değişimi / km)
+      // Önerili özet: 100 kW üstü hızlanma anları (en büyük ikisi)
+      if (P!=null && vs!=null){ const ev=a.evAcc;
+        if (P>100){ if (!ev) a.evAcc={t:now, v0:lastS.vs??vs, pk:P, e:0}; else { ev.pk=Math.max(ev.pk,P); ev.e+=P*dth; ev.v1=vs; } }
+        else if (ev){ (a.evA=a.evA||[]).push({t:ev.t, v0:r0(ev.v0), v1:r0(ev.v1??vs), pk:r0(ev.pk), kWh:r2(ev.e)}); a.evA.sort((x,y)=>y.pk-x.pk); a.evA.length=Math.min(a.evA.length,2); a.evAcc=null; } }
     }
+    // Hız–tüketim eğrisi (tüm sürüşler, kalıcı): 10 km/s'lik dilimlerde enerji ve mesafe; dururken ve şarjda sayılmaz
+    if (P!=null && lastS.P!=null && vs!=null && lastS.vs!=null && !CHG.on && !REPLAY.on && !MIRROR){ const vm=(vs+lastS.vs)/2;
+      if (vm>5){ const b=Math.min(16, Math.floor(vm/10)), sb=spdBins(); sb[b]=sb[b]||[0,0]; sb[b][0]+=vm*dth; sb[b][1]+=(P+lastS.P)/2*dth; spdBinsDirty=true; } }
   }
   brakeEst(now, vs, P); gradeTick(now, P, vs);
+  // Önerili özet: sürtünmeli frende en çok enerji kaybedilen anlar (en büyük üçü)
+  if (lastS && !CHG.on) for (const a of accs()){ const bk=vals.brk_kw, ev=a.evBrk, dth=Math.min(now-lastS.t,15000)/3600e3;
+    if (bk!=null && bk>15){ if (!ev) a.evBrk={t:now, v0:lastS.vs??vs, pk:bk, e:0}; else { ev.pk=Math.max(ev.pk,bk); ev.e+=bk*dth; } }
+    else if (ev && (bk==null || bk<3)){ ev.v1=vs; (a.evB=a.evB||[]).push({t:ev.t, v0:r0(ev.v0), v1:r0(ev.v1), pk:r0(ev.pk), kWh:r2(ev.e)}); a.evB.sort((x,y)=>y.kWh-x.kWh); a.evB.length=Math.min(a.evB.length,3); a.evBrk=null; } }
   lastS={t:now, P, vs};
   tripTick(now, vs);
   if (HOST && fromLoop && now-lastFeed>=500){ lastFeed=now; try{ HOST.feed({avg:vals.avg, max:vals.max, cool:vals.cin, soc:vals.soc, volt:vals.volt, cur:vals.cur, Pd:null, out:aaos("ENV_OUTSIDE_TEMPERATURE"), spd:vs, aa:autoSnap(now, vs)}); }catch{} }
@@ -1578,6 +1611,7 @@ function tgTripText(h){
   L.push(`${f(km)} km` + (h.ort_hiz_kmsa!=null?`, ortalama ${f(h.ort_hiz_kmsa,0)} km/s`:""));
   if (h.tuketim_kWh100!=null) L.push(`Tüketim ${f(h.tuketim_kWh100)} kWh/100 km (harcanan ${f(h.harcanan_kWh,2)}, rejen ${f(h.rejen_kWh,2)} kWh)`);
   if (h.eko_puan!=null) L.push(`Eko puanı ${h.eko_puan}/100`);
+  if (h.eko_anlar && h.eko_anlar.length) L.push("Puanı en çok düşüren anlar:\n• "+h.eko_anlar.join("\n• "));
   if (h.sarj_bas!=null) L.push(`Şarj %${f(h.sarj_bas,0)} → %${f(h.sarj_bit,0)}`);
   if (h.bat_bas_C!=null) L.push(`Batarya ${f(h.bat_bas_C,0)} → ${f(h.bat_bit_C,0)} °C (en yüksek ${f(h.bat_maks_C,0)})`);
   if (h.motor_maks_C!=null) L.push(`Motor en yüksek ${f(h.motor_maks_C,0)} °C`);
