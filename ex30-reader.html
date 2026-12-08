@@ -1310,13 +1310,14 @@ function startSession(type, meta={}){
   if (type==="park" && chW){ startPolling(); }
   saveActive(true); renderAll();
 }
+const MIRROR_PAGE = /mirror/.test(location.hash);
 function stopSession(type, extra={}){
   const ss = active[type]; if (!ss) return null;
   setTimeout(()=>window.ex30LinkPoke&&ex30LinkPoke(), 500);
-  ss.end = Date.now(); Object.assign(ss.meta, extra);
+  ss.end = extra.endT && extra.endT > ss.start && extra.endT <= Date.now() ? extra.endT : Date.now(); delete extra.endT; Object.assign(ss.meta, extra);
   if (type==="trip"){ ss.meta.km = ss.meta.km ?? r2(geo.dist/1000); geoStop(); }
   active[type]=null;
-  if (ss.samples.length>=2) { sessions.push(ss); saveSessions(true); }
+  if (ss.samples.length>=2) { sessions.push(ss); saveSessions(true); if (type==="charge" && !MIRROR_PAGE) try{ chargeTg(ss); }catch(e){ log("Şarj Telegram özeti hazırlanamadı: "+e); } }
   else log("Kayıt çok kısa, kaydedilmedi");
   if (type==="park" && chW) startPolling();
   saveActive(true); renderAll();
@@ -1341,11 +1342,43 @@ function chargeTick(ss, s, sdt){
       }
     }
   }
-  // otomatik bitiş: 2 dakika boyunca şarj gücü 0,5 kW altı
-  if (ss.meta.auto){
-    chgIdle = (s.P==null || s.P > -0.5) ? chgIdle + (sdt||0) : 0;
-    if (chgIdle >= 120000 || (ss.meta.auto && s.spd!=null && s.spd > 5)){ chgIdle=0; stopSession("charge"); log("Şarj bitti, kayıt kaydedildi"); }
+  const charging = s.P!=null && s.P < -0.5;
+  if (charging) ss.meta.lastChgT = s.t;
+  // Uyku boşluğu: uygulama (orta ekran) araç kapalıyken durduysa, uyanınca aradaki şarjı yüzde farkından tahmin et
+  if (ss.meta.lastT && s.t-ss.meta.lastT > 5*60e3 && s.soc!=null && ss.meta.lastSoc!=null){
+    const d = s.soc - ss.meta.lastSoc, cap = cfg.capNew || 64;
+    (ss.meta.gaps = ss.meta.gaps || []).push({from:ss.meta.lastT, to:s.t, dSoc:r2(d), kWh: d>0 ? r2(d/100*cap/0.95) : 0});
+    if (d>0){ ss.eIn += d/100*cap/0.95; ss.meta.lastChgT = charging ? s.t : ss.meta.lastT + (s.t-ss.meta.lastT)/2; }
+    log(`Şarj kaydı: ${Math.round((s.t-ss.meta.lastT)/60000)} dk kayıt yoktu (uygulama uyuyordu); şarj %${f1(ss.meta.lastSoc,1)} → %${f1(s.soc,1)}`+(d>0?`, ≈${f1(d/100*cap/0.95,1)} kWh tahmin edildi`:""));
   }
+  if (s.soc!=null){ ss.meta.lastSoc = s.soc; } ss.meta.lastT = s.t;
+  // otomatik bitiş: 2 dk şarj gücü yok, kablo çıkarıldı (araç bildiriyorsa) ya da araç hareket etti; bitiş saati = son şarj anı
+  if (ss.meta.auto){
+    chgIdle = !charging ? chgIdle + (sdt||0) : 0;
+    let port=null; try{ const cc = panelWin && panelWin.ex30CarCharge ? panelWin.ex30CarCharge() : null; port = cc ? cc.port : null; }catch{}
+    const why = chgIdle >= 120000 ? "şarj gücü kesildi" : (port===false && !charging) ? "kablo çıkarıldı" : (s.spd!=null && s.spd > 5) ? "araç hareket etti" : null;
+    if (why){ chgIdle=0; const endT = ss.meta.lastChgT || s.t; stopSession("charge", {endReason:why, endT}); log("Şarj bitti ("+why+"), kayıt kaydedildi"); }
+  }
+}
+// Şarj oturumu Telegram'a: özet + CSV (yolculuklar gibi). Kapalıyken/çevrimdışıyken sıraya alınır.
+function chargeTg(ss, manual){
+  if (!panelWin || !panelWin.ex30TgQueue) return false;
+  const m = summarize(ss), st = new Date(ss.start), en = new Date(ss.end||Date.now());
+  const hm = d => d.toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
+  const kWh = ss.eIn, avgP = m.dur>60e3 && kWh ? kWh/(m.dur/3600e3) : null, gaps = ss.meta.gaps||[];
+  const L = [`🔌 Şarj · ${st.toLocaleDateString("tr-TR")} ${hm(st)}–${hm(en)} (${dur(m.dur)})`,
+    m.socA!=null&&m.socB!=null ? `Şarj %${f1(m.socA,1)} → %${f1(m.socB,1)} (+${f1(m.dSoc,1)} puan)` : null,
+    kWh!=null ? `Bataryaya giren ${f1(kWh,1)} kWh`+(avgP?` · ortalama ${f1(avgP,0)} kW`:"")+(m.peakIn?` · en yüksek ${f1(m.peakIn,0)} kW`:"") : null,
+    m.tA!=null ? `Batarya ${f1(m.tA,1)} → ${f1(m.tB,1)} °C (en yüksek ${f1(m.tMax,1)})` : null,
+    ss.meta.station ? `İstasyon: ${ss.meta.station}` : null,
+    ss.meta.cost!=null ? `Tutar ${f1(ss.meta.cost,2)} TL` : null,
+    gaps.length ? `⚠ ${gaps.map(g=>Math.round((g.to-g.from)/60000)+" dk").join(", ")} kayıt yok (orta ekran uyudu); bu arada %${gaps.map(g=>f1(g.dSoc,1)).join("/")} — enerji yüzde farkından tahmin` : null,
+    ss.meta.endReason ? `Bitiş: ${ss.meta.endReason}` : null].filter(Boolean);
+  let rows = sessionCsv(ss).split("\n"); if (rows.length>1501){ const k=Math.ceil((rows.length-1)/1500); rows=[rows[0]].concat(rows.slice(1).filter((_,i)=>i%k===0)); }
+  const name = "EX30_sarj_"+st.toLocaleString("sv-SE").slice(0,16).replace(/[: ]/g,"-")+".csv";
+  const ok = panelWin.ex30TgQueue(L.join("\n"), {name, text:rows.join("\n")+"\n", caption:"Şarj kaydı "+st.toLocaleDateString("tr-TR")+" "+hm(st)});
+  if (manual) log(ok ? "Şarj kaydı Telegram'a gönderiliyor" : "Telegram bağlı değil (Ayarlar)");
+  return ok;
 }
 function summarize(ss){
   const sm = ss.samples, f = sm.find(x=>x.soc!=null), l = [...sm].reverse().find(x=>x.soc!=null);
@@ -2474,7 +2507,7 @@ function cjEditor(s, x){
       ${x.tlKm!=null?`<b>Km başına</b><span>${tlKr(x.tlKm)} · ${fmt(x.tlKm*100,0)} TL/100 km · bu şarjla yaklaşık ${fmt(s.eIn/avgCons().kwhKm,0)} km</span>`:""}
     </div>
     ${stEditor()}
-    <div class="row"><button class="sec mini" data-cjcurve="${s.id}">Eğriyi göster</button><button class="sec mini" data-csv="${s.id}">CSV</button><button class="sec mini" data-del="${s.id}">Sil</button></div>
+    <div class="row"><button class="sec mini" data-cjcurve="${s.id}">Eğriyi göster</button><button class="sec mini" data-csv="${s.id}">CSV</button><button class="sec mini" data-tgs="${s.id}">Telegram'a gönder</button><button class="sec mini" data-del="${s.id}">Sil</button></div>
   </div>`;
 }
 function cjSave(id){
@@ -3793,6 +3826,7 @@ document.addEventListener("click", e => {
   const d=e.target.closest("[data-del]"), c=e.target.closest("[data-csv]");
   if (d){ if (d.dataset.confirm){ deleteSession(d.dataset.del); } else { d.dataset.confirm="1"; d.textContent="Emin misiniz?"; setTimeout(()=>{ if(d.isConnected){ delete d.dataset.confirm; d.textContent="Sil"; } }, 3000); } }
   if (c){ const s=sessions.find(x=>x.id===c.dataset.csv); if (s) copyText(sessionCsv(s), "Kayıt CSV"); }
+  { const b=e.target.closest("[data-tgs]"); if (b){ const s=sessions.find(x=>x.id===b.dataset.tgs); if (s) chargeTg(s, true); } }
 });
 $("btnSend").onclick = async () => { const c=$("cmd").value.trim(); if(!c) return; const was=!!pollTimer||inPoll; await pausePolling(); const r=await send(c,5000); log(c+" → "+r.replace(/\s+/g," ")); if(was && chW) startPolling(); };
 $("cmd").onkeydown = e => { if (e.key==="Enter") $("btnSend").click(); };
@@ -5361,6 +5395,8 @@ const TG = Object.assign({token:"", chat:null, chatName:"", bot:"", sum:true, cs
 const TG_PRIVATE = /enlem|boylam|irtifa|konum|^lat|^lon|km_sayac|odo|vin|sasi|şasi|plaka|mac|adres/i;
 let tgQ = store.get("tgQueue", []), tgBusy=false, tgSeq=0; const tgWait={};
 window.__tgDone = (id, ok, body) => { const w=tgWait[id]; if (w){ delete tgWait[id]; w(body); } };
+// Şarj oturumu gibi hazır metin/dosya: sıraya alınır (internet yoksa sonra gider)
+window.ex30TgQueue = (text, doc) => { if (!TG.token || !TG.chat) return false; tgEnqueue({kind:"sum", text}); if (doc) tgEnqueue({kind:"doc", name:doc.name, text:doc.text, caption:doc.caption}); return true; };
 window.ex30TgDoc = async (name, text, caption) => { if (!TG.token || !TG.chat) return false; const r = await tgCall("sendDocument", {chat_id:TG.chat, caption}, {name, text}); return !!(r && r.ok); };
 function tgCall(method, params, file){
   const AB = window.AndroidBle || (HOST && window.parent.AndroidBle);
@@ -5421,6 +5457,7 @@ async function tgFlush(){
     while (tgQ.length){
       const it=tgQ[0]; let r;
       if (it.kind==="sum") r = await tgCall("sendMessage", {chat_id:TG.chat, text:it.text});
+      else if (it.kind==="doc") r = await tgCall("sendDocument", {chat_id:TG.chat, caption:it.caption||""}, {name:it.name, text:it.text});
       else { const f = await tgTripCsv(it.start, it.end);
         if (!f){ it.tries=(it.tries||0)+1;   // kayıt henüz diske yazılmamış olabilir: 5 kez (≈5 dk) dene, sonra haber ver
           if (it.tries<5){ TG.err="CSV için kayıt bekleniyor"; break; }

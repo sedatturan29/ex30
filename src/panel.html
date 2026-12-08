@@ -1552,6 +1552,8 @@ const TG = Object.assign({token:"", chat:null, chatName:"", bot:"", sum:true, cs
 const TG_PRIVATE = /enlem|boylam|irtifa|konum|^lat|^lon|km_sayac|odo|vin|sasi|şasi|plaka|mac|adres/i;
 let tgQ = store.get("tgQueue", []), tgBusy=false, tgSeq=0; const tgWait={};
 window.__tgDone = (id, ok, body) => { const w=tgWait[id]; if (w){ delete tgWait[id]; w(body); } };
+// Şarj oturumu gibi hazır metin/dosya: sıraya alınır (internet yoksa sonra gider)
+window.ex30TgQueue = (text, doc) => { if (!TG.token || !TG.chat) return false; tgEnqueue({kind:"sum", text}); if (doc) tgEnqueue({kind:"doc", name:doc.name, text:doc.text, caption:doc.caption}); return true; };
 window.ex30TgDoc = async (name, text, caption) => { if (!TG.token || !TG.chat) return false; const r = await tgCall("sendDocument", {chat_id:TG.chat, caption}, {name, text}); return !!(r && r.ok); };
 function tgCall(method, params, file){
   const AB = window.AndroidBle || (HOST && window.parent.AndroidBle);
@@ -1612,6 +1614,7 @@ async function tgFlush(){
     while (tgQ.length){
       const it=tgQ[0]; let r;
       if (it.kind==="sum") r = await tgCall("sendMessage", {chat_id:TG.chat, text:it.text});
+      else if (it.kind==="doc") r = await tgCall("sendDocument", {chat_id:TG.chat, caption:it.caption||""}, {name:it.name, text:it.text});
       else { const f = await tgTripCsv(it.start, it.end);
         if (!f){ it.tries=(it.tries||0)+1;   // kayıt henüz diske yazılmamış olabilir: 5 kez (≈5 dk) dene, sonra haber ver
           if (it.tries<5){ TG.err="CSV için kayıt bekleniyor"; break; }
