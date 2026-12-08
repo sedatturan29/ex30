@@ -572,7 +572,7 @@
       <div class="cell-bar" id="batCellBar"></div>
       <div class="grid" id="batCells" style="margin-top:10px"></div>
       <p class="note">Batarya tek tek hücre gerilimi vermiyor; BMS en yüksek ve en düşük hücreyi (numarasıyla) ve hücre şarj yüzdelerinin en yüksek/en düşüğünü bildiriyor. Aradaki fark dengeyi gösterir: 20 mV altı çok iyi, 50 mV üstü dikkat.</p></div>
-    <div class="card"><h2>Modül sıcaklıkları</h2><div class="mod-map" id="batModMap"></div><p class="note" id="batModNote">20 sıcaklık sensörü (BMS EE83).</p></div>
+    <div class="card"><h2>Batarya paketi</h2><svg id="batCar" viewBox="0 0 1000 500" style="width:100%;height:auto;display:block" aria-label="Araç üstten (önü sağda): batarya paketindeki 20 sıcaklık sensörü ve hücre gerilimleri"></svg><p class="note" id="batModNote">20 sıcaklık sensörü (BMS EE83). Araç üstten görünüyor, önü sağda.</p></div>
     <div class="card"><h2>Şarj</h2><div class="grid" id="batChg"></div></div>
     <div class="card"><h2>Ömür boyu</h2><div class="grid" id="batLife"></div><p class="note">BMS'in ömür boyu sayaçları. Eşdeğer tam döngü = toplam deşarj ÷ batarya kapasitesi (Ah).</p></div>
   </section>
@@ -2215,6 +2215,32 @@ function carChargeTiles(sn){
   if (X.bout!=null) out.push(batTile("DC şarj soketi", f1(X.bout,1), "°C", "", X.bout>60?"var(--hot)":X.bout>45?"var(--warn)":""));
   return out.join("");
 }
+// Batarya paketi: Performans'taki EX30 üstten görünümü yatay (önü sağda); paketin üzerinde 20 sensör 2×10 kutu, okunur boyda
+const batHeat = (t, cold, ok, warm) => t==null ? "#2A333A" : t<cold ? "#6CB4FF" : t<=ok ? "#59D68A" : t<=warm ? "#F2C14E" : "#FF6B5B";
+function batCarDraw(sn, X, dmv){
+  const m = sn?.mods || [], lo = m.length ? Math.min(...m) : null, hi = m.length ? Math.max(...m) : null;
+  // görsel 459×951 → 440×912, 90° döndürülmüş: x 68…980, y 20…460 (ön = sağ)
+  let g = `<g transform="translate(980,24) rotate(90)"><image href="${EX30_TOP}" x="0" y="0" width="440" height="912" opacity=".55" preserveAspectRatio="none"/></g>`;
+  const X0=150, Y0=118, CW=74, CH=112, GAP=4;   // paket: 10 sütun × 2 sıra
+  g += `<rect x="${X0-12}" y="${Y0-14}" width="${10*CW+9*GAP+24}" height="${2*CH+GAP+28}" rx="16" fill="#0E1215" fill-opacity=".72" style="stroke:${batHeat(sn?.avg,10,35,45)}" stroke-width="3"/>`;
+  for (let i=0;i<20;i++){
+    const r = i<10 ? 0 : 1, c = i%10, x = X0 + c*(CW+GAP), y = Y0 + r*(CH+GAP), v = m[i];
+    const mark = v!=null && m.length>1 ? (v===hi ? "#FF6B5B" : v===lo ? "#6CB4FF" : null) : null;
+    g += `<rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="9" style="fill:${v==null?"#2A333A":batHeat(v,15,35,45)};fill-opacity:${v==null?.5:.9}" ${mark?`stroke="${mark}" stroke-width="4"`:""}/>
+      <text x="${x+CW/2}" y="${y+CH/2+4}" fill="#0d1114" font-size="30" font-weight="800" text-anchor="middle">${v==null?"–":f1(v,0)}</text>
+      <text x="${x+CW/2}" y="${y+CH/2+30}" fill="#0d1114" fill-opacity=".75" font-size="17" font-weight="600" text-anchor="middle">${v==null?"":"°C"}</text>
+      <text x="${x+8}" y="${y+20}" fill="#0d1114" fill-opacity=".6" font-size="14" font-weight="600">${i+1}</text>`;
+  }
+  const cell = (lbl, v, no, y, col) => `<text x="${X0}" y="${y}" fill="#8E999F" font-size="22" font-weight="500">${lbl} <tspan fill="${col||"#ECEFEC"}" font-size="28" font-weight="700">${v!=null?f1(v,3)+" V":"–"}</tspan>${no!=null?` <tspan fill="#8E999F" font-size="20">hücre ${no}</tspan>`:""}</text>`;
+  g += cell("En yüksek", sn?.cmax, X.cmaxNo, 60, "#ECEFEC");
+  g += `<text x="${X0+10*CW+9*GAP}" y="60" fill="#8E999F" font-size="22" font-weight="500" text-anchor="end">fark <tspan fill="${dmv==null?"#ECEFEC":dmv>50?"#FF6B5B":dmv>20?"#F2C14E":"#59D68A"}" font-size="28" font-weight="700">${dmv!=null?f1(dmv,0)+" mV":"–"}</tspan></text>`;
+  g += cell("En düşük", sn?.cmin, X.cminNo, 420, "#ECEFEC");
+  g += `<text x="${X0+10*CW+9*GAP}" y="420" fill="#8E999F" font-size="22" font-weight="500" text-anchor="end">ort. <tspan fill="#ECEFEC" font-size="28" font-weight="700">${sn?.avg!=null?f1(sn.avg,1)+"°":"–"}</tspan>${sn?.soc!=null?`  <tspan fill="#ECEFEC" font-size="28" font-weight="700">%${f1(sn.soc,0)}</tspan>`:""}</text>`;
+  g += `<text x="985" y="480" fill="#8E999F" font-size="18" text-anchor="end">ön →</text>`;
+  $("batCar").innerHTML = g;
+  $("batModNote").textContent = m.length ? `${m.length} sensör · en soğuk ${f1(lo,1)} °C (mavi çerçeve), en sıcak ${f1(hi,1)} °C (kırmızı çerçeve), fark ${f1(hi-lo,1)} °C. Araç üstten, önü sağda; sensörlerin paketteki gerçek yerleşimi bilinmiyor, sırayla dizildi.`
+    : "Modül sıcaklıkları henüz gelmedi (OBD bağlıyken birkaç turda bir okunur; gelmiyorsa Denenecekler'de 'Modül sıcaklıkları' adımı).";
+}
 function renderBat(){
   let sn=null; try{ sn = panelWin && panelWin.ex30Snap ? panelWin.ex30Snap() : null; }catch{}
   const X=sn?.x||{}, cap = sn?.kwhCap ?? cfg.capNew;
@@ -2250,11 +2276,7 @@ function renderBat(){
     batTile("En düşük hücre", sn?.cmin!=null?f1(sn.cmin,3):null, "V", X.cminNo!=null?"hücre "+X.cminNo:""),
     batTile("Gerilim farkı", dmv!=null?f1(dmv,0):null, "mV", dmv==null?"":dmv<=20?"çok iyi denge":dmv<=50?"normal":"dengesizlik", dmv==null?"":dmv>50?"var(--hot)":dmv>20?"var(--warn)":"var(--ok)"),
     batTile("Hücre şarjı en yüksek / en düşük", X.csocMax!=null&&X.csocMin!=null?f1(X.csocMax,1)+" / "+f1(X.csocMin,1):null, "%", X.csocMax!=null&&X.csocMin!=null?"fark "+f1(X.csocMax-X.csocMin,2)+" puan":"")].join("");
-  { const m=sn?.mods, el=$("batModMap");
-    if (m && m.length){ const lo=Math.min(...m), hi=Math.max(...m);
-      el.innerHTML = m.map((v,i)=>`<div class="${v===lo?"lo":v===hi?"hi":""}" title="Sensör ${i+1}" style="background:${heat(v,15,35,45)}">${f1(v,0)}°</div>`).join("");
-      $("batModNote").textContent = `${m.length} sensör · en soğuk ${f1(lo,1)} °C, en sıcak ${f1(hi,1)} °C, fark ${f1(hi-lo,1)} °C.`; }
-    else { el.innerHTML = ""; $("batModNote").textContent = "Modül sıcaklıkları OBD bağlıyken yaklaşık 10 turda bir okunur."; } }
+  batCarDraw(sn, X, dmv);
   $("batChg").innerHTML = carChargeTiles(sn) || `<p class="note">Şarj bilgisi yok (orta ekranda aracın kendi verileriyle gelir).</p>`;
   const ah = cap!=null && sn?.volt>200 ? cap*1000/sn.volt : cap!=null ? cap*1000/400 : null;
   $("batLife").innerHTML = [
