@@ -193,16 +193,6 @@
   </div>
   <p class="note" id="logInfo"></p>
   <div style="overflow-x:auto"><table id="logTable"><thead><tr><th>Başlangıç</th><th>Süre</th><th>Satır</th><th>Boyut</th><th></th></tr></thead><tbody></tbody></table></div>
-  <h2 style="margin-top:14px">Telegram</h2>
-  <p class="note">Yolculuk bitince özeti ve o yolculuğun kaydını (CSV) Telegram botuna gönderir. Konum, irtifa ve kilometre sayacı sütunları gönderilmez. Bot anahtarı yalnızca bu cihazda saklanır; kimseyle paylaşmayın.</p>
-  <div class="row"><input id="tgToken" type="password" autocomplete="off" spellcheck="false" placeholder="BotFather'ın verdiği anahtar" style="flex:1;min-width:0"><button class="sec mini" id="tgLink">Bağla</button></div>
-  <div class="row" style="margin-top:6px">
-    <label class="note"><input type="checkbox" id="tgSum" style="width:auto"> Özet</label>
-    <label class="note"><input type="checkbox" id="tgCsv" style="width:auto"> CSV</label>
-    <button class="sec mini" id="tgTest">Deneme mesajı</button>
-    <button class="sec mini" id="tgOff">Kaldır</button>
-  </div>
-  <p class="note" id="tgInfo"></p>
   <h2 style="margin-top:14px">Olay kaydı</h2>
   <p class="note">Bağlantı olayları, uygulama mesajları ve her kodun okuma özeti (kaç kez istendi, kaç kez cevap geldi). Ölçüm kaydından ayrı bir dosyadır; hata analizi için indirip gönderebilirsiniz. Konum ve kimlik bilgisi içermez.</p>
   <p class="note" id="evInfo"></p>
@@ -223,12 +213,24 @@
     <div id="aaosList" style="font:11px/1.5 ui-monospace,monospace;background:#07090c;border-radius:8px;padding:8px;max-height:220px;overflow:auto;white-space:pre-wrap;color:#9aa6b8"></div>
     <div class="row" style="margin-top:6px"><button class="sec mini" id="btnAaosCopy">Listeyi kopyala</button><button class="sec mini" id="btnAaosRetry">Yeniden dene</button></div>
   </div>
+  <h2 style="margin-top:14px">Telegram</h2>
+  <p class="note">Yolculuk bitince özeti ve o yolculuğun kaydını (CSV) Telegram botuna gönderir. Konum, irtifa ve kilometre sayacı sütunları gönderilmez. Bot anahtarı yalnızca bu cihazda saklanır; kimseyle paylaşmayın.</p>
+  <div class="row"><input id="tgToken" type="password" autocomplete="off" spellcheck="false" placeholder="BotFather'ın verdiği anahtar" style="flex:1;min-width:0"><button class="sec mini" id="tgLink">Bağla</button></div>
+  <div class="row" style="margin-top:6px">
+    <label class="note"><input type="checkbox" id="tgSum" style="width:auto"> Özet</label>
+    <label class="note"><input type="checkbox" id="tgCsv" style="width:auto"> CSV</label>
+    <button class="sec mini" id="tgTest">Deneme mesajı</button>
+    <button class="sec mini" id="tgOff">Kaldır</button>
+  </div>
+  <p class="note" id="tgInfo"></p>
+  <div id="srcBox" style="display:none">
   <h2 style="margin-top:14px">Kaynak tanımları</h2>
   <p class="note">Kaynağı bilinmeyen değerler için araç ünitesinin istek/cevap kimliği, kod (DID) ve formül. Sadece okuma (UDS 22) gönderilir. Değer = (başlangıç baytından itibaren uzunluk kadar bayt, işaretsiz) × çarpan + ekleme. Boş bırakılan satır okunmaz.</p>
   <div style="overflow-x:auto"><table id="srcTable"><thead><tr><th>Değer</th><th>İstek ID</th><th>Cevap ID</th><th>DID</th><th>Bayt</th><th>Uzunluk</th><th>Çarpan</th><th>Ekleme</th><th>Her n tur</th></tr></thead><tbody></tbody></table></div>
   <p class="note">Tanım paylaşmak için: aşağıdaki kodu kopyalayabilir ya da size gönderilen kodu yapıştırıp "Uygula"ya basabilirsiniz.</p>
   <textarea id="srcJson"></textarea>
   <div class="row" style="margin-top:8px"><button class="sec mini" id="btnApply">Uygula</button><button class="sec mini" id="btnDefaults">Varsayılanlar</button><button class="sec mini" id="btnCopy">Kopyala</button><button class="mini" id="btnClose">Kapat</button></div>
+  </div>
   <div id="log"></div>
 </dialog>
 
@@ -1481,7 +1483,7 @@ async function logDelete(id){
 $("logTable").addEventListener("click", e=>{ const d=e.target.closest("[data-dl]"), r=e.target.closest("[data-rm]"), t=e.target.closest("[data-tgs]");
   if (d) logExport(d.dataset.dl);
   if (t) logToTg(t.dataset.tgs, t);
-  if (r){ if (r.dataset.ok){ logDelete(r.dataset.rm); } else { r.dataset.ok="1"; r.textContent="Emin misiniz?"; setTimeout(()=>{ if(r.isConnected){ delete r.dataset.ok; r.textContent="Sil"; } },3000); } } });
+  if (r) ASK("Bu oturum kaydı silinsin mi? Geri alınamaz.", "Sil").then(ok=>{ if (ok) logDelete(r.dataset.rm); }); });
 // Lastik basıncı renk kademeleri (psi): 36–42 yeşil, uzaklaştıkça sarı → turuncu → kırmızı
 const TIRE_STAGES = [
   {max:30,  c:"#ff5d5d", t:"< 30 çok düşük"},
@@ -1510,7 +1512,7 @@ $("srcTable").addEventListener("change", e=>{ const tr=e.target.closest("tr[data
   pcfg.sources[tr.dataset.k] = Object.keys(s).length ? s : null;
   savePcfg(); $("srcJson").value=JSON.stringify(pcfg.sources); render(); });
 $("btnApply").onclick=()=>{ try{ const o=JSON.parse($("srcJson").value||"{}"); if (typeof o!=="object"||Array.isArray(o)) throw 0; pcfg.sources=o; savePcfg(); buildSrcTable(); log("Kaynak tanımları uygulandı"); }catch{ log("Kod okunamadı"); } };
-$("btnDefaults").onclick=()=>{ for (const k in DEFAULT_SOURCES) pcfg.sources[k]=Object.assign({}, DEFAULT_SOURCES[k]); savePcfg(); buildSrcTable(); render(); log("Varsayılan kaynaklar yüklendi"); };
+$("btnDefaults").onclick=async ()=>{ if (!await ASK("Kaynak tanımları varsayılana dönsün mü?", "Varsayılanlar")) return; for (const k in DEFAULT_SOURCES) pcfg.sources[k]=Object.assign({}, DEFAULT_SOURCES[k]); savePcfg(); buildSrcTable(); render(); log("Varsayılan kaynaklar yüklendi"); };
 $("btnCopy").onclick=async()=>{ try{ await CLIP().writeText($("srcJson").value); log("Kopyalandı"); }catch{ log("Kopyalanamadı"); } };
 $("btnAaosCopy").onclick=async()=>{ try{ await CLIP().writeText($("aaosStatus").textContent+"\n"+$("aaosList").textContent); log("Kopyalandı"); }catch{} };
 $("btnAaosRetry").onclick=()=>{ try{ AndroidCar.start(); }catch{} };
@@ -1534,7 +1536,7 @@ const evName = () => "EX30_olaylar_"+new Date().toLocaleString("sv-SE").replace(
 function evRender(){ const bad=Object.values(didStat).filter(x=>x.bos>0).length; $("evInfo").textContent = `${EV.length} olay, ${Object.keys(didStat).length} kodun okuma özeti${bad?` (${bad} kodda cevapsız istek var)`:""}.`; }
 $("evDl").onclick=()=>saveText(evName(), evDoc(), "application/json");
 $("evTg").onclick=async()=>{ const b=$("evTg"); b.disabled=true; b.textContent="Gönderiliyor…"; const ok = window.ex30TgDoc ? await window.ex30TgDoc(evName(), evDoc(), "EX30 olay kaydı") : false; b.disabled=false; b.textContent = ok ? "Gönderildi ✓" : "Gönderilemedi (Telegram bağlı mı?)"; setTimeout(()=>b.textContent="Telegram'a gönder", 4000); };
-$("evClear").onclick=()=>{ EV=[]; for (const k in didStat) delete didStat[k]; evDirty=true; evRender(); };
+$("evClear").onclick=async ()=>{ if (!await ASK("Olay kaydı temizlensin mi?", "Temizle")) return; EV=[]; for (const k in didStat) delete didStat[k]; evDirty=true; evRender(); };
 window.ex30OpenSessions = () => { $("logOn").checked=!!pcfg.logOn; $("logMode").value=String(pcfg.logMode); renderLogs(); if (typeof tgRender==="function") tgRender(); evRender(); $("dlgSess").showModal(); };
 $("btnSessClose").onclick=()=>$("dlgSess").close();
 $("btnClose").onclick=()=>$("dlg").close();
@@ -1547,13 +1549,11 @@ $("btnTripAddOk").onclick=()=>{ let n=1; while (trips["c"+n]) n++; const k="c"+n
   trips[k]=newAcc(k, name); trips[k].altStart=trips[k].altRef=geo.alt; saveTrip(); tripView=k; store.set("tripView",k); $("tripAddBox").style.display="none"; lastR=0; render(); };
 $("tripName").onkeydown=e=>{ if (e.key==="Enter") $("btnTripAddOk").click(); };
 $("btnTripPause").onclick=()=>{ const a=trips[tripView]; if (!a || tripView==="auto") return; a.paused=!a.paused; log(tripName(a)+(a.paused?" durduruldu":" devam ediyor")); saveTrip(); lastR=0; render(); };
-$("btnTripDel").onclick=()=>{ const b=$("btnTripDel"); if (!/^c\d+$/.test(tripView)) return;
-  if (!b.dataset.ok){ b.dataset.ok="1"; b.textContent="Emin misiniz?"; setTimeout(()=>{ delete b.dataset.ok; b.textContent="Kaldır"; },3000); return; }
-  delete b.dataset.ok; b.textContent="Kaldır";
+$("btnTripDel").onclick=async ()=>{ if (!/^c\d+$/.test(tripView)) return;
+  if (!await ASK("Bu yolculuk sayacı kaldırılsın mı?", "Kaldır")) return;
   const a=trips[tripView]; if (a && (a.km>0.2||a.kmCar>0.2)){ tripHist.push(summarizeAcc(a, Date.now())); saveHist(); }
   delete trips[tripView]; tripView="A"; store.set("tripView","A"); saveTrip(); lastR=0; render(); };
-$("btnTripReset").onclick=()=>{ const b=$("btnTripReset"); if (!b.dataset.ok){ b.dataset.ok="1"; b.textContent="Emin misiniz?"; setTimeout(()=>{ delete b.dataset.ok; b.textContent="Sıfırla"; },3000); return; }
-  delete b.dataset.ok; b.textContent="Sıfırla";
+$("btnTripReset").onclick=async ()=>{ if (!await ASK("Yolculuk sayacı sıfırlansın mı?", "Sıfırla")) return;
   const a=trips[tripView]; if (a && (a.km>0.2||a.kmCar>0.2)){ tripHist.push(summarizeAcc(a, Date.now())); saveHist(); }
   const old=trips[tripView]; trips[tripView]=newAcc(old.kind, old.name); trips[tripView].altStart=trips[tripView].altRef=geo.alt; saveTrip(); lastR=0; render(); };
 // Geçmiş: ana sayfanın Yolculuklar sekmesine gider (yalnız panel tek başına açıldıysa eski tablo)
@@ -1561,8 +1561,8 @@ $("btnTripHist").onclick=()=>{ try{ if (HOST && window.parent.goTab){ window.par
 $("btnTripClose").onclick=()=>$("dlgTrips").close();
 $("btnTripCsv").onclick=()=>{ if (!tripHist.length) return; const keys=Object.keys(tripHist[0]);
   saveText("EX30_yolculuklar_"+localStamp(Date.now()).slice(0,16).replace(/[: ]/g,"-")+".csv", keys.join(",")+"\n"+tripHist.map(h=>keys.map(k=>h[k]==null?"":String(h[k]).replace(/,/g," ")).join(",")).join("\n")+"\n"); };
-$("btnTripClear").onclick=()=>{ const b=$("btnTripClear"); if (!b.dataset.ok){ b.dataset.ok="1"; b.textContent="Emin misiniz?"; setTimeout(()=>{ delete b.dataset.ok; b.textContent="Tümünü sil"; },3000); return; }
-  tripHist=[]; saveHist(); renderTripHist(); delete b.dataset.ok; b.textContent="Tümünü sil"; };
+$("btnTripClear").onclick=async ()=>{ if (!await ASK("Tüm yolculuk geçmişi silinsin mi? Geri alınamaz.", "Tümünü sil")) return;
+  tripHist=[]; saveHist(); renderTripHist(); };
 if (trips.auto && trips.auto.lastMove && Date.now()-trips.auto.lastMove > AUTO_STOP_MS) endAuto();
 setInterval(saveTrip, 10000);
 window.addEventListener("pagehide", ()=>{ saveTrip(); logFlush(); });
@@ -1701,7 +1701,8 @@ $("tgLink").onclick = async () => {
 $("tgSum").onchange=()=>{ TG.sum=$("tgSum").checked; store.set("tg", TG); };
 $("tgCsv").onchange=()=>{ TG.csv=$("tgCsv").checked; store.set("tg", TG); };
 $("tgTest").onclick=async()=>{ if (!TG.chat){ tgRender(); return; } const r=await tgCall("sendMessage",{chat_id:TG.chat, text:`Deneme (${tgDevice()}): ${new Date().toLocaleString("tr-TR")}`}); $("tgInfo").textContent = r.ok ? "Deneme mesajı gönderildi." : "Gönderilemedi: "+(r.description||""); };
-$("tgOff").onclick=()=>{ if (!confirmBtn($("tgOff"))) return; Object.assign(TG,{token:"", chat:null, chatName:"", bot:""}); tgQ=[]; store.set("tg", TG); store.set("tgQueue", tgQ); tgRender(); };
+$("tgOff").onclick=async ()=>{ if (!await ASK("Telegram bağlantısı kaldırılsın mı? Bot anahtarını yeniden girmen gerekir.", "Kaldır")) return; Object.assign(TG,{token:"", chat:null, chatName:"", bot:""}); tgQ=[]; store.set("tg", TG); store.set("tgQueue", tgQ); tgRender(); };
+const ASK = (m, ok) => { try{ if (window.parent!==window && window.parent.ex30Ask) return window.parent.ex30Ask(m, ok); }catch{} return Promise.resolve(window.confirm(m)); };
 function confirmBtn(b){ if (b.dataset.ok) { delete b.dataset.ok; b.textContent=b.dataset.t; return true; } b.dataset.t=b.textContent; b.dataset.ok="1"; b.textContent="Emin misiniz?"; setTimeout(()=>{ if (b.dataset.ok){ delete b.dataset.ok; b.textContent=b.dataset.t; } },3000); return false; }
 tgRender(); setTimeout(tgFlush, 5000);
 

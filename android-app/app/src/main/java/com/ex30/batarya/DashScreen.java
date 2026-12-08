@@ -265,10 +265,28 @@ public class DashScreen extends Screen {
                 String btn = st.optString("btn", "Bağlan");
                 pb.addAction(new Action.Builder().setTitle(btn)
                         .setBackgroundColor("Bağlan".equals(btn) ? androidx.car.app.model.CarColor.GREEN : androidx.car.app.model.CarColor.RED)
-                        .setOnClickListener(() -> { WebHost.connToggle(); last = ""; }).build());
+                        .setOnClickListener(() -> {
+                            // "Kes" yanlışlıkla basılınca kayıt biter: önce onay sorulur
+                            if ("Kes".equals(btn)) { getScreenManager().push(new AskScreen(getCarContext(), "OBD bağlantısı kesilsin mi? Bu sürüşte otomatik bağlanma da durur; kayıt biter.", "Kes", () -> { WebHost.connToggle(); last = ""; })); return; }
+                            WebHost.connToggle(); last = ""; }).build());
             }
             return new androidx.car.app.model.PaneTemplate.Builder(pb.build())
                     .setTitle("OBD bağlantısı").setHeaderAction(Action.BACK).build();
+        }
+    }
+
+    /** Onay ekranı: geri alınması zor işlemler için (Vazgeç / onay). */
+    static final class AskScreen extends Screen {
+        private final String msg, ok; private final Runnable run;
+        AskScreen(@NonNull CarContext c, String msg, String ok, Runnable run) { super(c); this.msg = msg; this.ok = ok; this.run = run; }
+        @NonNull
+        @Override
+        public Template onGetTemplate() {
+            return new androidx.car.app.model.MessageTemplate.Builder(msg).setTitle("Emin misin?").setHeaderAction(Action.BACK)
+                    .addAction(new Action.Builder().setTitle("Vazgeç").setOnClickListener(() -> getScreenManager().pop()).build())
+                    .addAction(new Action.Builder().setTitle(ok).setBackgroundColor(androidx.car.app.model.CarColor.RED)
+                            .setOnClickListener(() -> { getScreenManager().pop(); run.run(); }).build())
+                    .build();
         }
     }
 

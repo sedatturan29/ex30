@@ -184,6 +184,10 @@
   .leds{display:inline-flex;gap:10px;align-items:center;margin:0 4px}
   /* EX30 Sürüş (orta ekran / Android Auto ayna sayfası): bağlantı ışıkları, adlar yerine simge */
   .dv-leds{display:none}
+  .ask-bg{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px}
+  .ask{background:#161b24;border:1px solid #2b3240;border-radius:16px;padding:20px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+  .ask p{margin:0 0 16px;font-size:16px;line-height:1.45} .ask .row{justify-content:flex-end;gap:10px}
+  .ask button{min-width:110px;padding:12px 16px;font-size:15px} .ask .danger{background:#B23A2E;color:#fff;border:0}
   /* Bağlantı sayfası: kompakt (kaydırmadan sığsın) */
   #tab-conn .card{padding:10px 14px;margin-top:8px} #tab-conn .card h2{font-size:15px;margin:0 0 6px}
   #tab-conn .cn-row{gap:8px;align-items:stretch} #tab-conn .cn-row .bigbtn{flex:1;margin:0;padding:12px} #tab-conn .cn-row .sec{white-space:nowrap}
@@ -2863,9 +2867,9 @@ $("jrList").onclick = e => {
   if (act){
     if (act.dataset.jact==="ren"){ const v=$("jrRen").value.trim(), n=jrNames(); if (v) n[key]=v; else delete n[key]; store.set("tripNames", n); jrEditing=false; renderTrip(); }
     if (act.dataset.jact==="del"){
-      if (!act.dataset.ok){ act.dataset.ok="1"; act.textContent="Emin misiniz?"; setTimeout(()=>{ if (act.isConnected){ delete act.dataset.ok; act.textContent="Sil"; } }, 3000); return; }
-      if (key.startsWith("legacy|")) deleteSession(key.slice(7)); else { try{ panelWin.ex30Trips.remove(key); }catch{} }
-      jrOpen=null; jrEditing=false; renderTrip();
+      ask("Bu yolculuk silinsin mi? Geri alınamaz.", "Sil").then(ok=>{ if (!ok) return;
+        if (key.startsWith("legacy|")) deleteSession(key.slice(7)); else { try{ panelWin.ex30Trips.remove(key); }catch{} }
+        jrOpen=null; jrEditing=false; renderTrip(); }); return;
     }
     return;
   }
@@ -3054,7 +3058,16 @@ setInterval(renderAuto, 1000);
 $("acToggle").onclick = () => { if (obdHold()){ store.set("obdHold", false); ex30AutoConnect(); } else { store.set("obdHold", true); clearTimeout(autoTimer); if (chW) disconnect(); } renderAuto(); connLabel(); };
 btnConn.onclick = () => connToggle(false);
 // fromCar: araç ekranındaki (EX30 Sürüş) bağlantı ekranından; sekme değiştirilmez, kayıtlı adaptöre bağlanılır
-function connToggle(fromCar){
+// Dokunmayla yanlışlıkla yapılınca üzülünecek işlemler için onay penceresi (WebView'da confirm() güvenilmez)
+window.ex30Ask = (msg, okLabel="Evet") => new Promise(res => {
+  const w=document.createElement("div"); w.className="ask-bg"; w.innerHTML=`<div class="ask" role="alertdialog" aria-modal="true"><p></p><div class="row"><button class="sec" data-a="0">Vazgeç</button><button class="danger" data-a="1"></button></div></div>`;
+  w.querySelector("p").textContent=msg; w.querySelector('[data-a="1"]').textContent=okLabel;
+  const done=v=>{ w.remove(); document.removeEventListener("keydown",kd); res(v); }, kd=e=>{ if (e.key==="Escape") done(false); };
+  w.onclick=e=>{ const b=e.target.closest("[data-a]"); if (b) done(b.dataset.a==="1"); else if (e.target===w) done(false); };
+  document.addEventListener("keydown",kd); document.body.appendChild(w); w.querySelector('[data-a="0"]').focus(); });
+const ask = window.ex30Ask;
+async function connToggle(fromCar){
+  if (chW && !fromCar && !await ask("OBD bağlantısı kesilsin mi? Bu sürüşte otomatik bağlanma da durur; kayıt biter.", "Kes")) return;
   if (chW || autoWaiting() || autoBusy){ store.set("obdHold", true);   // yalnızca bu sürüş: ex30CarStart bir sonraki sürüşte sıfırlar clearTimeout(autoTimer); autoFails=0;
     if (chW) disconnect(); else { try{ dev?.gatt?.disconnect(); }catch{} }
     log("OBD bağlantısı kesildi; Bağlan'a basana kadar otomatik bağlanılmaz"); autoStatus("OBD otomatik bağlanması durduruldu; Bağlan'a basınca devam eder."); connLabel(); return; }
@@ -3449,8 +3462,7 @@ function pfTick(){
   pvHero(live?s:null); pfMeters(live?s:null); pvPedals(live?s:null); pfCar(live?s:null); pfGCircle(s, live);
 }
 setInterval(pfTick, 250);
-$("pfReset").onclick=()=>{ const b=$("pfReset"); if (!b.dataset.ok){ b.dataset.ok="1"; b.textContent="Emin misiniz?"; setTimeout(()=>{ delete b.dataset.ok; b.textContent="Rekorları sıfırla"; },3000); return; }
-  delete b.dataset.ok; b.textContent="Rekorları sıfırla"; pfTrail=[]; pfEnv.fill(0); pfSess={up:0,dn:0,lt:0,rt:0}; pf={since:Date.now()}; store.set("perfPeaks",pf); pfTick(); };
+$("pfReset").onclick=async ()=>{ if (!await ask("Performans rekorları sıfırlansın mı?", "Sıfırla")) return; pfTrail=[]; pfEnv.fill(0); pfSess={up:0,dn:0,lt:0,rt:0}; pf={since:Date.now()}; store.set("perfPeaks",pf); pfTick(); };
 
 
 // =====================================================================
@@ -3814,7 +3826,7 @@ $("cjList").addEventListener("change", e => {
 $("cjList").addEventListener("click", e => {
   const sv=e.target.closest("[data-cjsave]"); if (sv){ cjSave(sv.dataset.cjsave); return; }
   const ss2=e.target.closest("[data-stsave]"); if (ss2){ stSave(ss2.dataset.stsave); return; }
-  const sd=e.target.closest("[data-stdel]"); if (sd){ const a=stations(); const st=a[+sd.dataset.stdel]; if (st && confirm(st.n+" silinsin mi?")){ a.splice(+sd.dataset.stdel,1); saveStations(a); renderCharge(); } return; }
+  const sd=e.target.closest("[data-stdel]"); if (sd){ const a=stations(); const st=a[+sd.dataset.stdel]; if (st) ask(st.n+" silinsin mi?", "Sil").then(ok=>{ if (ok){ a.splice(+sd.dataset.stdel,1); saveStations(a); renderCharge(); } }); return; }
   const cv=e.target.closest("[data-cjcurve]"); if (cv){ $("chgPick").value=cv.dataset.cjcurve; renderCharge(); $("chgChartCard").scrollIntoView({behavior:"smooth"}); return; }
   if (e.target.closest(".cj-ed")) return;
   const r=e.target.closest("[data-cj]"); if (r){ cjOpen = cjOpen===r.dataset.cj ? null : r.dataset.cj; renderCharge(); }
@@ -3877,9 +3889,8 @@ asRefresh();
 
 $("scHist").onchange = () => loadScan(scans.find(s=>s.id===$("scHist").value));
 $("scDl").onclick = () => { if (curScan) saveFileText(`EX30_tarama_${curScan.tx.slice(4)}_${curScan.range}_${curScan.id}.csv`, scanCsv(curScan)); };
-$("scDel").onclick = () => { const b=$("scDel"); if (!curScan) return;
-  if (!b.dataset.ok){ b.dataset.ok="1"; b.textContent="Emin misiniz?"; setTimeout(()=>{ delete b.dataset.ok; b.textContent="Sil"; },3000); return; }
-  delete b.dataset.ok; b.textContent="Sil"; scans=scans.filter(s=>s!==curScan); saveScans(); fillScanHist(); loadScan(scans[scans.length-1]); };
+$("scDel").onclick = async () => { if (!curScan) return;
+  if (!await ask("Bu tarama silinsin mi?", "Sil")) return; scans=scans.filter(s=>s!==curScan); saveScans(); fillScanHist(); loadScan(scans[scans.length-1]); };
 if (location.hash==="#panel") setTimeout(()=>goTab("panel"), 0);
 // Ayna modu (Android Auto / orta ekran sürüş ekranı): sadece Panel ya da Performans, üst çubuk ve sekmeler gizli
 if (/mirror/.test(location.hash)){ document.body.classList.add("mirror"); const go=()=>goTab(/perf/.test(location.hash)?"perf":/panel/.test(location.hash)?"panel":/trip/.test(location.hash)?"trip":/charge/.test(location.hash)?"charge":/alper/.test(location.hash)?"alper":"drive"); if (document.readyState==="complete") go(); else window.addEventListener("load", go); }
@@ -3960,7 +3971,8 @@ $("csList").onclick = e => { const b=e.target.closest("button"); if (!b) return;
   if (d.cs){ csOpen = csOpen===+d.cs ? null : +d.cs; if (csOpen){ csRecalc([csOpen]); } renderCs(); return; }
   if (d.csadd){ const v=parseFloat(($("csVal").value||"").replace(",",".")); if (!isFinite(v)) return; (csEntries[d.csadd]=csEntries[d.csadd]||[]).push({t:Date.now(), v}); while (csEntries[d.csadd].length>30) csEntries[d.csadd].shift(); store.set("csEntries", csEntries);
     const x=it(d.csadd); if (chW && x) { csReadAll(x.tx); } else { csRecalc([+d.csadd]); renderCs(); } return; }
-  if (d.csclr){ delete csEntries[d.csclr]; store.set("csEntries", csEntries); csRecalc([+d.csclr]); renderCs(); return; }
+  if (d.csclr){ const id=d.csclr; ask("Girilen değerler temizlensin mi?", "Temizle").then(ok=>{ if (!ok) return; delete csEntries[id]; store.set("csEntries", csEntries); csRecalc([+id]); renderCs(); }); return; }
+  if (false){ delete csEntries[d.csclr]; store.set("csEntries", csEntries); csRecalc([+d.csclr]); renderCs(); return; }
   if (d.csscan){ const x=it(d.csscan); csRun([[x.tx, CS_PLAN[x.tx]]], `${CS_UNAME[x.u]} bilinen aralıklar`); return; }
   if (d.csre){ const x=it(d.csre); csReadAll(x.tx); return; }
   if (d.csok){ const [id,i]=d.csok.split(":"); const x=it(id), c=(csCands[id]||[])[+i]; if (x && c){ csConfirm(x, c); renderCs(); } return; }
@@ -3972,7 +3984,7 @@ $("ptBtn").onclick = pedalTest;
 $("scCopy").onclick = () => copyText(curScan ? scanCsv(curScan) : "unite,istek,cevap,kod,ham,onceki\n"+scanRes.map(x=>`${x.unit},${x.tx},${x.rx},${x.did},${hexb(x.bytes)},${x.prev?hexb(x.prev):""}`).join("\n"), "Tarama sonucu");
 document.addEventListener("click", e => {
   const d=e.target.closest("[data-del]"), c=e.target.closest("[data-csv]");
-  if (d){ if (d.dataset.confirm){ deleteSession(d.dataset.del); } else { d.dataset.confirm="1"; d.textContent="Emin misiniz?"; setTimeout(()=>{ if(d.isConnected){ delete d.dataset.confirm; d.textContent="Sil"; } }, 3000); } }
+  if (d) ask("Bu kayıt silinsin mi? Geri alınamaz.", "Sil").then(ok=>{ if (ok) deleteSession(d.dataset.del); });
   if (c){ const s=sessions.find(x=>x.id===c.dataset.csv); if (s) copyText(sessionCsv(s), "Kayıt CSV"); }
   { const b=e.target.closest("[data-tgs]"); if (b){ const s=sessions.find(x=>x.id===b.dataset.tgs); if (s) chargeTg(s, true); } }
 });
@@ -4184,16 +4196,6 @@ renderAll();
   </div>
   <p class="note" id="logInfo"></p>
   <div style="overflow-x:auto"><table id="logTable"><thead><tr><th>Başlangıç</th><th>Süre</th><th>Satır</th><th>Boyut</th><th></th></tr></thead><tbody></tbody></table></div>
-  <h2 style="margin-top:14px">Telegram</h2>
-  <p class="note">Yolculuk bitince özeti ve o yolculuğun kaydını (CSV) Telegram botuna gönderir. Konum, irtifa ve kilometre sayacı sütunları gönderilmez. Bot anahtarı yalnızca bu cihazda saklanır; kimseyle paylaşmayın.</p>
-  <div class="row"><input id="tgToken" type="password" autocomplete="off" spellcheck="false" placeholder="BotFather'ın verdiği anahtar" style="flex:1;min-width:0"><button class="sec mini" id="tgLink">Bağla</button></div>
-  <div class="row" style="margin-top:6px">
-    <label class="note"><input type="checkbox" id="tgSum" style="width:auto"> Özet</label>
-    <label class="note"><input type="checkbox" id="tgCsv" style="width:auto"> CSV</label>
-    <button class="sec mini" id="tgTest">Deneme mesajı</button>
-    <button class="sec mini" id="tgOff">Kaldır</button>
-  </div>
-  <p class="note" id="tgInfo"></p>
   <h2 style="margin-top:14px">Olay kaydı</h2>
   <p class="note">Bağlantı olayları, uygulama mesajları ve her kodun okuma özeti (kaç kez istendi, kaç kez cevap geldi). Ölçüm kaydından ayrı bir dosyadır; hata analizi için indirip gönderebilirsiniz. Konum ve kimlik bilgisi içermez.</p>
   <p class="note" id="evInfo"></p>
@@ -4214,12 +4216,24 @@ renderAll();
     <div id="aaosList" style="font:11px/1.5 ui-monospace,monospace;background:#07090c;border-radius:8px;padding:8px;max-height:220px;overflow:auto;white-space:pre-wrap;color:#9aa6b8"></div>
     <div class="row" style="margin-top:6px"><button class="sec mini" id="btnAaosCopy">Listeyi kopyala</button><button class="sec mini" id="btnAaosRetry">Yeniden dene</button></div>
   </div>
+  <h2 style="margin-top:14px">Telegram</h2>
+  <p class="note">Yolculuk bitince özeti ve o yolculuğun kaydını (CSV) Telegram botuna gönderir. Konum, irtifa ve kilometre sayacı sütunları gönderilmez. Bot anahtarı yalnızca bu cihazda saklanır; kimseyle paylaşmayın.</p>
+  <div class="row"><input id="tgToken" type="password" autocomplete="off" spellcheck="false" placeholder="BotFather'ın verdiği anahtar" style="flex:1;min-width:0"><button class="sec mini" id="tgLink">Bağla</button></div>
+  <div class="row" style="margin-top:6px">
+    <label class="note"><input type="checkbox" id="tgSum" style="width:auto"> Özet</label>
+    <label class="note"><input type="checkbox" id="tgCsv" style="width:auto"> CSV</label>
+    <button class="sec mini" id="tgTest">Deneme mesajı</button>
+    <button class="sec mini" id="tgOff">Kaldır</button>
+  </div>
+  <p class="note" id="tgInfo"></p>
+  <div id="srcBox" style="display:none">
   <h2 style="margin-top:14px">Kaynak tanımları</h2>
   <p class="note">Kaynağı bilinmeyen değerler için araç ünitesinin istek/cevap kimliği, kod (DID) ve formül. Sadece okuma (UDS 22) gönderilir. Değer = (başlangıç baytından itibaren uzunluk kadar bayt, işaretsiz) × çarpan + ekleme. Boş bırakılan satır okunmaz.</p>
   <div style="overflow-x:auto"><table id="srcTable"><thead><tr><th>Değer</th><th>İstek ID</th><th>Cevap ID</th><th>DID</th><th>Bayt</th><th>Uzunluk</th><th>Çarpan</th><th>Ekleme</th><th>Her n tur</th></tr></thead><tbody></tbody></table></div>
   <p class="note">Tanım paylaşmak için: aşağıdaki kodu kopyalayabilir ya da size gönderilen kodu yapıştırıp "Uygula"ya basabilirsiniz.</p>
   <textarea id="srcJson"></textarea>
   <div class="row" style="margin-top:8px"><button class="sec mini" id="btnApply">Uygula</button><button class="sec mini" id="btnDefaults">Varsayılanlar</button><button class="sec mini" id="btnCopy">Kopyala</button><button class="mini" id="btnClose">Kapat</button></div>
+  </div>
   <div id="log"></div>
 </dialog>
 
@@ -5472,7 +5486,7 @@ async function logDelete(id){
 $("logTable").addEventListener("click", e=>{ const d=e.target.closest("[data-dl]"), r=e.target.closest("[data-rm]"), t=e.target.closest("[data-tgs]");
   if (d) logExport(d.dataset.dl);
   if (t) logToTg(t.dataset.tgs, t);
-  if (r){ if (r.dataset.ok){ logDelete(r.dataset.rm); } else { r.dataset.ok="1"; r.textContent="Emin misiniz?"; setTimeout(()=>{ if(r.isConnected){ delete r.dataset.ok; r.textContent="Sil"; } },3000); } } });
+  if (r) ASK("Bu oturum kaydı silinsin mi? Geri alınamaz.", "Sil").then(ok=>{ if (ok) logDelete(r.dataset.rm); }); });
 // Lastik basıncı renk kademeleri (psi): 36–42 yeşil, uzaklaştıkça sarı → turuncu → kırmızı
 const TIRE_STAGES = [
   {max:30,  c:"#ff5d5d", t:"< 30 çok düşük"},
@@ -5501,7 +5515,7 @@ $("srcTable").addEventListener("change", e=>{ const tr=e.target.closest("tr[data
   pcfg.sources[tr.dataset.k] = Object.keys(s).length ? s : null;
   savePcfg(); $("srcJson").value=JSON.stringify(pcfg.sources); render(); });
 $("btnApply").onclick=()=>{ try{ const o=JSON.parse($("srcJson").value||"{}"); if (typeof o!=="object"||Array.isArray(o)) throw 0; pcfg.sources=o; savePcfg(); buildSrcTable(); log("Kaynak tanımları uygulandı"); }catch{ log("Kod okunamadı"); } };
-$("btnDefaults").onclick=()=>{ for (const k in DEFAULT_SOURCES) pcfg.sources[k]=Object.assign({}, DEFAULT_SOURCES[k]); savePcfg(); buildSrcTable(); render(); log("Varsayılan kaynaklar yüklendi"); };
+$("btnDefaults").onclick=async ()=>{ if (!await ASK("Kaynak tanımları varsayılana dönsün mü?", "Varsayılanlar")) return; for (const k in DEFAULT_SOURCES) pcfg.sources[k]=Object.assign({}, DEFAULT_SOURCES[k]); savePcfg(); buildSrcTable(); render(); log("Varsayılan kaynaklar yüklendi"); };
 $("btnCopy").onclick=async()=>{ try{ await CLIP().writeText($("srcJson").value); log("Kopyalandı"); }catch{ log("Kopyalanamadı"); } };
 $("btnAaosCopy").onclick=async()=>{ try{ await CLIP().writeText($("aaosStatus").textContent+"\n"+$("aaosList").textContent); log("Kopyalandı"); }catch{} };
 $("btnAaosRetry").onclick=()=>{ try{ AndroidCar.start(); }catch{} };
@@ -5525,7 +5539,7 @@ const evName = () => "EX30_olaylar_"+new Date().toLocaleString("sv-SE").replace(
 function evRender(){ const bad=Object.values(didStat).filter(x=>x.bos>0).length; $("evInfo").textContent = `${EV.length} olay, ${Object.keys(didStat).length} kodun okuma özeti${bad?` (${bad} kodda cevapsız istek var)`:""}.`; }
 $("evDl").onclick=()=>saveText(evName(), evDoc(), "application/json");
 $("evTg").onclick=async()=>{ const b=$("evTg"); b.disabled=true; b.textContent="Gönderiliyor…"; const ok = window.ex30TgDoc ? await window.ex30TgDoc(evName(), evDoc(), "EX30 olay kaydı") : false; b.disabled=false; b.textContent = ok ? "Gönderildi ✓" : "Gönderilemedi (Telegram bağlı mı?)"; setTimeout(()=>b.textContent="Telegram'a gönder", 4000); };
-$("evClear").onclick=()=>{ EV=[]; for (const k in didStat) delete didStat[k]; evDirty=true; evRender(); };
+$("evClear").onclick=async ()=>{ if (!await ASK("Olay kaydı temizlensin mi?", "Temizle")) return; EV=[]; for (const k in didStat) delete didStat[k]; evDirty=true; evRender(); };
 window.ex30OpenSessions = () => { $("logOn").checked=!!pcfg.logOn; $("logMode").value=String(pcfg.logMode); renderLogs(); if (typeof tgRender==="function") tgRender(); evRender(); $("dlgSess").showModal(); };
 $("btnSessClose").onclick=()=>$("dlgSess").close();
 $("btnClose").onclick=()=>$("dlg").close();
@@ -5538,13 +5552,11 @@ $("btnTripAddOk").onclick=()=>{ let n=1; while (trips["c"+n]) n++; const k="c"+n
   trips[k]=newAcc(k, name); trips[k].altStart=trips[k].altRef=geo.alt; saveTrip(); tripView=k; store.set("tripView",k); $("tripAddBox").style.display="none"; lastR=0; render(); };
 $("tripName").onkeydown=e=>{ if (e.key==="Enter") $("btnTripAddOk").click(); };
 $("btnTripPause").onclick=()=>{ const a=trips[tripView]; if (!a || tripView==="auto") return; a.paused=!a.paused; log(tripName(a)+(a.paused?" durduruldu":" devam ediyor")); saveTrip(); lastR=0; render(); };
-$("btnTripDel").onclick=()=>{ const b=$("btnTripDel"); if (!/^c\d+$/.test(tripView)) return;
-  if (!b.dataset.ok){ b.dataset.ok="1"; b.textContent="Emin misiniz?"; setTimeout(()=>{ delete b.dataset.ok; b.textContent="Kaldır"; },3000); return; }
-  delete b.dataset.ok; b.textContent="Kaldır";
+$("btnTripDel").onclick=async ()=>{ if (!/^c\d+$/.test(tripView)) return;
+  if (!await ASK("Bu yolculuk sayacı kaldırılsın mı?", "Kaldır")) return;
   const a=trips[tripView]; if (a && (a.km>0.2||a.kmCar>0.2)){ tripHist.push(summarizeAcc(a, Date.now())); saveHist(); }
   delete trips[tripView]; tripView="A"; store.set("tripView","A"); saveTrip(); lastR=0; render(); };
-$("btnTripReset").onclick=()=>{ const b=$("btnTripReset"); if (!b.dataset.ok){ b.dataset.ok="1"; b.textContent="Emin misiniz?"; setTimeout(()=>{ delete b.dataset.ok; b.textContent="Sıfırla"; },3000); return; }
-  delete b.dataset.ok; b.textContent="Sıfırla";
+$("btnTripReset").onclick=async ()=>{ if (!await ASK("Yolculuk sayacı sıfırlansın mı?", "Sıfırla")) return;
   const a=trips[tripView]; if (a && (a.km>0.2||a.kmCar>0.2)){ tripHist.push(summarizeAcc(a, Date.now())); saveHist(); }
   const old=trips[tripView]; trips[tripView]=newAcc(old.kind, old.name); trips[tripView].altStart=trips[tripView].altRef=geo.alt; saveTrip(); lastR=0; render(); };
 // Geçmiş: ana sayfanın Yolculuklar sekmesine gider (yalnız panel tek başına açıldıysa eski tablo)
@@ -5552,8 +5564,8 @@ $("btnTripHist").onclick=()=>{ try{ if (HOST && window.parent.goTab){ window.par
 $("btnTripClose").onclick=()=>$("dlgTrips").close();
 $("btnTripCsv").onclick=()=>{ if (!tripHist.length) return; const keys=Object.keys(tripHist[0]);
   saveText("EX30_yolculuklar_"+localStamp(Date.now()).slice(0,16).replace(/[: ]/g,"-")+".csv", keys.join(",")+"\n"+tripHist.map(h=>keys.map(k=>h[k]==null?"":String(h[k]).replace(/,/g," ")).join(",")).join("\n")+"\n"); };
-$("btnTripClear").onclick=()=>{ const b=$("btnTripClear"); if (!b.dataset.ok){ b.dataset.ok="1"; b.textContent="Emin misiniz?"; setTimeout(()=>{ delete b.dataset.ok; b.textContent="Tümünü sil"; },3000); return; }
-  tripHist=[]; saveHist(); renderTripHist(); delete b.dataset.ok; b.textContent="Tümünü sil"; };
+$("btnTripClear").onclick=async ()=>{ if (!await ASK("Tüm yolculuk geçmişi silinsin mi? Geri alınamaz.", "Tümünü sil")) return;
+  tripHist=[]; saveHist(); renderTripHist(); };
 if (trips.auto && trips.auto.lastMove && Date.now()-trips.auto.lastMove > AUTO_STOP_MS) endAuto();
 setInterval(saveTrip, 10000);
 window.addEventListener("pagehide", ()=>{ saveTrip(); logFlush(); });
@@ -5692,7 +5704,8 @@ $("tgLink").onclick = async () => {
 $("tgSum").onchange=()=>{ TG.sum=$("tgSum").checked; store.set("tg", TG); };
 $("tgCsv").onchange=()=>{ TG.csv=$("tgCsv").checked; store.set("tg", TG); };
 $("tgTest").onclick=async()=>{ if (!TG.chat){ tgRender(); return; } const r=await tgCall("sendMessage",{chat_id:TG.chat, text:`Deneme (${tgDevice()}): ${new Date().toLocaleString("tr-TR")}`}); $("tgInfo").textContent = r.ok ? "Deneme mesajı gönderildi." : "Gönderilemedi: "+(r.description||""); };
-$("tgOff").onclick=()=>{ if (!confirmBtn($("tgOff"))) return; Object.assign(TG,{token:"", chat:null, chatName:"", bot:""}); tgQ=[]; store.set("tg", TG); store.set("tgQueue", tgQ); tgRender(); };
+$("tgOff").onclick=async ()=>{ if (!await ASK("Telegram bağlantısı kaldırılsın mı? Bot anahtarını yeniden girmen gerekir.", "Kaldır")) return; Object.assign(TG,{token:"", chat:null, chatName:"", bot:""}); tgQ=[]; store.set("tg", TG); store.set("tgQueue", tgQ); tgRender(); };
+const ASK = (m, ok) => { try{ if (window.parent!==window && window.parent.ex30Ask) return window.parent.ex30Ask(m, ok); }catch{} return Promise.resolve(window.confirm(m)); };
 function confirmBtn(b){ if (b.dataset.ok) { delete b.dataset.ok; b.textContent=b.dataset.t; return true; } b.dataset.t=b.textContent; b.dataset.ok="1"; b.textContent="Emin misiniz?"; setTimeout(()=>{ if (b.dataset.ok){ delete b.dataset.ok; b.textContent=b.dataset.t; } },3000); return false; }
 tgRender(); setTimeout(tgFlush, 5000);
 
