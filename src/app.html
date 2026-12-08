@@ -245,8 +245,11 @@
   .nom-rows span i{font-style:normal;color:var(--mut);font-size:14px;margin-left:6px}
   .nom-rows .big{font-size:28px;font-weight:600}
   .nom-rows .short{color:var(--warn)} .nom-rows .good{color:var(--ok)}
-  body.mirror #tab-charge.act{grid-template-rows:minmax(0,1fr) auto auto}
-  body.mirror #tab-charge .grid{grid-column:1;grid-row:1}
+  /* Araç ekranı şarj: kutular üstte, grafik altta kalan yeri kaplar */
+  body.mirror #tab-charge.act{grid-template-columns:minmax(0,1fr) !important;grid-template-rows:auto auto auto minmax(0,1fr) !important}
+  body.mirror #tab-charge .grid{grid-column:1;grid-row:1;grid-template-columns:repeat(5,minmax(0,1fr)) !important}
+  body.mirror #tab-charge .grid .tile{padding:6px 10px}
+  body.mirror #tab-charge .grid .tile .v{font-size:clamp(18px,3.6vh,40px) !important}
   /* Araç tarafı ve "kaçta bitirmeliyim" kutuları: ana kutuların altında ayrı satırda, küçük (üst üste binmesin) */
   body.mirror #tab-charge #chgCarGrid{grid-row:2;grid-template-columns:repeat(4,minmax(0,1fr))}
   body.mirror #tab-charge #chgCarGrid:empty{display:none}
@@ -258,7 +261,7 @@
   body.mirror #nomCard{grid-column:1;grid-row:3;margin:1px 0 0 0 !important;padding:10px 14px}
   body.mirror #nomCard h2{display:none} body.mirror #nomNote{display:none}
   body.mirror .nom-rows{gap:2px 12px} body.mirror .nom-rows .big{font-size:clamp(20px,4.6vh,40px)}
-  body.mirror #chgChartCard{grid-column:2;grid-row:1 / span 3}
+  body.mirror #chgChartCard{grid-column:1;grid-row:4}
   #chgMirrorEmpty{display:none}
   body.mirror .bar, body.mirror #tabs, body.mirror #log, body.mirror #pfReset{display:none !important}
   body.mirror main, body.mirror .wrap{padding-top:0 !important}
@@ -2340,7 +2343,7 @@ function chgEtaTiles(soc, pin, cap){
   let lim=null; try{ const cc=panelWin&&panelWin.ex30CarCharge?panelWin.ex30CarCharge():null; lim=cc&&cc.lim; }catch{}
   const tg=[80,90,100].filter(x=>x>soc+0.5), out=tg.map(x=>{ const ms=chgEta(soc,x,pin,cap||64); return batTile(`%${x}'${x===90?"a":"e"} kalan`, ms!=null?dur(ms):null, "", x===80?"bundan sonra güç belirgin düşer":x===lim?"aracın hedefi":""); });
   const a=chgEta(Math.max(soc,80),100,pin,cap||64), b=chgEta(soc,Math.max(soc,80),pin,cap||64);
-  if (a!=null && soc<80) out.push(batTile("Öneri", "%80'de kes", "", `%80'e ${dur(b)}; son %20 için ${dur(a)} daha gerekir`));
+  if (a!=null && soc<80) out.push(batTile("Öneri: şurada kes", "%80", "", `%80'e ${dur(b)}; son %20 için ${dur(a)} daha gerekir`));
   return out.join(""); }
 // Lastik kayması ve fren diski uyarısı (Sürüş ekranı, birkaç saniye görünür)
 let dvAlertT=0;
