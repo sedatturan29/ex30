@@ -2136,7 +2136,10 @@ function chart(cv, o){
     if (rng[1]){ const v=rng[1][1]-(rng[1][1]-rng[1][0])*i/4; const tx=o.yFmt?.[1]?o.yFmt[1](v):v.toFixed(0); g.fillStyle="#8a94a6"; g.fillText(tx, W-R+4, yy+4); }
   }
   g.fillStyle="#8a94a6";
-  for (let i=0;i<=4;i++){ const x=o.xMin+(o.xMax-o.xMin)*i/4, tx=o.xFmt(x), w=g.measureText(tx).width; g.fillText(tx, Math.min(Math.max(X(x)-w/2, 0), W-w), H-4); }
+  if (!o.xTicks) for (let i=0;i<=4;i++){ const x=o.xMin+(o.xMax-o.xMin)*i/4, tx=o.xFmt(x), w=g.measureText(tx).width; g.fillText(tx, Math.min(Math.max(X(x)-w/2, 0), W-w), H-4); }
+  else { let lastR=-99;   // özel x işaretleri (ör. nominal eğride gücün düştüğü şarj yüzdeleri): çakışan etiket atlanır, çizgi işareti hep konur
+    for (const x of [...o.xTicks].sort((a,b)=>a-b)){ const px=X(x); g.strokeStyle="#8E999F"; g.beginPath(); g.moveTo(px,H-B); g.lineTo(px,H-B+4); g.stroke();
+      const tx=o.xFmt(x), w=g.measureText(tx).width, lx=Math.min(Math.max(px-w/2,0),W-w); if (lx>=lastR+4){ g.fillStyle="#8a94a6"; g.fillText(tx, lx, H-4); lastR=lx+w; } } }
   // Sol eksende özel işaretler (ör. nominal eğrinin basamakları): çakışan etiketler atlanır, çizgi işareti hep konur
   if (o.yTicks0 && rng[0]){ let lastY=-99; g.fillStyle="#8a94a6";
     for (const v of [...o.yTicks0].sort((a,b)=>b-a)){ const yy=Y(v,0); if (yy<T-2 || yy>H-B+2) continue;
@@ -2229,7 +2232,7 @@ function chargeChart(ss){
   // Eksenler sabit: %0–100 ve 0–160 kW, nominal eğri her zaman tam görünür; şarj bu çerçevede çizilir
   const lo=0, hi=100;
   chart($("cvCharge"), {xMin:lo, xMax:hi, xFmt:x=>"%"+x.toFixed(0), zero:[true], minSpan:[10,4],
-    yFmt:[v=>v.toFixed(0), v=>v.toFixed(0)+"°"], yTicks0:[0, ...NOM_CURVE.map(x=>x[1])],
+    yFmt:[v=>v.toFixed(0), v=>v.toFixed(0)+"°"], yTicks0:[0, ...NOM_CURVE.map(x=>x[1])], xTicks:[0, 10, ...NOM_CURVE.map(x=>x[0])],
     series:[{color:"#8E999F", dash:[6,5], pts:(()=>{ const o=[]; for (let x=0; x<=100; x+=0.5){ let k=null; for (const [lim,kw] of NOM_CURVE) if (x<=lim){ k=kw; break; } o.push([x, x<10?null:k]); } return o; })()},
       {color:C.ok, tag:v=>Math.round(v)+" kW", pts:pts.map(x=>[x.soc, x.P==null?null:-x.P])}, {color:C.hot, axis:1, tag:v=>v.toFixed(1).replace(".",",")+"°", pts:pts.map(x=>[x.soc, x.avg])}]});
 }
