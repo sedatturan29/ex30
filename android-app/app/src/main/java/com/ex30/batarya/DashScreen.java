@@ -92,7 +92,8 @@ public class DashScreen extends Screen {
             h.post(() -> {
                 if (mirror == null) return;
                 lastX = x; lastY = y;
-                if (live) tap(mirror, x, y);
+                // Dokunuş sayfada JS ile tıklamaya çevrilir (sanal ekrana yapay dokunma olayı güvenilir değil)
+                if (live) mirror.evaluateJavascript("window.ex30CarTap&&ex30CarTap(" + Math.round(x) + "," + Math.round(y) + ")", null);
                 mirror.evaluateJavascript("window.ex30ShowLeds&&ex30ShowLeds()", null);
             });
         }
@@ -119,19 +120,8 @@ public class DashScreen extends Screen {
     public DashScreen(@NonNull CarContext ctx) {
         super(ctx);
         try { ctx.getCarService(AppManager.class).setSurfaceCallback(cb); } catch (Throwable ignored) { }
-        // Tek simge: tam uygulama (MainActivity) hiç açılmasa da izinler buradan, tek pencerede istenir
-        if (ctx.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)) {
-            java.util.List<String> need = new java.util.ArrayList<>();
-            if (android.os.Build.VERSION.SDK_INT >= 31) { need.add(android.Manifest.permission.BLUETOOTH_SCAN); need.add(android.Manifest.permission.BLUETOOTH_CONNECT); }
-            if (android.os.Build.VERSION.SDK_INT >= 33) need.add(android.Manifest.permission.POST_NOTIFICATIONS);
-            java.util.Collections.addAll(need, CarBridge.RUNTIME_PERMS);
-            java.util.List<String> miss = new java.util.ArrayList<>();
-            for (String q : need) if (ctx.checkSelfPermission(q) != android.content.pm.PackageManager.PERMISSION_GRANTED) miss.add(q);
-            if (!miss.isEmpty()) h.postDelayed(() -> {
-                try { getCarContext().requestPermissions(miss, (ok, no) -> WebHost.jsLog("İzinler: verilen " + ok.size() + ", reddedilen " + no.size())); }
-                catch (Throwable t) { WebHost.jsLog("İzin istenemedi: " + t); }
-            }, 800);
-        }
+        // Orta ekran: uygulamanın sayfası (WebView) yüzey gelmeden hazır olsun — yoksa canlı mod yerine ayna açılır
+        if (ctx.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)) WebHost.get(ctx);
         getLifecycle().addObserver((LifecycleEventObserver) (s, e) -> {
             if (e == Lifecycle.Event.ON_START) { h.removeCallbacks(tick); h.post(tick); WebHost.carPage(page); ownPush = false;
                 WebHost w = WebHost.peek();
@@ -309,6 +299,37 @@ public class DashScreen extends Screen {
             }
             return new androidx.car.app.model.PaneTemplate.Builder(pb.build())
                     .setTitle("OBD bağlantısı").setHeaderAction(Action.BACK).build();
+        }
+    }
+
+    /** Eksik izin varsa ilk açılışta gösterilir: tek düğmeyle hepsi istenir. */
+    static java.util.List<String> missingPerms(Context c) {
+        java.util.List<String> need = new java.util.ArrayList<>();
+        if (android.os.Build.VERSION.SDK_INT >= 31) { need.add(android.Manifest.permission.BLUETOOTH_SCAN); need.add(android.Manifest.permission.BLUETOOTH_CONNECT); }
+        if (android.os.Build.VERSION.SDK_INT >= 33) need.add(android.Manifest.permission.POST_NOTIFICATIONS);
+        java.util.Collections.addAll(need, CarBridge.RUNTIME_PERMS);
+        java.util.List<String> miss = new java.util.ArrayList<>();
+        for (String q : need) if (c.checkSelfPermission(q) != android.content.pm.PackageManager.PERMISSION_GRANTED) miss.add(q);
+        return miss;
+    }
+    static final class PermScreen extends Screen {
+        private String note = "OBD adaptörüne bağlanmak (Bluetooth), kayıt bildirimi ve aracın hız, enerji, lastik, kilometre bilgilerini okumak için izin gerekli.";
+        PermScreen(@NonNull CarContext c) { super(c); }
+        @NonNull
+        @Override
+        public Template onGetTemplate() {
+            return new androidx.car.app.model.MessageTemplate.Builder(note).setTitle("EX30 Reader izinleri").setHeaderAction(Action.BACK)
+                    .addAction(new Action.Builder().setTitle("İzin ver").setBackgroundColor(androidx.car.app.model.CarColor.GREEN).setOnClickListener(() -> {
+                        try {
+                            getCarContext().requestPermissions(missingPerms(getCarContext()), (ok, no) -> {
+                                WebHost.jsLog("İzinler: verilen " + ok.size() + ", reddedilen " + no.size() + (no.isEmpty() ? "" : " " + no));
+                                if (missingPerms(getCarContext()).isEmpty()) { getScreenManager().pop(); WebHost.onCarStart(getCarContext()); }
+                                else { note = "Bazı izinler verilmedi: " + no.size() + " adet. Tekrar deneyin ya da Ayarlar > Uygulamalar > EX30 Reader > İzinler."; invalidate(); }
+                            });
+                        } catch (Throwable t) { WebHost.jsLog("İzin istenemedi: " + t); note = "İzin penceresi açılamadı: " + t.getMessage(); invalidate(); }
+                    }).build())
+                    .addAction(new Action.Builder().setTitle("Sonra").setOnClickListener(() -> getScreenManager().pop()).build())
+                    .build();
         }
     }
 

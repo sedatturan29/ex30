@@ -3966,6 +3966,17 @@ window.ex30CarFull = on => { const b=document.body; if (!carLive) return;
     b.classList.remove("mirror"); b.classList.add("carfull"); goTab(carLive.full || "conn"); window.scrollTo(0,0); }
   else if (b.classList.contains("carfull")){ carLive.full = tab; b.classList.remove("carfull"); b.classList.add("mirror"); goTab(MIRROR_TABS.includes(tab)?tab:"drive"); } };
 setInterval(() => { if (document.body.classList.contains("carfull") && (carSpd()??0) > 2){ ex30CarFull(false); goTab("drive"); } }, 1000);
+// Araç ekranında dokunuş → tıklama (iframe içine de iner). İlk birkaç dokunuş olay kaydına yazılır (hata raporunda görünsün)
+let carTapN=0;
+window.ex30CarTap = (x, y) => { const k=window.devicePixelRatio||1; let doc=document, cx=x/k, cy=y/k, el=doc.elementFromPoint(cx,cy);
+  for (let n=0; el && el.tagName==="IFRAME" && n<3; n++){ try{ const r=el.getBoundingClientRect(); doc=el.contentDocument; cx-=r.left; cy-=r.top; el=doc.elementFromPoint(cx,cy); }catch{ break; } }
+  if (carTapN++<5) log(`Araç ekranı dokunuşu ${Math.round(cx)},${Math.round(cy)} → ${el?(el.id||el.tagName.toLowerCase()+(el.className?"."+String(el.className).split(" ")[0]:"")):"boş"}`);
+  if (!el) return;
+  const t = el.closest("button,a,summary,label,input,select,textarea,[data-tab],[onclick],[role=button],.tab,.chip") || el;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) { t.focus(); if (t.type==="checkbox"||t.type==="radio") t.click(); return; }
+  const o={bubbles:true, cancelable:true, clientX:cx, clientY:cy, view:doc.defaultView};
+  try{ t.dispatchEvent(new PointerEvent("pointerdown",o)); t.dispatchEvent(new PointerEvent("pointerup",o)); }catch{}
+  t.click(); };
 // Araç ekranında kaydırma: son dokunulan noktadaki kaydırılabilir alan (ayar penceresi, liste, panel çerçevesi) yoksa sayfa
 window.ex30CarScroll = (dy, x, y, smooth) => { const k=window.devicePixelRatio||1; let doc=document, cx=x/k, cy=y/k, el=doc.elementFromPoint(cx,cy);
   for (let n=0; el && el.tagName==="IFRAME" && n<3; n++){ try{ const r=el.getBoundingClientRect(); doc=el.contentDocument; cx-=r.left; cy-=r.top; el=doc.elementFromPoint(cx,cy); }catch{ break; } }

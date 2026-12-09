@@ -34,7 +34,14 @@ public class EX30CarAppService extends CarAppService {
             @Override
             public Screen onCreateScreen(@NonNull Intent intent) {
                 // Android Auto ve orta ekran: telefondaki Panel'in aynısı (çizim yüzeyinde ayna)
-                                return new DashScreen(getCarContext());
+                DashScreen d = new DashScreen(getCarContext());
+                // Orta ekran, ilk açılış: eksik izin varsa önce izin ekranı (geri basınca Sürüş)
+                if (getCarContext().getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)
+                        && !DashScreen.missingPerms(getCarContext()).isEmpty()) {
+                    getCarContext().getCarService(androidx.car.app.ScreenManager.class).push(d);
+                    return new DashScreen.PermScreen(getCarContext());
+                }
+                return d;
             }
         };
     }
