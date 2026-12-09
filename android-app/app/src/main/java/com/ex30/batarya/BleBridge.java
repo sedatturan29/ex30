@@ -233,6 +233,25 @@ public class BleBridge {
     @JavascriptInterface
     public int rxCount() { return notifyN; }
 
+    /** Bildirimlerde ayrı "süren sürüş" bildirimi (sessiz, kalıcı). Boş başlık: kaldır. */
+    @JavascriptInterface
+    public void tripNote(String title, String text) {
+        try {
+            android.app.NotificationManager nm = ctx.getSystemService(android.app.NotificationManager.class);
+            if (nm == null) return;
+            if (title == null || title.isEmpty()) { nm.cancel(2); return; }
+            if (android.os.Build.VERSION.SDK_INT >= 26)
+                nm.createNotificationChannel(new android.app.NotificationChannel("ex30_trip", "Süren sürüş", android.app.NotificationManager.IMPORTANCE_LOW));
+            android.content.Intent open = new android.content.Intent(ctx, MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(ctx, 2, open, android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+            android.app.Notification.Builder b = android.os.Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(ctx, "ex30_trip") : new android.app.Notification.Builder(ctx);
+            String first = text == null ? "" : text.split("\n")[0];
+            nm.notify(2, b.setContentTitle(title).setContentText(first).setStyle(new android.app.Notification.BigTextStyle().bigText(text))
+                    .setSmallIcon(android.R.drawable.ic_menu_directions).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
+                    .setContentIntent(pi).build());
+        } catch (Throwable ignored) { }
+    }
+
     @JavascriptInterface
     public void connect(final String id, final String cb) {
         if (id.startsWith(SPP_PREFIX)) { classicConnect(id, cb); return; }

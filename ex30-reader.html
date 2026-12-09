@@ -3967,6 +3967,17 @@ window.ex30CarFull = on => { const b=document.body; if (!carLive) return;
     b.classList.remove("mirror"); b.classList.add("carfull"); goTab(carLive.full || "conn"); window.scrollTo(0,0); }
   else if (b.classList.contains("carfull")){ carLive.full = tab; b.classList.remove("carfull"); b.classList.add("mirror"); goTab(MIRROR_TABS.includes(tab)?tab:"drive"); } };
 setInterval(() => { if (document.body.classList.contains("carfull") && (carSpd()??0) > 2){ ex30CarFull(false); goTab("drive"); } }, 1000);
+// Bildirimlerde ayrı "Süren sürüş" satırı (Android): yolculuk sürerken 15 sn'de bir güncellenir, bitince kalkar
+let tripNoteOn=false;
+setInterval(() => { const B=window.AndroidBle; if (!B || !B.tripNote || MIRROR_PAGE) return;
+  let j=null; try{ const sn=panelWin&&panelWin.ex30Snap?panelWin.ex30Snap():null; j=sn&&sn.jt; }catch{}
+  if (!j || !j.live || !(j.km>0.05)){ if (tripNoteOn){ try{ B.tripNote("",""); }catch{} tripNoteOn=false; } return; }
+  const n=(v,d)=>v==null||!isFinite(v)?"–":f1(v,d);
+  const title=`Süren sürüş · ${n(j.km,1)} km · ${j.min!=null?Math.round(j.min)+" dk":"–"}`;
+  const lines=[`Ortalama ${n(j.cons,1)} kWh/100 km · ${n(j.avgSpd,0)} km/s`,
+    `Harcanan ${n(j.out,2)} kWh · rejen ${n(j.reg,2)} kWh · net ${n(j.net,2)} kWh`,
+    (j.eko!=null?`Eko puanı ${j.eko}/100`:"")+(j.altNet!=null?`${j.eko!=null?" · ":""}irtifa ${j.altNet>0?"+":""}${j.altNet} m`:"")].filter(Boolean);
+  try{ B.tripNote(title, lines.join("\n")); tripNoteOn=true; }catch{} }, 15000);
 // Araç ekranında dokunuş → tıklama (iframe içine de iner). İlk birkaç dokunuş olay kaydına yazılır (hata raporunda görünsün)
 let carTapN=0;
 window.ex30CarTap = (x, y) => { const k=window.devicePixelRatio||1; let doc=document, cx=x/k, cy=y/k, el=doc.elementFromPoint(cx,cy);
@@ -5195,7 +5206,7 @@ function tripBrief(h, live, liveAlt){
   const km = h.km_arac || h.km_gps, out=h.harcanan_kWh, reg=h.rejen_kWh;
   const a0 = h.irtifa_bas_m, a1 = liveAlt!=null ? liveAlt : h.irtifa_bit_m;
   const altNet = (a0!=null && a1!=null && isFinite(a0) && isFinite(a1)) ? Math.round(a1 - a0) : null;
-  return {live, key:tripKey(h), tur:h.tur, start:h.baslangic, end:h.bitis, min:h.surus_dk||h.sure_dk, km, cons:h.tuketim_kWh100, avgSpd:h.ort_hiz_kmsa, altNet, out, reg, net: out!=null&&reg!=null ? out-reg : null};
+  return {live, key:tripKey(h), tur:h.tur, start:h.baslangic, end:h.bitis, min:h.surus_dk||h.sure_dk, km, cons:h.tuketim_kWh100, avgSpd:h.ort_hiz_kmsa, altNet, out, reg, net: out!=null&&reg!=null ? out-reg : null, eko:h.eko_puan??null};
 }
 // Sürüş ekranı: süren otomatik yolculuk; yoksa son biten yolculuk
 function journalNow(){

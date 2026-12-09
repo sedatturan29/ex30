@@ -73,6 +73,7 @@ public class ReaderService extends Service {
     @Override
     public void onDestroy() {
         MainActivity.setKeepAlive(false);
+        try { getSystemService(NotificationManager.class).cancel(2); } catch (Exception ignored) { }   // süren sürüş bildirimi de kalksın
         if (wl != null && wl.isHeld()) wl.release();
         wl = null;
         super.onDestroy();

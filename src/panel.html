@@ -1132,7 +1132,7 @@ function tripBrief(h, live, liveAlt){
   const km = h.km_arac || h.km_gps, out=h.harcanan_kWh, reg=h.rejen_kWh;
   const a0 = h.irtifa_bas_m, a1 = liveAlt!=null ? liveAlt : h.irtifa_bit_m;
   const altNet = (a0!=null && a1!=null && isFinite(a0) && isFinite(a1)) ? Math.round(a1 - a0) : null;
-  return {live, key:tripKey(h), tur:h.tur, start:h.baslangic, end:h.bitis, min:h.surus_dk||h.sure_dk, km, cons:h.tuketim_kWh100, avgSpd:h.ort_hiz_kmsa, altNet, out, reg, net: out!=null&&reg!=null ? out-reg : null};
+  return {live, key:tripKey(h), tur:h.tur, start:h.baslangic, end:h.bitis, min:h.surus_dk||h.sure_dk, km, cons:h.tuketim_kWh100, avgSpd:h.ort_hiz_kmsa, altNet, out, reg, net: out!=null&&reg!=null ? out-reg : null, eko:h.eko_puan??null};
 }
 // Sürüş ekranı: süren otomatik yolculuk; yoksa son biten yolculuk
 function journalNow(){
