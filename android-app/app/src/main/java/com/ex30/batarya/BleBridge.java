@@ -210,7 +210,11 @@ public class BleBridge {
     @JavascriptInterface
     public void requestDevice(final String opts, final String cb) {
         main.post(() -> {
-            if (act == null) { reject(cb, "NotFoundError", "Cihaz seçmek için telefonda uygulamayı açın"); return; }
+            if (act == null) {
+                // Ekran (seçim penceresi) yok — ör. orta ekranda yalnız sürüş ekranı açık: IOS-Vlink'i arayıp kendisi seçer
+                if (!hasPermissions()) { reject(cb, "NotFoundError", "Bluetooth izni yok: EX30 Reader'ı açıp izin verin"); return; }
+                autoPick(cb); return;
+            }
             if (!hasPermissions()) {
                 afterPermission = () -> startPicker(opts, cb);
                 permissionCb = cb;
@@ -438,6 +442,36 @@ public class BleBridge {
     }
 
     // ---------------------------------------------------------------- iç işler
+    /** Seçim penceresi açılamıyorsa: 15 sn tara, adı "IOS-Vlink" (ya da "Vlink") ile başlayan ilk BLE cihazı seç ve kaydet. */
+    private void autoPick(final String cb) {
+        BluetoothAdapter a = adapter();
+        if (a == null || !a.isEnabled()) { reject(cb, "NotFoundError", "Bluetooth kapalı"); return; }
+        stopScan();
+        scanner = a.getBluetoothLeScanner();
+        if (scanner == null) { reject(cb, "NotFoundError", "Bluetooth tarayıcı kullanılamıyor"); return; }
+        final boolean[] done = {false};
+        scanCb = new ScanCallback() {
+            @Override
+            public void onScanResult(int callbackType, ScanResult r) {
+                if (done[0]) return;
+                BluetoothDevice d = r.getDevice();
+                String name = d.getName();
+                if (name == null && r.getScanRecord() != null) name = r.getScanRecord().getDeviceName();
+                if (name == null) return;
+                String ln = name.toLowerCase();
+                if (!(ln.startsWith("ios-vlink") || ln.contains("vlink"))) return;
+                done[0] = true; stopScan();
+                prefs().edit().putString("lastId", d.getAddress()).putString("lastName", name).apply();
+                try { JSONObject res = new JSONObject(); res.put("id", d.getAddress()); res.put("name", name); resolve(cb, res.toString()); }
+                catch (Exception e) { reject(cb, "NotFoundError", String.valueOf(e.getMessage())); }
+            }
+        };
+        android.bluetooth.le.ScanSettings ss = new android.bluetooth.le.ScanSettings.Builder()
+                .setScanMode(android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_LATENCY).build();
+        try { scanner.startScan(null, ss, scanCb); } catch (Exception e) { try { scanner.startScan(scanCb); } catch (Exception e2) { reject(cb, "NotFoundError", "Tarama başlatılamadı"); return; } }
+        main.postDelayed(() -> { if (!done[0]) { done[0] = true; stopScan(); reject(cb, "NotFoundError", "IOS-Vlink bulunamadı (araç açık, adaptör takılı mı?)"); } }, 15000);
+    }
+
     private void startPicker(final String opts, final String cb) {
         BluetoothAdapter a = adapter();
         if (a == null) { reject(cb, "NotFoundError", "Bu cihazda Bluetooth yok"); return; }
