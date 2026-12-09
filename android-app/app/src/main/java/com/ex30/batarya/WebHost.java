@@ -175,6 +175,7 @@ final class WebHost {
         this.app = app;
         wrap = new MutableContextWrapper(app);
         web = new WebView(wrap);
+        web.setBackgroundColor(0xFF0E1116);   // ilk çizimde ve taşınırken beyaz görünmesin
         if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         web.setBackgroundColor(0xFF0E1116);
 

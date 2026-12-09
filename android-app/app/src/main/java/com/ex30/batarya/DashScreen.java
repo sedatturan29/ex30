@@ -178,7 +178,8 @@ public class DashScreen extends Screen {
 
     private boolean live = false;   // canlı mod: mirror = uygulamanın kendi WebView'u (yok edilmez)
     private void detach() {
-        if (live) { WebHost w = WebHost.peek(); if (w != null) w.detachCar(); mirror = null; }
+        // Kendi menümüz açıkken yüzey yeniden kurulsa da sayfa araç düzeninde kalır (tam düzene dönüp geri gelmesi parlama yapıyordu)
+        if (live) { WebHost w = WebHost.peek(); if (w != null && !ownPush) w.detachCar(); mirror = null; }
         try { if (pres != null) pres.dismiss(); } catch (Throwable ignored) { }
         try { if (mirror != null && !live) mirror.destroy(); } catch (Throwable ignored) { }
         try { if (vd != null) vd.release(); } catch (Throwable ignored) { }
