@@ -233,6 +233,54 @@ public class BleBridge {
     @JavascriptInterface
     public int rxCount() { return notifyN; }
 
+    // ---- Ayarlar > İzinler: durum listesi, eksikleri yeniden iste, sistem ayarını aç ----
+    private java.util.LinkedHashMap<String, String> permNames() {
+        java.util.LinkedHashMap<String, String> m = new java.util.LinkedHashMap<>();
+        if (Build.VERSION.SDK_INT >= 31) { m.put(Manifest.permission.BLUETOOTH_SCAN, "Bluetooth: adaptörü bulma"); m.put(Manifest.permission.BLUETOOTH_CONNECT, "Bluetooth: adaptöre bağlanma"); }
+        m.put(Manifest.permission.ACCESS_FINE_LOCATION, "Konum (GPS: yolculuk, irtifa, rota)");
+        if (Build.VERSION.SDK_INT >= 33) m.put(Manifest.permission.POST_NOTIFICATIONS, "Bildirimler (arka planda okuma, süren sürüş)");
+        if (ctx.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) {
+            m.put("android.car.permission.CAR_SPEED", "Araç: hız, vites");
+            m.put("android.car.permission.CAR_ENERGY", "Araç: batarya, şarj, menzil");
+            m.put("android.car.permission.CAR_TIRES_3P", "Araç: lastik basınçları");
+            m.put("android.car.permission.CAR_MILEAGE_3P", "Araç: kilometre sayacı");
+            m.put("android.car.permission.CAR_ENGINE_DETAILED_3P", "Araç: motor ayrıntıları");
+        }
+        return m;
+    }
+    @JavascriptInterface
+    public String permList() {
+        JSONArray a = new JSONArray();
+        try { for (java.util.Map.Entry<String, String> e : permNames().entrySet()) {
+            JSONObject o = new JSONObject(); o.put("id", e.getKey()); o.put("name", e.getValue());
+            o.put("ok", ctx.checkSelfPermission(e.getKey()) == PackageManager.PERMISSION_GRANTED); a.put(o); } } catch (Exception ignored) { }
+        return a.toString();
+    }
+    /** Eksikleri ister; sistem artık sormuyorsa (iki kez reddedildi) uygulamanın izin ayarını açar. Dönüş: "ask" | "settings" | "ok" | "noact" */
+    @JavascriptInterface
+    public String permAsk() {
+        java.util.List<String> miss = new java.util.ArrayList<>();
+        for (String p : permNames().keySet()) if (ctx.checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) miss.add(p);
+        if (miss.isEmpty()) return "ok";
+        final Activity a = act;
+        if (a == null) { permSettings(); return "noact"; }
+        android.content.SharedPreferences sp = prefs();
+        boolean blocked = false;
+        for (String p : miss) if (sp.getBoolean("asked:" + p, false) && !a.shouldShowRequestPermissionRationale(p)) { blocked = true; break; }
+        android.content.SharedPreferences.Editor ed = sp.edit(); for (String p : miss) ed.putBoolean("asked:" + p, true); ed.apply();
+        if (blocked) { permSettings(); return "settings"; }
+        main.post(() -> { try { a.requestPermissions(miss.toArray(new String[0]), 18); } catch (Exception e) { permSettings(); } });
+        return "ask";
+    }
+    @JavascriptInterface
+    public void permSettings() {
+        try {
+            Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.getPackageName(), null));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            (act != null ? act : ctx).startActivity(i);
+        } catch (Exception ignored) { }
+    }
+
     /** Bildirimlerde ayrı "süren sürüş" bildirimi (sessiz, kalıcı). Boş başlık: kaldır. */
     @JavascriptInterface
     public void tripNote(String title, String text) {

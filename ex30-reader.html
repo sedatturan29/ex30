@@ -4288,6 +4288,12 @@ renderAll();
     <div id="aaosList" style="font:11px/1.5 ui-monospace,monospace;background:#07090c;border-radius:8px;padding:8px;max-height:220px;overflow:auto;white-space:pre-wrap;color:#9aa6b8"></div>
     <div class="row" style="margin-top:6px"><button class="sec mini" id="btnAaosCopy">Listeyi kopyala</button><button class="sec mini" id="btnAaosRetry">Yeniden dene</button></div>
   </div>
+  <div id="permBox" style="display:none">
+  <h2 style="margin-top:14px">İzinler</h2>
+  <div id="permList"></div>
+  <div class="row" style="margin-top:8px"><button class="sec" id="permAsk">Eksik izinleri ver</button><button class="sec" id="permSet">Sistem izin ayarları</button></div>
+  <p class="note" id="permNote">Yanlışlıkla "İzin verme" dediysen buradan düzeltebilirsin. Sistem artık sormuyorsa uygulamanın izin ayarı açılır.</p>
+  </div>
   <h2 style="margin-top:14px">Telegram</h2>
   <p class="note">Yolculuk bitince özeti ve o yolculuğun kaydını (CSV) Telegram botuna gönderir. Konum, irtifa ve kilometre sayacı sütunları gönderilmez. Bot anahtarı yalnızca bu cihazda saklanır; kimseyle paylaşmayın.</p>
   <div class="row"><input id="tgToken" type="password" autocomplete="off" spellcheck="false" placeholder="BotFather'ın verdiği anahtar" style="flex:1;min-width:0"><button class="sec mini" id="tgLink">Bağla</button></div>
@@ -5754,6 +5760,15 @@ function tgOnTrip(h, a, endT){
   if (TG.sum) tgEnqueue({kind:"sum", text:tgTripText(h)});
   if (TG.csv) tgEnqueue({kind:"csv", start:a.start, end:endT, caption:`${h.baslangic.slice(0,16)} yolculuk kaydı (${tgDevice()})`});
 }
+// Ayarlar > İzinler (yalnız Android uygulamasında)
+const AB = () => { try{ return window.AndroidBle || (window.parent!==window && window.parent.AndroidBle) || null; }catch{ return window.AndroidBle||null; } };
+function permDraw(){ const B=AB(); if (!B || !B.permList) return; $("permBox").style.display="";
+  let L=[]; try{ L=JSON.parse(B.permList()); }catch{}
+  $("permList").innerHTML = L.map(p=>`<div class="row" style="justify-content:space-between;padding:3px 0"><span>${p.name}</span><b style="color:${p.ok?"var(--ok,#59D68A)":"var(--hot,#FF6B5B)"}">${p.ok?"✓ verildi":"✗ verilmedi"}</b></div>`).join("");
+  const miss=L.filter(p=>!p.ok).length; $("permAsk").disabled = !miss; $("permAsk").textContent = miss ? `Eksik izinleri ver (${miss})` : "Tüm izinler verildi"; }
+$("permAsk").onclick = () => { const B=AB(); if (!B) return; const r=B.permAsk(); $("permNote").textContent = r==="settings"||r==="noact" ? "Sistem artık sormuyor: açılan izin ayarında eksikleri açıp geri dön." : "İzin penceresi açıldı."; };
+$("permSet").onclick = () => { const B=AB(); if (B) B.permSettings(); };
+setInterval(() => { if ($("dlg").open) permDraw(); }, 1500); setTimeout(permDraw, 1500);
 window.ex30TgState = () => ({token:!!TG.token, chat:!!TG.chat, bot:TG.bot||"", chatName:TG.chatName||"", q:tgQ.length, last:TG.last||null, err:TG.err||""});
 function tgRender(){
   const el=$("tgInfo"); if (!el) return;
