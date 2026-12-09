@@ -481,7 +481,7 @@
   </div>
   <nav id="tabs">
     <button data-tab="conn" class="act">Bağlantı</button>
-    <button data-tab="panel">Panel</button>
+
     <button data-tab="drive">Sürüş</button>
     <button data-tab="alper">Alper</button>
     <button data-tab="perf">Performans</button>
@@ -596,6 +596,8 @@
       <div class="grid" id="batCells" style="margin-top:10px"></div>
       <p class="note">Batarya tek tek hücre gerilimi vermiyor; BMS en yüksek ve en düşük hücreyi (numarasıyla) ve hücre şarj yüzdelerinin en yüksek/en düşüğünü bildiriyor. Aradaki fark dengeyi gösterir: 20 mV altı çok iyi, 50 mV üstü dikkat.</p></div>
     <div class="card"><h2>Batarya paketi</h2><svg id="batCar" viewBox="0 0 1000 500" style="width:100%;height:auto;display:block" aria-label="Araç üstten (önü sağda): batarya paketindeki 20 sıcaklık sensörü ve hücre gerilimleri"></svg><p class="note" id="batModNote">20 sıcaklık sensörü (BMS EE83). Araç üstten görünüyor, önü sağda.</p></div>
+    <div class="card"><h2>Isı yönetimi ve klima</h2><div class="grid" id="batTherm"></div><p class="note">VCU'nun ısı pompası/klima devresi verileri (eski Panel sayfasındaydı).</p></div>
+    <div class="card" id="batExCard" style="display:none"><h2>Ek değerler</h2><div class="grid" id="batEx"></div><p class="note">Ayarlar'da eklediğin OBD değerleri.</p></div>
     <div class="card"><h2>Şarj</h2><div class="grid" id="batChg"></div></div>
     <div class="card"><h2>Ömür boyu</h2><div class="grid" id="batLife"></div><p class="note">BMS'in ömür boyu sayaçları. Eşdeğer tam döngü = toplam deşarj ÷ batarya kapasitesi (Ah).</p></div>
   </section>
@@ -695,6 +697,9 @@
       </div>
       <div class="jr-sum" id="jrSum"></div>
       <div class="jr-live" id="jrLive"></div>
+      <div class="card" id="jrCnt" style="margin:8px 0"><div class="row" style="align-items:center"><h2 style="margin:0;flex:1">Yolculuk sayaçları</h2><button class="sec mini" id="jrCntAdd">+ Yeni sayaç</button></div>
+        <div class="row" id="jrCntNew" style="display:none;gap:6px;margin-top:6px"><input id="jrCntName" maxlength="20" placeholder="Ad (ör. İş yolu)" style="flex:1;min-width:0"><button class="mini" id="jrCntOk">Ekle</button><button class="sec mini" id="jrCntNo">Vazgeç</button></div>
+        <div id="jrCntList"></div><p class="note" style="margin:6px 0 0">Trip A/B elle sıfırlanana kadar sayar; sıfırlanınca ya da kaldırılınca aşağıdaki listeye "elle" olarak eklenir.</p></div>
       <div class="jr-seg jr-kind" id="jrKind" role="tablist" aria-label="Tür">
         <button data-k="auto" class="act">Otomatik</button><button data-k="all">Hepsi</button><button data-k="man">Trip A/B</button>
       </div>
@@ -1225,7 +1230,7 @@ async function connectRun(all=false, auto=false){
     btnConn.textContent="Kes"; ensurePanel(); try{ window.AndroidBle && AndroidBle.keepAlive && AndroidBle.keepAlive(true); }catch{} $("btnSend").disabled=false; $("scBtn").disabled=false; $("ufBtn").disabled=false;
     try{ wake = await navigator.wakeLock?.request("screen"); }catch{}
     startPolling();
-    if (carOk && tab==="conn") setTimeout(()=>goTab("panel"), 900);
+    if (carOk && tab==="conn") setTimeout(()=>goTab("drive"), 900);
   }catch(err){
     const st = err.step || Object.keys(stepState).find(k=>stepState[k].st==="run") || "pick";
     setStep(st, "bad", err.message);
@@ -2111,7 +2116,7 @@ function openAdd(x){ addSel=x; $("addBox").style.display=""; $("addWhat").textCo
   $("addLen").value=String(Math.min(2,x.bytes.length)); $("addStart").value=String(Math.max(0,x.bytes.length-+$("addLen").value)); addPreview(); renderExtras();
   $("addBox").scrollIntoView({behavior:"smooth"}); }
 function renderExtras(){ const ex=store.get("panelExtras",[]);
-  $("extraList").innerHTML = ex.length ? `<table><tr><th>Panel'deki ek değerler</th><th>Kaynak</th><th></th></tr>`+ex.map((e,i)=>`<tr><td>${e.name} (${e.unit||""})</td><td class="mono">${e.tx.slice(4)}:${e.did} [${e.start},${e.len}]</td><td><button class="sec mini" data-exdel="${i}">Kaldır</button></td></tr>`).join("")+`</table>` : ""; }
+  $("extraList").innerHTML = ex.length ? `<table><tr><th>Ek değerler (Batarya sayfasında görünür)</th><th>Kaynak</th><th></th></tr>`+ex.map((e,i)=>`<tr><td>${e.name} (${e.unit||""})</td><td class="mono">${e.tx.slice(4)}:${e.did} [${e.start},${e.len}]</td><td><button class="sec mini" data-exdel="${i}">Kaldır</button></td></tr>`).join("")+`</table>` : ""; }
 // =====================================================================
 //  Grafik
 // =====================================================================
@@ -2352,6 +2357,15 @@ function dvAlertCheck(s){ const X=s?.x||{}, el=$("dvAlert"); if (!el) return; le
   if (s?.slip!=null && Math.abs(s.slip)>=5 && (s.spd??0)>10) msg=`⚠ Tekerlek kayıyor (${s.slip>0?"+":""}${f1(s.slip,0)} km/s fark) — yol kaygan olabilir`;
   const dk=[X.d_fl,X.d_fr,X.d_rl,X.d_rr].filter(v=>v!=null); if (!msg && dk.length && Math.max(...dk)>=200) msg=`⚠ Fren diskleri ısınıyor (${f1(Math.max(...dk),0)} °C) — rejeni artır, frene daha az bas`;
   const now=Date.now(); if (msg){ el.textContent=msg; el.classList.add("show"); dvAlertT=now; } else if (now-dvAlertT>4000) el.classList.remove("show"); }
+function batThermTiles(sn){ const X=sn?.x||{}, bT=sn?.avg??sn?.batT, cIn=sn?.cin, vlv=X.vlvA, p=X.pump2??X.pump, fn=X.fan;
+  const cool=(vlv!=null&&vlv>0)||(cIn!=null&&bT!=null&&cIn-bT<=-3), heat=!cool&&cIn!=null&&bT!=null&&cIn-bT>=3, any=[vlv,p,fn].some(v=>v!=null);
+  const hv=[X.h28,X.h30,X.h31,X.h32].filter(v=>v!=null&&isFinite(v)), tt=sn?.tt||{}, tv=["fl","fr","rl","rr"].map(w=>tt[w]).filter(v=>v!=null);
+  return [batTile("Batarya devresi", cool?"Soğutma":heat?"Isıtma":any?"Boşta":null, "", [vlv!=null?`valf %${f1(vlv,0)}`:null, p!=null?`pompa %${f1(p,0)}`:null, fn!=null?`fan %${f1(fn,0)}`:null].filter(Boolean).join(" · ")),
+    batTile("Soğutma sıvısı giriş", cIn!=null?f1(cIn,1):null, "°C", sn?.cout!=null?`çıkış (aktarma) ${f1(sn.cout,1)} °C`:""),
+    batTile("Klima basıncı", X.acp!=null?f1(X.acp,0):null, "kPa", X.acp!=null?(X.acp>450?"klima aktif":X.acp>250?"bekleme / düşük":"kapalı"):""),
+    batTile("Klima devresi (4A28–4A32)", hv.length?`${f1(Math.min(...hv),1)}–${f1(Math.max(...hv),1)}`:null, "°C", hv.length?[X.h28,X.h30,X.h31,X.h32].map(v=>v==null?"–":f1(v,1)).join(" · "):""),
+    batTile("Isıtma devresi (4A33)", X.h33!=null?f1(X.h33,1):null, "°C"),
+    tv.length?batTile("Lastik sıcaklığı", `${f1(Math.min(...tv),0)}–${f1(Math.max(...tv),0)}`, "°C", ["fl","fr","rl","rr"].map(w=>tt[w]==null?"–":f1(tt[w],0)).join(" · ")+" (ön sol, ön sağ, arka sol, arka sağ)"):""].join(""); }
 function renderBat(){
   let sn=null; try{ sn = panelWin && panelWin.ex30Snap ? panelWin.ex30Snap() : null; }catch{}
   const X=sn?.x||{}, cap = sn?.kwhCap ?? cfg.capNew;
@@ -2388,6 +2402,9 @@ function renderBat(){
     batTile("Gerilim farkı", dmv!=null?f1(dmv,0):null, "mV", dmv==null?"":dmv<=20?"çok iyi denge":dmv<=50?"normal":"dengesizlik", dmv==null?"":dmv>50?"var(--hot)":dmv>20?"var(--warn)":"var(--ok)"),
     batTile("Hücre şarjı en yüksek / en düşük", X.csocMax!=null&&X.csocMin!=null?f1(X.csocMax,1)+" / "+f1(X.csocMin,1):null, "%", X.csocMax!=null&&X.csocMin!=null?"fark "+f1(X.csocMax-X.csocMin,2)+" puan":"")].join("");
   batCarDraw(sn, X, dmv);
+  $("batTherm").innerHTML = batThermTiles(sn);
+  { const ex=sn?.ex||[]; $("batExCard").style.display = ex.length ? "" : "none";
+    if (ex.length) $("batEx").innerHTML = ex.map(e=>batTile(e.name, e.v!=null?f1(e.v, Math.abs(e.v)>=100?0:Math.abs(e.v)>=10?1:2):null, e.unit)).join(""); }
   $("batChg").innerHTML = carChargeTiles(sn) || `<p class="note">Şarj bilgisi yok (orta ekranda aracın kendi verileriyle gelir).</p>`;
   const ah = cap!=null && sn?.volt>200 ? cap*1000/sn.volt : cap!=null ? cap*1000/400 : null;
   $("batLife").innerHTML = [
@@ -2850,15 +2867,22 @@ function renderTrip(){
   const T = jrTotals(inP);
   $("jrSum").innerHTML = `<div><b>${f1(T.km)}<small>km</small></b><span>mesafe</span></div><div><b>${T.cons==null?"–":f1(T.cons,1)}<small>kWh/100</small></b><span>ortalama tüketim</span></div>`+
     `<div><b>${f1(T.net,1)}<small>kWh</small></b><span>net enerji</span></div><div><b>${T.n}</b><span>yolculuk</span></div>`;
+  // Yolculuk sayaçları (eski Panel sayfasındaki Trip A/B)
+  { let C=[]; try{ C = panelWin && panelWin.ex30Trips && panelWin.ex30Trips.counters ? panelWin.ex30Trips.counters() : []; }catch{}
+    $("jrCnt").style.display = C.length || (panelWin && panelWin.ex30Trips && panelWin.ex30Trips.ctl) ? "" : "none";
+    $("jrCntList").innerHTML = C.map(h=>{ const c=h.tuketim_kWh100, km=jrKm(h);
+      return `<div class="jr-now${h._paused?" paused":""}" style="grid-template-columns:1fr auto"><div><div class="n">${escHtml(h.tur||h._k)}${h._paused?'<span class="jr-tag">durduruldu</span>':""}</div>
+        <div class="m">${f1(km,1)} km · ${h.surus_dk||h.sure_dk||0} dk${h.harcanan_kWh!=null?` · ${f1(h.harcanan_kWh-h.rejen_kWh,2)} kWh`:""}${h.ort_hiz_kmsa!=null?` · ort. ${f1(h.ort_hiz_kmsa,0)} km/s`:""} · ${c==null?"–":f1(c,1)} kWh/100</div></div>
+        <div class="row" style="gap:6px"><button class="sec mini" data-cnt="pause" data-k="${h._k}">${h._paused?"Devam":"Durdur"}</button><button class="sec mini" data-cnt="reset" data-k="${h._k}">Sıfırla</button>${h._custom?`<button class="sec mini" data-cnt="remove" data-k="${h._k}">Kaldır</button>`:""}</div></div>`; }).join(""); }
   // süren yolculuklar
-  let live=[]; try{ live = panelWin && panelWin.ex30Trips ? panelWin.ex30Trips.live() : []; }catch{}
+  let live=[]; try{ live = panelWin && panelWin.ex30Trips ? panelWin.ex30Trips.live().filter(h=>h._auto) : []; }catch{}   // Trip A/B yukarıdaki sayaçlarda
   $("jrLive").innerHTML = live.map(h=>{ const c=h.tuketim_kWh100;
     return `<div class="jr-now${h._paused?" paused":""}"><div class="n">${h._auto?"Şu anki yolculuk":h.tur}${h._paused?'<span class="jr-tag">durduruldu</span>':""}${h._auto?"":'<span class="jr-tag">süren</span>'}</div>
       <div class="m">${f1(jrKm(h),1)} km, ${h.surus_dk||h.sure_dk||0} dk${h.harcanan_kWh!=null?`, ${f1(h.harcanan_kWh-h.rejen_kWh,2)} kWh`:""}</div>
       <div class="c">${c==null?"–":f1(c,1)}<small>kWh/100</small></div></div>`; }).join("");
   // günlük
   const list = inP.filter(h=> jrKind==="all" || (jrKind==="auto" ? jrIsAuto(h) : !jrIsAuto(h) && !h._legacy));
-  if (!list.length){ $("jrList").innerHTML = `<div class="jr-empty">${all.length ? "Bu dönemde kayıt yok." : "Henüz yolculuk yok. Araç hareket edince otomatik yolculuk kendiliğinden başlar, 5 dakika durunca biter ve buraya eklenir. Panel'deki Trip A/B sıfırlandığında da buraya kaydedilir."}</div>`; return; }
+  if (!list.length){ $("jrList").innerHTML = `<div class="jr-empty">${all.length ? "Bu dönemde kayıt yok." : "Henüz yolculuk yok. Araç hareket edince otomatik yolculuk kendiliğinden başlar, 5 dakika durunca biter ve buraya eklenir. Yukarıdaki Trip A/B sayaçları sıfırlanınca da buraya kaydedilir."}</div>`; return; }
   const today=new Date(); today.setHours(0,0,0,0);
   const days=new Map(); for (const h of list){ const k=(h.baslangic||"").slice(0,10); if (!days.has(k)) days.set(k, []); days.get(k).push(h); }
   let html="";
@@ -2898,6 +2922,13 @@ $("jrList").onclick = e => {
   if (e.target.closest(".jr-det")) return;
   jrOpen = jrOpen===key ? null : key; jrEditing=false; renderTrip();
 };
+$("jrCntList").onclick = async e => { const b=e.target.closest("[data-cnt]"); if (!b || !panelWin || !panelWin.ex30Trips) return; const act=b.dataset.cnt;
+  if (act!=="pause" && !await ask(act==="reset"?"Sayaç sıfırlansın mı? Şimdiki değeri listeye eklenir.":"Sayaç kaldırılsın mı?", act==="reset"?"Sıfırla":"Kaldır")) return;
+  panelWin.ex30Trips.ctl(b.dataset.k, act); renderTrip(); };
+$("jrCntAdd").onclick = () => { $("jrCntNew").style.display="flex"; $("jrCntName").value=""; $("jrCntName").focus(); };
+$("jrCntNo").onclick = () => { $("jrCntNew").style.display="none"; };
+$("jrCntOk").onclick = () => { if (!panelWin || !panelWin.ex30Trips) return; panelWin.ex30Trips.ctl(null, "add", $("jrCntName").value); $("jrCntNew").style.display="none"; renderTrip(); };
+$("jrCntName").onkeydown = e => { if (e.key==="Enter") $("jrCntOk").click(); };
 $("jrCsv").onclick = () => {
   const list=jrAll(); if (!list.length) return;
   const keys=[...new Set(list.flatMap(h=>Object.keys(h).filter(k=>!k.startsWith("_"))))];
@@ -3835,7 +3866,7 @@ async function rpStart(file){
   $("rpName").textContent = file.name; $("rpBar").hidden=false; document.body.classList.add("replay");
   btnConn.disabled = true;
   RP.timer = setInterval(rpTick, 100);
-  rpUi(); goTab("panel");
+  rpUi(); goTab("drive");
 }
 $("rpFile").onchange = e => { const f=e.target.files && e.target.files[0]; if (f) rpStart(f); e.target.value=""; };
 $("rpPlay").onclick = () => { if (RP.vt>=RP.t1){ rpSeek(RP.t0); } RP.playing=!RP.playing; RP.lastReal=realNow(); rpUi(); };
@@ -3926,7 +3957,7 @@ if (location.hash==="#panel") setTimeout(()=>goTab("panel"), 0);
 // Ayna modu (Android Auto / orta ekran sürüş ekranı): sadece Panel ya da Performans, üst çubuk ve sekmeler gizli
 if (/mirror/.test(location.hash)){ document.body.classList.add("mirror"); const go=()=>goTab(/perf/.test(location.hash)?"perf":/panel/.test(location.hash)?"panel":/trip/.test(location.hash)?"trip":/charge/.test(location.hash)?"charge":/alper/.test(location.hash)?"alper":"drive"); if (document.readyState==="complete") go(); else window.addEventListener("load", go); }
 // Ayna durumu: panelin durumu + telefonda açık sekme + süren şarj (Android Auto'da Şarj ve "telefondaki ekran" için)
-const MIRROR_TABS = ["drive","conn","panel","perf","trip","charge","bat","alper"];
+const MIRROR_TABS = ["drive","conn","perf","trip","charge","bat","alper"];
 window.ex30MirrorState = () => { try{ ensurePanel(); const p = panelWin && panelWin.ex30MirrorState ? panelWin.ex30MirrorState() : null;
   const c = active.charge, last = hist[hist.length-1] || null;
   let chg = null;

@@ -9,6 +9,7 @@
   :root{--bg:#0b0d11;--card:#151920;--line:#232934;--fg:#eef1f6;--mut:#8792a5;--acc:#4ea1ff;--hot:#ff7a45;--ok:#3ccf8e;--warn:#f5c04a;--bad:#ff5d5d}
   *{box-sizing:border-box}
   html{background:#0E1116;color-scheme:dark}
+  html.hosted main#grid{display:none}
   body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
   header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:3}
   header h1{font-size:16px;margin:0;flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -245,6 +246,8 @@
 "use strict";
 // Ana uygulamanın sekmesi içinde açıldıysa bağlantıyı ana uygulama yönetir (EX30_HOST)
 const HOST = (()=>{ try{ return window.parent!==window && window.parent.EX30_HOST ? window.parent.EX30_HOST : null; }catch{ return null; } })();
+// Uygulamanın içinde: değerler artık Sürüş, Batarya, Performans ve Yolculuklar sekmelerinde; bu çerçeve yalnızca ayar/oturum pencereleri ve veri motoru
+if (HOST) document.documentElement.classList.add("hosted");
 if (HOST || window.self!==window.top) document.documentElement.classList.add("embed");
 // Ayna modu: Android Auto / orta ekran sürüş ekranında aynı paneli gösterir; veriyi ana sayfadan alır, kendisi bağlanmaz/yazmaz
 const MIRROR = (()=>{ try{ return /mirror/.test(window.parent.location.hash); }catch{ return false; } })();
@@ -1126,8 +1129,9 @@ window.ex30Snap = () => { const n=v=>(v==null||!isFinite(v))?null:+v;
     slip: (()=>{ const k=["w_fl","w_fr","w_rl","w_rr"]; if (!k.every(x=>vals[x]!=null && valT[x] && Date.now()-valT[x]<2500)) return null; return (vals.w_rl+vals.w_rr-vals.w_fl-vals.w_fr)/2; })(),
     inst: n(vals.inst), cons60: n(vals.cons60), grade: n(gradeNow()), jt: journalNow(), batT: n(batTemp()), socAny: n(vals.soc ?? aaosSoc()), cab: n(aaos("HVAC_TEMPERATURE_CURRENT")), cabSet: n(aaos("HVAC_TEMPERATURE_SET")),
     yaw: geo.yaw!=null && Date.now()-geo.yawT<2500 ? geo.yaw : null,
+    ex: extras.length ? extras.map(e=>({name:e.name, unit:e.unit||"", v:n(vals[e.id])})) : null,
     efull: n(vals.eused), mods: modT.length ? modT.slice() : null, v12b: n(vals.v12b),
-    x: (()=>{ const o={}; for (const k of ["ped","lacc","d_fl","d_fr","d_rl","d_rr","acp","pump","pump2","fan","vlvA","vlvR","mcool","mt1","mt2","mt3","lvV","lvA","dcdcT","dcW","dcSet","acT1","acT2","igm","csum","pdis","pchg","odo","soh","soh2","socd","socRaw","cmaxNo","cminNo","maxNo","bout","bsup","csocMax","csocMin","lifeDis","lifeChg","obcT","obcTb","obcTc","obcInV","obcInA","obcOutV","obcOutKw","acV","acA","acLife","lastChW","lastChWh","gridV"]) if (vals[k]!=null && isFinite(vals[k])) o[k]=+vals[k]; return o; })(),
+    x: (()=>{ const o={}; for (const k of ["h28","h30","h31","h32","h33","ped","lacc","d_fl","d_fr","d_rl","d_rr","acp","pump","pump2","fan","vlvA","vlvR","mcool","mt1","mt2","mt3","lvV","lvA","dcdcT","dcW","dcSet","acT1","acT2","igm","csum","pdis","pchg","odo","soh","soh2","socd","socRaw","cmaxNo","cminNo","maxNo","bout","bsup","csocMax","csocMin","lifeDis","lifeChg","obcT","obcTb","obcTc","obcInV","obcInA","obcOutV","obcOutKw","acV","acA","acLife","lastChW","lastChWh","gridV"]) if (vals[k]!=null && isFinite(vals[k])) o[k]=+vals[k]; return o; })(),
     ped: n(vals.ped), lacc: n(vals.lacc), laccT: valT.lacc || null,
     dsp: aaos("PERF_VEHICLE_SPEED_DISPLAY")!=null ? n(aaos("PERF_VEHICLE_SPEED_DISPLAY")*3.6) : null};
 };
@@ -1217,6 +1221,17 @@ window.ex30Trips = {
   remove(key){ if (MIRROR) return false; const i=tripHist.findIndex(h=>tripKey(h)===key); if (i<0) return false; tripHist.splice(i,1); saveHist(); return true; },
   key: tripKey,
   active(){ return !!trips.auto; },
+  // Yolculuklar sekmesindeki sayaçlar (Trip A/B ve eklenenler): hepsi, km 0 olsa da
+  counters(){ const now=Date.now(), out=[]; for (const k of Object.keys(trips)){ const a=trips[k]; if (!a || !a.start || k==="auto") continue;
+      out.push(Object.assign(summarizeAcc(a, now), {_k:k, _paused:!!a.paused, _custom:/^c\d+$/.test(k)})); } return out; },
+  ctl(k, act, name){ if (MIRROR) return false; const a=trips[k];
+    if (act==="add"){ let n=1; while (trips["c"+n]) n++; const nk="c"+n; trips[nk]=newAcc(nk, (name||"").trim() || ("Trip "+String.fromCharCode(66+n))); trips[nk].altStart=trips[nk].altRef=geo.alt; saveTrip(); lastR=0; return true; }
+    if (!a || k==="auto") return false;
+    if (act==="pause"){ a.paused=!a.paused; log(tripName(a)+(a.paused?" durduruldu":" devam ediyor")); }
+    else if (act==="reset" || act==="remove"){ if (a.km>0.2||a.kmCar>0.2){ tripHist.push(summarizeAcc(a, Date.now())); saveHist(); }
+      if (act==="remove"){ if (!/^c\d+$/.test(k)) return false; delete trips[k]; if (tripView===k){ tripView="A"; store.set("tripView","A"); } }
+      else { trips[k]=newAcc(a.kind, a.name); trips[k].altStart=trips[k].altRef=geo.alt; } }
+    saveTrip(); lastR=0; return true; },
 };
 function autoSnap(now, vs){
   const n = v => (v==null || !isFinite(v)) ? null : +v;

@@ -186,7 +186,7 @@ public class DashScreen extends Screen {
         pres = null; mirror = null; vd = null;
     }
 
-    private static final String[] ORDER = {"drive", "perf", "alper", "charge", "bat", "trip", "panel"};
+    private static final String[] ORDER = {"drive", "perf", "alper", "charge", "bat", "trip"};
     private void swipePage(int dir) {
         int i = 0;
         for (int k = 0; k < ORDER.length; k++) if (ORDER[k].equals(page)) i = k;
@@ -375,7 +375,6 @@ public class DashScreen extends Screen {
                 row("Şarj", "Şarj gücü, şarj yüzdesi ve şarj eğrisi", "charge"),
                 row("Batarya", "Sağlık, hücre dengesi, modül sıcaklıkları", "bat"),
                 row("Yolculuklar", "Otomatik yolculuklar ve tüketim", "trip"),
-                row("Panel", "Tüm değerler", "panel"),
                 row("Telefondaki ekran", "Telefonda hangi sekme açıksa onu gösterir", "follow")
             };
             ItemList.Builder lb = new ItemList.Builder();
