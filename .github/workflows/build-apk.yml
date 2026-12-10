@@ -82,3 +82,34 @@ jobs:
             EX30-Reader-Play.aab
             EX30-Reader-Telefon-Play.aab
           make_latest: true
+
+  # iPhone uygulaması (imzasız IPA): AltStore / Sideloadly ile kendi Apple kimliğinizle kurulur. Android'den bağımsız;
+  # derlenemezse Android sürümü yine yayınlanır.
+  ios:
+    needs: build
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sayfayı derle ve iOS paketine koy
+        run: |
+          python3 tools/build.py
+          cp ex30-reader.html ios-app/EX30Reader/www/
+          cp android-app/app/src/main/assets/ble-polyfill.js ios-app/EX30Reader/www/
+      - name: Xcode projesi
+        run: |
+          brew install xcodegen
+          cd ios-app && xcodegen generate
+      - name: Derle (imzasız)
+        run: |
+          cd ios-app
+          xcodebuild -project EX30Reader.xcodeproj -target EX30Reader -sdk iphoneos -configuration Release \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" SYMROOT=build build | tail -40
+          mkdir -p Payload && cp -R build/Release-iphoneos/EX30Reader.app Payload/
+          zip -qr ../EX30-Reader-iOS.ipa Payload
+      - name: Sürüme ekle
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.${{ github.run_number }}
+          files: EX30-Reader-iOS.ipa
+

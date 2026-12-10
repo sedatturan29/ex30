@@ -11,6 +11,7 @@ Gereken: Volvo EX30 ve bir OBD adaptörü (geliştirmede iCar Pro 2S kullanıld�
 | --- | --- |
 | Android uygulaması (telefon, Android Auto, orta ekran) | [EX30-Reader.apk](https://github.com/sedatturan29/ex30/releases/latest/download/EX30-Reader.apk) |
 | Web sürümü (kurulumsuz) | https://sedatturan29.github.io/ex30/ex30-reader.html |
+| iPhone uygulaması (imzasız, AltStore ile) | [EX30-Reader-iOS.ipa](https://github.com/sedatturan29/ex30/releases/latest/download/EX30-Reader-iOS.ipa) · [IOS-KURULUM.md](IOS-KURULUM.md) |
 | Orta ekrana kurulum rehberi | [AAOS-KURULUM.md](AAOS-KURULUM.md) |
 | Tüm sürümler | [Releases](https://github.com/sedatturan29/ex30/releases) |
 | Gizlilik | [gizlilik.html](https://sedatturan29.github.io/ex30/gizlilik.html) |

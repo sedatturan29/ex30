@@ -1,0 +1,35 @@
+name: EX30Reader
+options:
+  bundleIdPrefix: app.ex30
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  EX30Reader:
+    type: application
+    platform: iOS
+    sources:
+      - path: EX30Reader
+        excludes: ["www/**"]
+      - path: EX30Reader/www
+        type: folder
+        buildPhase: resources
+    info:
+      path: EX30Reader/Info.plist
+      properties:
+        CFBundleDisplayName: EX30 Reader
+        CFBundleShortVersionString: "2.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSBluetoothAlwaysUsageDescription: "OBD adaptörüne (IOS-Vlink) bağlanıp araç verilerini okumak için."
+        NSLocationWhenInUseUsageDescription: "Yolculuk mesafesi, yükseklik ve rota haritası için."
+        UIBackgroundModes: [bluetooth-central]
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.ex30.reader
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        GENERATE_INFOPLIST_FILE: "NO"

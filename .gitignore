@@ -5,3 +5,7 @@ android-app/local.properties
 android-app/app/src/main/assets/*.html
 *.keystore
 *.jks
+ios-app/EX30Reader/www/ex30-reader.html
+ios-app/EX30Reader/www/ble-polyfill.js
+ios-app/*.xcodeproj
+ios-app/build/
