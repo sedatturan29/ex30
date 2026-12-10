@@ -235,6 +235,11 @@
     <button class="sec mini" id="tgOff">Kaldır</button>
   </div>
   <p class="note" id="tgInfo"></p>
+  <h2 style="margin-top:14px">Ayar yedeği</h2>
+  <p class="note">Uygulamayı silip kurunca Telegram bot anahtarı, kayıtlı adaptör ve ayarlar gider. Yedek dosyasını saklayın; geri yükleyince hepsi gelir. Dosya bot anahtarını içerir, başkasıyla paylaşmayın. Telefon ve orta ekran birbirine bağlanınca ayarlar zaten eşitlenir: biri silinip kurulursa diğerinden geri gelir.</p>
+  <div class="row"><button class="sec mini" id="bkSave">Yedeği dosyaya kaydet</button><label class="sec mini" style="display:inline-flex;align-items:center;cursor:pointer">Yedekten geri yükle<input id="bkFile" type="file" accept=".json,application/json" style="display:none"></label><button class="sec mini" id="bkPasteBtn">Yapıştırarak</button></div>
+  <div id="bkPaste" style="display:none;margin-top:6px"><textarea id="bkText" rows="3" style="width:100%" placeholder="Yedek dosyasının içeriğini buraya yapıştırın"></textarea><button class="mini" id="bkApply">Geri yükle</button></div>
+  <p class="note" id="bkMsg"></p>
   <div id="srcBox" style="display:none">
   <h2 style="margin-top:14px">Kaynak tanımları</h2>
   <p class="note">Kaynağı bilinmeyen değerler için araç ünitesinin istek/cevap kimliği, kod (DID) ve formül. Sadece okuma (UDS 22) gönderilir. Değer = (başlangıç baytından itibaren uzunluk kadar bayt, işaretsiz) × çarpan + ekleme. Boş bırakılan satır okunmaz.</p>
@@ -1804,6 +1809,12 @@ $("tgLink").onclick = async () => {
 $("tgSum").onchange=()=>{ TG.sum=$("tgSum").checked; store.set("tg", TG); };
 $("tgCsv").onchange=()=>{ TG.csv=$("tgCsv").checked; store.set("tg", TG); };
 $("tgMap").onchange=()=>{ TG.map=$("tgMap").checked; store.set("tg", TG); };
+const PAR = () => { try{ return HOST ? window.parent : null; }catch{ return null; } };
+$("bkSave").onclick=()=>{ const P=PAR(); if (!P || !P.ex30BackupSave) return; P.ex30BackupSave(); $("bkMsg").textContent="Yedek dosyası kaydedildi (İndirilenler)."; };
+const bkDo = txt => { const P=PAR(); if (!P || !P.ex30Restore) return; const e=P.ex30Restore(txt); $("bkMsg").textContent = e || "Geri yüklendi, uygulama yenileniyor…"; };
+$("bkFile").onchange=async e=>{ const f=e.target.files&&e.target.files[0]; if (!f) return; bkDo(await f.text()); e.target.value=""; };
+$("bkPasteBtn").onclick=()=>{ $("bkPaste").style.display = $("bkPaste").style.display==="none" ? "" : "none"; };
+$("bkApply").onclick=()=>bkDo($("bkText").value);
 $("tgTest").onclick=async()=>{ if (!TG.chat){ tgRender(); return; } const r=await tgCall("sendMessage",{chat_id:TG.chat, text:`Deneme (${tgDevice()}): ${new Date().toLocaleString("tr-TR")}`}); $("tgInfo").textContent = r.ok ? "Deneme mesajı gönderildi." : "Gönderilemedi: "+(r.description||""); };
 $("tgOff").onclick=async ()=>{ if (!await ASK("Telegram bağlantısı kaldırılsın mı? Bot anahtarını yeniden girmen gerekir.", "Kaldır")) return; Object.assign(TG,{token:"", chat:null, chatName:"", bot:""}); tgQ=[]; store.set("tg", TG); store.set("tgQueue", tgQ); tgRender(); };
 const ASK = (m, ok) => { try{ if (window.parent!==window && window.parent.ex30Ask) return window.parent.ex30Ask(m, ok); }catch{} return Promise.resolve(window.confirm(m)); };

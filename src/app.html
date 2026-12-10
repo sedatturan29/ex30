@@ -1573,6 +1573,19 @@ function scanCsv(s){
     .map(k=>`referans,,,${k},${s.snaps.map(x=>x.ref && x.ref[k]!=null ? x.ref[k] : "").join(",")}`);
   return "unite,istek,cevap,kod," + s.snaps.map(x=>ts(x.t)).join(",") + "\n" + s.rows.map(r=>`${s.unit},${s.tx},${s.rx},${r.did},${r.v.join(",")}`).concat(refs).join("\n") + "\n";
 }
+// ---- Ayar yedeği: silip kurunca Telegram anahtarı, adaptör ve ayarlar geri gelsin ----
+// Yedek dosyası bot anahtarını içerir: yalnızca kendi cihazında / kendi Telegram sohbetinde tut.
+const BACKUP_KEYS = [...new Set([...SYNC_KEYS, "tripNames", "perfPeaks", "linkStat"])];
+window.ex30Backup = () => { const data={}; for (const k of BACKUP_KEYS){ const v=localStorage.getItem("ex30."+k); if (v!=null) data[k]=v; }
+  let dev=""; try{ dev = window.AndroidBle && AndroidBle.savedDevice ? AndroidBle.savedDevice() : ""; }catch{}
+  return JSON.stringify({ex30yedek:1, t:Date.now(), cihaz: window.AndroidCar ? "orta ekran" : "telefon", data, adaptor: dev ? JSON.parse(dev) : null}); };
+window.ex30BackupSave = () => saveFileText(`EX30_ayar_yedegi_${new Date().toISOString().slice(0,10)}.json`, ex30Backup());
+window.ex30Restore = text => { let o; try{ o=JSON.parse(text); }catch{ return "Dosya okunamadı (JSON değil)"; }
+  if (!o || o.ex30yedek!==1 || !o.data) return "Bu bir EX30 Reader ayar yedeği değil";
+  for (const k in o.data) if (BACKUP_KEYS.includes(k)) try{ localStorage.setItem("ex30."+k, o.data[k]); }catch{}
+  localStorage.setItem("ex30.syncT", String(Date.now()));
+  if (o.adaptor && o.adaptor.id) try{ AndroidBle && AndroidBle.restoreDevice && AndroidBle.restoreDevice(o.adaptor.id, o.adaptor.name||""); }catch{}
+  log("Ayar yedeği geri yüklendi; uygulama yenileniyor"); setTimeout(()=>location.reload(), 1200); return ""; };
 function saveFileText(name, text){
   try{ if (window.AndroidBle && AndroidBle.saveFile){ AndroidBle.saveFile(name, "text/csv", text); return; } }catch{}
   const u=URL.createObjectURL(new Blob([text],{type:"text/csv"})); const l=document.createElement("a"); l.href=u; l.download=name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u), 5000);

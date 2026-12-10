@@ -236,6 +236,18 @@ public class BleBridge {
     @JavascriptInterface
     public String startLog() { return prefs().getString("startLog", ""); }
 
+    /** Ayar yedeği: kayıtlı adaptör ("{id,name}" ya da boş) */
+    @JavascriptInterface
+    public String savedDevice() {
+        try { String id = prefs().getString("lastId", null); if (id == null) return "";
+            JSONObject o = new JSONObject(); o.put("id", id); o.put("name", prefs().getString("lastName", "")); return o.toString(); } catch (Exception e) { return ""; }
+    }
+    @JavascriptInterface
+    public void restoreDevice(String id, String name) {
+        if (id == null || !id.matches("([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")) return;
+        prefs().edit().putString("lastId", id).putString("lastName", name == null ? "" : name).apply();
+    }
+
     // ---- Ayarlar > İzinler: durum listesi, eksikleri yeniden iste, sistem ayarını aç ----
     private java.util.LinkedHashMap<String, String> permNames() {
         java.util.LinkedHashMap<String, String> m = new java.util.LinkedHashMap<>();
