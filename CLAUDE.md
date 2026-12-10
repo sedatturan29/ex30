@@ -6,6 +6,7 @@ Yanıtlar Türkçe ve kısa. Her güncelleme yanıtı APK / Play (AAOS) AAB / Te
 - OBD yalnızca okuma: AT komutları ve UDS 0x22. ECU'ya yazma yok; 0x2A, 0x2C, 0x10 (oturum değişimi) yok.
 - Anahtar, token istenmez; Telegram anahtarı yalnızca cihazda, Play JSON yalnızca GitHub Secrets'ta.
 - Telegram'a konum, irtifa, kilometre sayacı, VIN, MAC gitmez (TG_PRIVATE süzgeci; hata raporu tgScrub).
+  Tek istisna: Ayarlar > Telegram > "Harita (konum içerir)" kullanıcı açarsa yolculuk haritası resmi gider (varsayılan kapalı, 10.12 kullanıcı isteği).
 - Kullanıcının e-postası dışarı paylaşılmaz.
 
 ## Her değişiklikte
