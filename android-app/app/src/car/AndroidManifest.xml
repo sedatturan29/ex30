@@ -16,7 +16,6 @@
     <!-- Orta ekran: sürüş ekranı da navigasyon kategorisinde (çizim yüzeyi → panelin aynısı); medya servisi gerekmez -->
 
     <application>
-        <service android:name=".EX30MediaService" tools:node="remove" />
         <!-- Tam ekran (kendi tasarımımız): yalnızca park halinde -->
         <!-- İki simge: EX30 Reader (tam uygulama: izinler, adaptör seçimi, ayarlar; Volvo yalnızca P'de açar) ve EX30 Sürüş.
              Tam uygulama son kullanılanlarda görünmez: orada yalnızca sürüşte de açılan EX30 Sürüş kalır. -->

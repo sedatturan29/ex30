@@ -41,7 +41,7 @@ modül sıcaklıkları, ısı yönetimi ve klima devresi, ömür boyu sayaçlar.
 ## Sekmeler
 
 - **Bağlantı:** OBD bağlantısı (otomatik bağlanma, adaptör seçimi), bağlantı adımları, Telegram durumu, hata raporu, test modu (kaydı tekrar oynatma).
-- **Sürüş:** sürüş sırasında bakılacak tek ekran. Telefonda, Android Auto'da (EX30 Mini) ve orta ekranda (EX30 Sürüş).
+- **Sürüş:** sürüş sırasında bakılacak tek ekran. Telefonda, Android Auto'da ve orta ekranda (EX30 Sürüş).
 - **Performans:** hız, güç, tork, pedallar, G-metre, tekerlek hızları ve patinaj, rekorlar.
 - **Şarj:** şarj eğrisi (nominal eğriyle), hedeflere kalan süre ve "%80'de kes" önerisi, şarj kayıtları ve karne, istasyon kayıtları.
 - **Batarya:** sağlık, BMS durumu, hücreler, modüller, ısı yönetimi ve klima, ek OBD değerleri.
