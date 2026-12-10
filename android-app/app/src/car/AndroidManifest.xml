@@ -36,6 +36,12 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Uygulamanın "varsayılan açılışı" sürüş ekranı olsun: Android paket için açılış ekranını ararken önce INFO'ya bakar.
+                 Volvo'nun son kullanılanlar çubuğu uygulamayı paket adıyla açıyorsa tam uygulama yerine EX30 Sürüş açılır (10.12). -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.INFO" />
+            </intent-filter>
             <meta-data android:name="distractionOptimized" android:value="true" />
         </activity>
 
