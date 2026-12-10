@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EX30 Track</string>
+    <string name="home_title">EX30 Track</string>
+    <string name="home_subtitle">Racing HUD · Phase 1 (simulation only)</string>
+    <string name="home_start_sim">Start simulation</string>
+    <string name="home_sim_note">Simulation data on a synthetic track. Not a real circuit, not real GPS data.</string>
+    <string name="home_reference">Delta reference</string>
+    <string name="home_scale">Delta bar scale</string>
+    <string name="home_scale_auto">Auto</string>
+    <string name="home_minis">Mini sectors</string>
+    <string name="home_minis_off">Off</string>
+    <string name="home_speed">Simulation speed</string>
+    <string name="home_gps_dropout">Simulate a GPS dropout (lap 4)</string>
+    <string name="home_exit_hint">In the HUD, use Back to leave track mode.</string>
+    <string name="home_phase2">Dragy Pro (Phase 2), lap logging and track library come later. See PLAN.md.</string>
+    <string name="ref_pb">All-time PB</string>
+    <string name="ref_sb">Session best</string>
+    <string name="ref_last">Last lap</string>
+    <string name="ref_opt">Optimal</string>
+    <string name="ref_sopt">Session optimal</string>
+</resources>

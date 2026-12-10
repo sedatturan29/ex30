@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hud_current_lap">TUR</string>
+    <string name="hud_delta">DELTA</string>
+    <string name="hud_predicted">TAHMİNİ</string>
+    <string name="hud_reference">REF</string>
+    <string name="hud_pb">KİŞİSEL REKOR</string>
+    <string name="hud_sb">SEANS EN İYİ</string>
+    <string name="hud_last">SON TUR</string>
+    <string name="hud_optimal">OPTİMAL</string>
+    <string name="hud_speed_unit">km/sa</string>
+    <string name="hud_gps_good">GPS İYİ</string>
+    <string name="hud_gps_fair">GPS ORTA</string>
+    <string name="hud_gps_poor">GPS ZAYIF</string>
+    <string name="hud_gps_lost">GPS YOK</string>
+    <string name="hud_rec_on">KAYIT</string>
+    <string name="hud_rec_off">KAYIT YOK</string>
+    <string name="hud_simulation">SİMÜLASYON</string>
+    <string name="hud_trend_gaining">KAZANIYOR</string>
+    <string name="hud_trend_losing">KAYBEDİYOR</string>
+    <string name="hud_trend_steady">SABİT</string>
+    <string name="hud_invalid">GEÇERSİZ</string>
+    <string name="hud_scale">±%1$s sn</string>
+</resources>

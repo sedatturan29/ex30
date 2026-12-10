@@ -1,0 +1,48 @@
+name: EX30 Track derle
+
+# Yalnızca android-track/ değişince çalışır; EX30 Reader derlemesine ve sürümlerine dokunmaz.
+on:
+  push:
+    paths:
+      - 'android-track/**'
+      - '.github/workflows/track-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-track
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit testler (zamanlama, delta, sektör, simülasyon, HUD)
+        run: ./gradlew test --no-daemon --stacktrace
+
+      - name: Android derle (debug APK)
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: APK'yı adlandır
+        run: cp app/build/outputs/apk/debug/app-debug.apk ../EX30-Track-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EX30-Track
+          path: EX30-Track-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: EX30-Track-test-raporlari
+          path: android-track/**/build/reports/tests/

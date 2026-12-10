@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EX30 Track</string>
+    <string name="home_title">EX30 Track</string>
+    <string name="home_subtitle">Racing HUD · Faz 1 (yalnızca simülasyon)</string>
+    <string name="home_start_sim">Simülasyonu başlat</string>
+    <string name="home_sim_note">Sentetik pistte simülasyon verisi. Gerçek bir pist ya da gerçek GPS verisi değildir.</string>
+    <string name="home_reference">Delta referansı</string>
+    <string name="home_scale">Delta çubuğu ölçeği</string>
+    <string name="home_scale_auto">Otomatik</string>
+    <string name="home_minis">Mini sektörler</string>
+    <string name="home_minis_off">Kapalı</string>
+    <string name="home_speed">Simülasyon hızı</string>
+    <string name="home_gps_dropout">GPS kesintisi ekle (4. tur)</string>
+    <string name="home_exit_hint">HUD\'dan çıkmak için Geri hareketini kullanın.</string>
+    <string name="home_phase2">Dragy Pro (Faz 2), tur kaydı ve pist kütüphanesi sonraki aşamalarda. Bkz. PLAN.md.</string>
+    <string name="ref_pb">Tüm zamanların en iyisi</string>
+    <string name="ref_sb">Seansın en iyisi</string>
+    <string name="ref_last">Son tur</string>
+    <string name="ref_opt">Optimal</string>
+    <string name="ref_sopt">Seans optimal</string>
+</resources>

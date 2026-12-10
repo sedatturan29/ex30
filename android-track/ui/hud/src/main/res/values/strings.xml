@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hud_current_lap">CURRENT LAP</string>
+    <string name="hud_delta">DELTA</string>
+    <string name="hud_predicted">PREDICTED</string>
+    <string name="hud_reference">REF</string>
+    <string name="hud_pb">PERSONAL BEST</string>
+    <string name="hud_sb">SESSION BEST</string>
+    <string name="hud_last">LAST LAP</string>
+    <string name="hud_optimal">OPTIMAL</string>
+    <string name="hud_speed_unit">km/h</string>
+    <string name="hud_gps_good">GPS GOOD</string>
+    <string name="hud_gps_fair">GPS FAIR</string>
+    <string name="hud_gps_poor">GPS POOR</string>
+    <string name="hud_gps_lost">GPS LOST</string>
+    <string name="hud_rec_on">REC</string>
+    <string name="hud_rec_off">NOT RECORDING</string>
+    <string name="hud_simulation">SIMULATION</string>
+    <string name="hud_trend_gaining">GAINING</string>
+    <string name="hud_trend_losing">LOSING</string>
+    <string name="hud_trend_steady">STEADY</string>
+    <string name="hud_invalid">INVALID</string>
+    <string name="hud_scale">±%1$s s</string>
+</resources>
