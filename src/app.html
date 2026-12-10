@@ -2355,7 +2355,7 @@ function chgEtaTiles(soc, pin, cap){
 let dvAlertT=0;
 function dvAlertCheck(s){ const X=s?.x||{}, el=$("dvAlert"); if (!el) return; let msg=null;
   if (s?.slip!=null && Math.abs(s.slip)>=5 && (s.spd??0)>10) msg=`⚠ Tekerlek kayıyor (${s.slip>0?"+":""}${f1(s.slip,0)} km/s fark) — yol kaygan olabilir`;
-  const dk=[X.d_fl,X.d_fr,X.d_rl,X.d_rr].filter(v=>v!=null); if (!msg && dk.length && Math.max(...dk)>=200) msg=`⚠ Fren diskleri ısınıyor (${f1(Math.max(...dk),0)} °C) — rejeni artır, frene daha az bas`;
+  const dk=[X.d_fl,X.d_fr,X.d_rl,X.d_rr].filter(v=>v!=null && v<1000);   // 1000 °C üstü gerçek değil (geçersiz değer işareti) if (!msg && dk.length && Math.max(...dk)>=200) msg=`⚠ Fren diskleri ısınıyor (${f1(Math.max(...dk),0)} °C) — rejeni artır, frene daha az bas`;
   const now=Date.now(); if (msg){ el.textContent=msg; el.classList.add("show"); dvAlertT=now; } else if (now-dvAlertT>4000) el.classList.remove("show"); }
 function batThermTiles(sn){ const X=sn?.x||{}, bT=sn?.avg??sn?.batT, cIn=sn?.cin, vlv=X.vlvA, p=X.pump2??X.pump, fn=X.fan;
   const cool=(vlv!=null&&vlv>0)||(cIn!=null&&bT!=null&&cIn-bT<=-3), heat=!cool&&cIn!=null&&bT!=null&&cIn-bT>=3, any=[vlv,p,fn].some(v=>v!=null);
