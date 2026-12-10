@@ -4032,10 +4032,16 @@ window.ex30CarTap = (x, y) => { const k=window.devicePixelRatio||1; let doc=docu
   if (carTapN++<5) log(`Araç ekranı dokunuşu ${Math.round(cx)},${Math.round(cy)} → ${el?(el.id||el.tagName.toLowerCase()+(el.className?"."+String(el.className).split(" ")[0]:"")):"boş"}`);
   if (!el) return;
   const t = el.closest("button,a,summary,label,input,select,textarea,[data-tab],[onclick],[role=button],.tab,.chip") || el;
+  if (/^(INPUT|TEXTAREA)$/.test(t.tagName) && !/^(checkbox|radio|range|file|button|submit)$/.test(t.type||"") && window.AndroidCar && AndroidCar.carInput){
+    // Sürüş yüzeyinde klavye açılmıyor: Volvo'nun klavyeli giriş ekranı açılır, yazılan buraya gelir
+    window.__carInp=t; const lb=(t.labels&&t.labels[0]&&t.labels[0].textContent.trim())||t.placeholder||t.getAttribute("aria-label")||t.id||"";
+    AndroidCar.carInput(lb.slice(0,60), t.value||"", t.type==="password"); return; }
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) { t.focus(); if (t.type==="checkbox"||t.type==="radio") t.click(); return; }
   const o={bubbles:true, cancelable:true, clientX:cx, clientY:cy, view:doc.defaultView};
   try{ t.dispatchEvent(new PointerEvent("pointerdown",o)); t.dispatchEvent(new PointerEvent("pointerup",o)); }catch{}
   t.click(); };
+window.ex30CarInputDone = v => { const t=window.__carInp; if (!t) return; t.focus(); t.value=v; t.dispatchEvent(new Event("input",{bubbles:true})); t.dispatchEvent(new Event("change",{bubbles:true}));
+  try{ t.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true})); }catch{} log("Araç klavyesinden giriş alındı"); };
 // Araç ekranında kaydırma: son dokunulan noktadaki kaydırılabilir alan (ayar penceresi, liste, panel çerçevesi) yoksa sayfa
 window.ex30CarScroll = (dy, x, y, smooth) => { const k=window.devicePixelRatio||1; let doc=document, cx=x/k, cy=y/k, el=doc.elementFromPoint(cx,cy);
   for (let n=0; el && el.tagName==="IFRAME" && n<3; n++){ try{ const r=el.getBoundingClientRect(); doc=el.contentDocument; cx-=r.left; cy-=r.top; el=doc.elementFromPoint(cx,cy); }catch{ break; } }

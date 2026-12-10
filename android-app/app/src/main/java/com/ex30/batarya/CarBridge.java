@@ -121,6 +121,10 @@ public class CarBridge {
     }
 
     /** Sürüş başladığında öndeki EX30 Reader ekranını EX30 Sürüş'e devret. */
+    /** Sürüş ekranında yazı alanı: Volvo'nun klavyeli giriş ekranını aç. */
+    @JavascriptInterface
+    public void carInput(String label, String value, boolean secret) { DashScreen.carInput(label, value, secret); }
+
     @JavascriptInterface
     public void openDrive() { triggerDrive(); }
 

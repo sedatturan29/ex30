@@ -65,6 +65,7 @@ public class DashScreen extends Screen {
     };
     private int n;
     private float lastX, lastY;   // son dokunuş (kaydırma o noktadaki alana uygulanır)
+    static volatile DashScreen cur;   // sayfadaki yazı alanı için klavye ekranı açabilmek
     private boolean ownPush;      // kendi menü/bağlantı ekranımız açıldı: sayfayı ayırma (beyaz parlama olmasın)
 
     /** Sentetik dokunuş: sanal ekrandaki WebView'a (yüzey pikseli = sanal ekran pikseli). */
@@ -120,6 +121,7 @@ public class DashScreen extends Screen {
     public DashScreen(@NonNull CarContext ctx) {
         super(ctx);
         try { ctx.getCarService(AppManager.class).setSurfaceCallback(cb); } catch (Throwable ignored) { }
+        cur = this;
         // Orta ekran: uygulamanın sayfası (WebView) yüzey gelmeden hazır olsun — yoksa canlı mod yerine ayna açılır
         if (ctx.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)) { WebHost.get(ctx); WakeReceiver.schedule(ctx.getApplicationContext()); }
         getLifecycle().addObserver((LifecycleEventObserver) (s, e) -> {
@@ -300,6 +302,33 @@ public class DashScreen extends Screen {
             }
             return new androidx.car.app.model.PaneTemplate.Builder(pb.build())
                     .setTitle("OBD bağlantısı").setHeaderAction(Action.BACK).build();
+        }
+    }
+
+    /** Sürüş yüzeyinde klavye açılamıyor (sanal ekran): sayfadaki yazı alanına dokununca Volvo'nun kendi klavyeli giriş ekranı açılır.
+     *  Klavye Volvo kuralı gereği yalnızca araç dururken kullanılabilir. */
+    static void carInput(String label, String value, boolean secret) {
+        final DashScreen d = cur; if (d == null) return;
+        d.h.post(() -> { try { d.pushOwn(new InputScreen(d.getCarContext(), label, value, secret)); } catch (Throwable t) { WebHost.jsLog("Klavye ekranı açılamadı: " + t); } });
+    }
+    static final class InputScreen extends Screen {
+        private final String label, value; private final boolean secret;
+        InputScreen(@NonNull CarContext c, String label, String value, boolean secret) { super(c); this.label = label; this.value = value; this.secret = secret; }
+        @NonNull
+        @Override
+        public Template onGetTemplate() {
+            androidx.car.app.model.signin.InputSignInMethod.Builder ib = new androidx.car.app.model.signin.InputSignInMethod.Builder(new androidx.car.app.model.InputCallback() {
+                @Override public void onInputSubmitted(@NonNull String text) {
+                    WebHost w = WebHost.peek();
+                    if (w != null) w.evalJs("window.ex30CarInputDone&&ex30CarInputDone(" + org.json.JSONObject.quote(text) + ")");
+                    getScreenManager().pop();
+                }
+            }).setHint(label == null || label.isEmpty() ? "Yazın" : label).setShowKeyboardByDefault(true)
+              .setInputType(secret ? androidx.car.app.model.signin.InputSignInMethod.INPUT_TYPE_PASSWORD : androidx.car.app.model.signin.InputSignInMethod.INPUT_TYPE_DEFAULT);
+            if (value != null && !value.isEmpty()) ib.setDefaultValue(value);
+            return new androidx.car.app.model.signin.SignInTemplate.Builder(ib.build())
+                    .setTitle(label == null || label.isEmpty() ? "Giriş" : label).setHeaderAction(Action.BACK)
+                    .setInstructions("Yazıp klavyedeki onay tuşuna basın. Klavye yalnızca araç dururken açılır.").build();
         }
     }
 
