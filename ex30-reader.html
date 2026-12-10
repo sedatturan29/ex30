@@ -3180,9 +3180,10 @@ function renderLeds0(){
   $("ledCar").style.display = "";   // telefonda ve orta ekranda aynı ışıklar, aynı sırada
   { const lb=$("ledLink").querySelector("b"); if (lb) lb.textContent = car ? "Telefon" : "Orta ekran"; }
   set("ledCar", carOn ? "on" : (car||carStale ? "wait" : ""), carStale ? "Araç verisi bayat: hız ve güç yenilenmiyor" : carOn ? (car ? "Aracın kendi verileri okunuyor" : "Aracın kendi verileri orta ekrandan geliyor") : car ? "Aracın verileri bekleniyor" : "Araç verisi yok");
-  $("ledObd").classList.toggle("off", !(chW || remote) && !autoBusy);
-  set("ledObd", chW || remote ? "on" : (autoBusy ? "wait" : ""), chW ? "OBD bağlı" : remote ? "OBD orta ekrandan canlı" : autoBusy ? "OBD'ye bağlanılıyor" : "OBD bağlı değil");
-  $("ledObd").querySelector("b").textContent = remote && !chW ? "OBD (orta ekran)" : "OBD";
+  let viaPhone=false; try{ viaPhone = !chW && !!(window.AndroidCar && panelWin && panelWin.ex30ObdRemoteOn && panelWin.ex30ObdRemoteOn()); }catch{}
+  $("ledObd").classList.toggle("off", !(chW || remote || viaPhone) && !autoBusy);
+  set("ledObd", chW || remote || viaPhone ? "on" : (autoBusy ? "wait" : ""), chW ? "OBD bağlı" : remote ? "OBD orta ekrandan canlı" : viaPhone ? "OBD telefondan geliyor" : autoBusy ? "OBD'ye bağlanılıyor" : "OBD bağlı değil");
+  $("ledObd").querySelector("b").textContent = remote && !chW ? "OBD (orta ekran)" : viaPhone ? "OBD (telefon)" : "OBD";
   let rec=null; try{ rec = panelWin && panelWin.ex30Rec ? panelWin.ex30Rec() : null; }catch{}
   set("ledRec", rec ? "on" : "", rec ? (rec==="arac" ? "Kayıt sürüyor (araç verisi)" : "Kayıt sürüyor (OBD)") : "Kayıt yok");
   // EX30 Sürüş'e geçiş Android tarafında hıza göre (duruştan 2 km/s'ye çıkınca bir kez); burada her saniye zorlanmaz,
@@ -3291,6 +3292,8 @@ function linkRecv(m){
   if (m.k==="smeta"){ const x=sessions.find(y=>y.id===m.id); if (x && m.meta && (m.meta.mt||0) > ((x.meta&&x.meta.mt)||0)){ x.meta=m.meta; saveSessions(true); renderAll(); } return; }
   if (m.k==="logm"||m.k==="logc"||m.k==="loge"){ if (m.k==="loge") linkGot.logs++; return withPanel(pw=>pw.ex30Sync.logRecv(m)); }
   if (m.k==="cfg") return linkApplyCfg(m);
+  // Telefonun OBD değerleri (orta ekranın kendi OBD bağlantısı yokken gösterilir ve kayda girer)
+  if (m.k==="obd"){ if (linkSt.role==="car" && !chW) withPanel(pw=>{ pw.ex30ObdRemote && pw.ex30ObdRemote(m.a); }); return; }
   // Canlı: telefon isterse orta ekran durumunu saniyede bir yollar
   if (m.k==="live"){ liveWanted = m.on ? Date.now() : 0; phoneObdT = m.obd ? Date.now() : 0; return; }
   // Orta ekran adaptörü istiyor: telefon elle bağlandıysa da bırakır (iki cihaz aynı adaptörle konuşamaz)
@@ -3316,6 +3319,9 @@ setInterval(()=>{ if (!LINK || !linkSt.up || linkSt.role!=="phone" || Date.now()
 // Orta ekran: telefon canlı istiyorsa (son 8 sn içinde istemişse) panel durumunu yolla
 setInterval(()=>{ if (!LINK || !linkSt.up || linkSt.role!=="car" || Date.now()-liveWanted>8000) return;
   try{ ensurePanel(); const p = panelWin && panelWin.ex30MirrorState ? panelWin.ex30MirrorState() : null; if (p) linkSend({k:"st", p}); }catch{} }, 1000);
+// Telefon OBD'ye bağlıyken değişen değerleri orta ekrana saniyede 2 kez yolla (arka planda da: nabız ile)
+bgEvery(()=>{ if (!LINK || !linkSt.up || linkSt.role!=="phone" || !chW) return;
+  try{ const a = panelWin && panelWin.ex30ObdDelta ? panelWin.ex30ObdDelta() : null; if (a) linkSend({k:"obd", a}); }catch{} }, 500);
 // Telefon: kendi OBD'si bağlı değilken ve uygulama ekrandayken orta ekrandan canlı veri iste
 setInterval(()=>{ if (!LINK || !linkSt.up || linkSt.role!=="phone") return;
   const want = !chW && document.visibilityState==="visible"; linkSend({k:"live", on: want?1:0, obd: chW?1:0}); }, 4000);
@@ -6052,6 +6058,20 @@ window.ex30MirrorApply = s => { try{ if (typeof s==="string") s=JSON.parse(s); i
   trips = s.trips || trips; tripView = s.tripView || tripView;
   for (const k in carv) delete carv[k]; Object.assign(carv, s.carv||{}); Object.assign(geo, s.geo||{});
   for (const k in s.age||{}) valT[k]=now-s.age[k]; running=!!s.running; lastSampleT=now-(s.sT||0); lastCarT=now-(s.cT??1e9); render(); }catch(e){} };
+// ---- Telefon OBD → orta ekran aktarımı (plan: claude/plan-telefon-obd-orta-ekran.md) ----
+// Telefon: son gönderimden beri değişen taze (≤5 sn) OBD değerleri. Gizli alanlar (kilometre sayacı, VIN…) gönderilmez.
+const OBD_PRIV = /odo|vin|km|sasi|plaka|mac/i;
+let obdSentT = {};
+window.ex30ObdDelta = () => { if (!running || MIRROR || REPLAY.on) return null; const now=Date.now(), o={}; let n=0;
+  for (const k in vals){ const t=valT[k]||0, v=vals[k]; if (OBD_PRIV.test(k) || v==null || typeof v!=="number" || !isFinite(v) || now-t>5000 || obdSentT[k]===t) continue;
+    o[k]=[Math.round(v*1000)/1000, now-t]; obdSentT[k]=t; n++; }
+  return n ? o : null; };
+// Orta ekran: telefondan gelen değerler, kendi OBD'si bağlı değilken kullanılır; 10 sn gelmezse silinir
+const OBD_REM = {keys:new Set(), t:0};
+window.ex30ObdRemote = a => { if (running || !a) return; const now=Date.now(); OBD_REM.t=now;
+  for (const k in a){ const [v,age]=a[k]; vals[k]=v; valT[k]=now-(age||0); OBD_REM.keys.add(k); } };
+window.ex30ObdRemoteOn = () => Date.now()-OBD_REM.t < 10000;
+bgEvery(() => { if (OBD_REM.keys.size && (running || Date.now()-OBD_REM.t>10000)){ if (!running) for (const k of OBD_REM.keys) delete vals[k]; OBD_REM.keys.clear(); } }, 2000);
 window.ex30RemoteApply = st => { try{ if (typeof st==="string") st=JSON.parse(st); if (!st) return;
   if (!REMOTE.on){ REMOTE.on=true; REMOTE.saved=trips; if (logSess) logStop(); log("Orta ekrandaki uygulamanın canlı verisi gösteriliyor"); }
   REMOTE.t=Date.now(); const now=REMOTE.t;

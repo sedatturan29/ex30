@@ -1850,6 +1850,20 @@ window.ex30MirrorApply = s => { try{ if (typeof s==="string") s=JSON.parse(s); i
   trips = s.trips || trips; tripView = s.tripView || tripView;
   for (const k in carv) delete carv[k]; Object.assign(carv, s.carv||{}); Object.assign(geo, s.geo||{});
   for (const k in s.age||{}) valT[k]=now-s.age[k]; running=!!s.running; lastSampleT=now-(s.sT||0); lastCarT=now-(s.cT??1e9); render(); }catch(e){} };
+// ---- Telefon OBD → orta ekran aktarımı (plan: claude/plan-telefon-obd-orta-ekran.md) ----
+// Telefon: son gönderimden beri değişen taze (≤5 sn) OBD değerleri. Gizli alanlar (kilometre sayacı, VIN…) gönderilmez.
+const OBD_PRIV = /odo|vin|km|sasi|plaka|mac/i;
+let obdSentT = {};
+window.ex30ObdDelta = () => { if (!running || MIRROR || REPLAY.on) return null; const now=Date.now(), o={}; let n=0;
+  for (const k in vals){ const t=valT[k]||0, v=vals[k]; if (OBD_PRIV.test(k) || v==null || typeof v!=="number" || !isFinite(v) || now-t>5000 || obdSentT[k]===t) continue;
+    o[k]=[Math.round(v*1000)/1000, now-t]; obdSentT[k]=t; n++; }
+  return n ? o : null; };
+// Orta ekran: telefondan gelen değerler, kendi OBD'si bağlı değilken kullanılır; 10 sn gelmezse silinir
+const OBD_REM = {keys:new Set(), t:0};
+window.ex30ObdRemote = a => { if (running || !a) return; const now=Date.now(); OBD_REM.t=now;
+  for (const k in a){ const [v,age]=a[k]; vals[k]=v; valT[k]=now-(age||0); OBD_REM.keys.add(k); } };
+window.ex30ObdRemoteOn = () => Date.now()-OBD_REM.t < 10000;
+bgEvery(() => { if (OBD_REM.keys.size && (running || Date.now()-OBD_REM.t>10000)){ if (!running) for (const k of OBD_REM.keys) delete vals[k]; OBD_REM.keys.clear(); } }, 2000);
 window.ex30RemoteApply = st => { try{ if (typeof st==="string") st=JSON.parse(st); if (!st) return;
   if (!REMOTE.on){ REMOTE.on=true; REMOTE.saved=trips; if (logSess) logStop(); log("Orta ekrandaki uygulamanın canlı verisi gösteriliyor"); }
   REMOTE.t=Date.now(); const now=REMOTE.t;
