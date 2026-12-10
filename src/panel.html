@@ -254,6 +254,12 @@ if (HOST) document.documentElement.classList.add("hosted");
 if (HOST || window.self!==window.top) document.documentElement.classList.add("embed");
 // Ayna modu: Android Auto / orta ekran sürüş ekranında aynı paneli gösterir; veriyi ana sayfadan alır, kendisi bağlanmaz/yazmaz
 const MIRROR = (()=>{ try{ return /mirror/.test(window.parent.location.hash); }catch{ return false; } })();
+// Arka planda da çalışması gereken periyodik işler: normalde setInterval; uygulama arka plandayken WebView sayfanın
+// zamanlayıcılarını durdurabiliyor (10.12: bildirim 10 dk eski kaldı). Android tarafı 5 sn'de bir ex30Beat() çağırır;
+// zamanı geçmiş işler oradan çalışır (Telegram gönderimi, kayıt yazma, yolculuk/şarj bitişi, uyarılar).
+const BG=[]; function bgEvery(fn, ms){ const e={fn, ms, t:Date.now()}; BG.push(e); setInterval(()=>{ e.t=Date.now(); try{ fn(); }catch{} }, ms); }
+window.ex30Beat = () => { const now=Date.now(); for (const e of BG) if (now-e.t >= e.ms*1.5){ e.t=now; try{ e.fn(); }catch{} }
+  try{ if (logSess && logBuf.length) logFlush(); }catch{} };
 // Pano: sekme içindeyken ana sayfanınkini kullan (uygulamada orada tanımlı)
 const CLIP = () => (HOST ? window.parent.navigator.clipboard : navigator.clipboard) || {writeText: async()=>{ throw new Error("pano yok"); }};
 // ============ Bilinen BMS kodları (EX30 / Geely SEA) ============
@@ -862,11 +868,11 @@ function ecoMoments(a){ const hm=t=>new Date(t).toLocaleTimeString("tr-TR",{hour
 // Hız–tüketim dilimleri (kalıcı)
 let spdB=null, spdBinsDirty=false;
 const spdBins = () => spdB || (spdB = store.get("spdBins", {}));
-setInterval(()=>{ if (spdBinsDirty){ spdBinsDirty=false; store.set("spdBins", spdB); } }, 30000);
+bgEvery(()=>{ if (spdBinsDirty){ spdBinsDirty=false; store.set("spdBins", spdB); } }, 30000);
 window.ex30SpdBins = () => spdBins();
 // ---- Telegram uyarıları: 12 V akü düşük (park, 5 dk sürerse; 12 saatte bir) ve şarj hedefe ulaştı (şarj başına bir kez) ----
 const ALERT = {v12T:0, v12Low:0, tgtDone:false};
-setInterval(() => { if (MIRROR || REPLAY.on || !TG.token || !TG.chat) return; const now=Date.now();
+bgEvery(() => { if (MIRROR || REPLAY.on || !TG.token || !TG.chat) return; const now=Date.now();
   const v12=vals.v12, still=(carSpeed().v ?? 0) < 1;
   if (v12!=null && still && v12 < 12.0){ if (!ALERT.v12Low) ALERT.v12Low=now;
     else if (now-ALERT.v12Low > 5*60e3 && now-ALERT.v12T > 12*3600e3){ ALERT.v12T=now; tgEnqueue({kind:"sum", text:`⚠ 12 V akü düşük: ${v12.toFixed(2)} V (araç park halinde). Uzun süre böyle kalırsa araç açılmayabilir.`}); log("Uyarı: 12 V akü düşük"); } }
@@ -1628,14 +1634,14 @@ $("btnTripCsv").onclick=()=>{ if (!tripHist.length) return; const keys=Object.ke
 $("btnTripClear").onclick=async ()=>{ if (!await ASK("Tüm yolculuk geçmişi silinsin mi? Geri alınamaz.", "Tümünü sil")) return;
   tripHist=[]; saveHist(); renderTripHist(); };
 if (trips.auto && trips.auto.lastMove && Date.now()-trips.auto.lastMove > AUTO_STOP_MS) endAuto();
-setInterval(saveTrip, 10000);
+bgEvery(saveTrip, 10000);
 window.addEventListener("pagehide", ()=>{ saveTrip(); logFlush(); });
 document.addEventListener("visibilitychange", async()=>{ if (document.visibilityState==="visible" && chW && !wake){ try{ wake=await navigator.wakeLock?.request("screen"); }catch{} } });
 $("tireLegend").innerHTML = [TIRE_STAGES[0],TIRE_STAGES[1],TIRE_STAGES[2],TIRE_STAGES[3],TIRE_STAGES[4],TIRE_STAGES[5],TIRE_STAGES[6]].map(s=>`<span><i style="background:${s.c}"></i>${s.t}</span>`).join("");
 const CARAPI = window.AndroidCar || (HOST ? window.parent.AndroidCar : null);
 if (CARAPI && !MIRROR){ $("aaosBox").style.display=""; try{ CARAPI.start(); }catch(e){} }
 $("btnAaosRetry").onclick=()=>{ try{ CARAPI && CARAPI.start(); }catch{} };
-if (!MIRROR) setInterval(()=>{
+if (!MIRROR) bgEvery(()=>{
   if (!running) sample(false);
   // Orta ekranda OBD bağlı değilken: araç hareket edince (otomatik yolculukla birlikte) aracın kendi verileriyle kayıt
   if (CARAPI && !running && pcfg.logOn){
@@ -1734,7 +1740,7 @@ async function tgFlush(){
     }
   } finally { tgBusy=false; store.set("tgQueue", tgQ); tgRender(); }
 }
-if (!MIRROR) setInterval(tgFlush, 60000);
+if (!MIRROR) bgEvery(tgFlush, 60000);
 function tgOnTrip(h, a, endT){
   if (!TG.token || !TG.chat) return;
   if (TG.sum) tgEnqueue({kind:"sum", text:tgTripText(h)});

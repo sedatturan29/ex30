@@ -171,6 +171,11 @@ final class WebHost {
         catch (Exception e) { geoL = null; }
     }
 
+    private final Runnable beat = new Runnable() { @Override public void run() {
+        try { web.evaluateJavascript("window.ex30Beat&&ex30Beat()", null); } catch (Throwable ignored) { }
+        h.postDelayed(this, 5000);
+    } };
+
     private WebHost(Context app) {
         this.app = app;
         wrap = new MutableContextWrapper(app);
@@ -249,6 +254,8 @@ final class WebHost {
             try { carBridge = new CarBridge(app, web); web.addJavascriptInterface(carBridge, "AndroidCar"); } catch (Throwable ignored) { }
         }
         web.loadUrl("https://ex30.app/ex30-reader.html");
+        // Arka plan nabzı: sayfa zamanlayıcıları dursa da (uygulama görünmezken) Telegram, kayıt, yolculuk/şarj bitişi işlesin
+        h.postDelayed(beat, 5000);
     }
 
     /** Ayna (Android Auto / sürüş ekranı) için: ana sayfadaki panel durumunu JSON olarak al. */

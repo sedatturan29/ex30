@@ -936,6 +936,12 @@ function syncBump(k, v){ if (!SYNC_KEYS.includes(k)) return; if (window.__cfgApp
   const nm=x=>{ try{ const o=JSON.parse(JSON.stringify(x)); if (o && typeof o==="object") delete o.last; return JSON.stringify(o); }catch{ return ""; } };
   let ov=null; try{ ov=JSON.parse(localStorage.getItem("ex30."+k)); }catch{} if (nm(ov)!==nm(v)) localStorage.setItem("ex30.syncT", String(Date.now())); }
 const cfg = Object.assign({sign:1, signKnown:false, capModel:"64", capNew:64, chgAuto:true, interval:5000}, store.get("cfg",{}));
+// Arka planda da çalışması gereken periyodik işler: normalde setInterval; uygulama arka plandayken WebView sayfanın
+// zamanlayıcılarını durdurabiliyor (10.12: bildirim 10 dk eski kaldı). Android tarafı 5 sn'de bir ex30Beat() çağırır;
+// zamanı geçmiş işler oradan çalışır (Telegram gönderimi, kayıt yazma, yolculuk/şarj bitişi, uyarılar).
+const BG=[]; function bgEvery(fn, ms){ const e={fn, ms, t:Date.now()}; BG.push(e); setInterval(()=>{ e.t=Date.now(); try{ fn(); }catch{} }, ms); }
+window.ex30Beat = () => { const now=Date.now(); for (const e of BG) if (now-e.t >= e.ms*1.5){ e.t=now; try{ e.fn(); }catch{} }
+  try{ panelWin && panelWin.ex30Beat && panelWin.ex30Beat(); }catch{} };
 let sessions = store.get("sessions", []);           // tamamlanan kayıtlar
 const active = {charge:null, trip:null, park:null, heat:null};
 function saveCfg(){ store.set("cfg", cfg); }
@@ -1105,7 +1111,7 @@ window.ex30CarStart = (why) => {
   if (!chW && !autoBusy){ log("Yeni sürüş ("+(why||"araç açıldı")+"): OBD'ye bağlanılıyor"); ex30AutoConnect(); }
 };
 let csIgn=null, csGear=null;
-setInterval(() => { if (!window.AndroidCar) return;
+bgEvery(() => { if (!window.AndroidCar) return;
   let v=null; try{ const cv=panelWin&&panelWin.ex30Car?panelWin.ex30Car():null; v=cv&&cv.v; }catch{} if (!v) return;
   const ig = typeof v.IGNITION_STATE==="number" ? v.IGNITION_STATE : null, g = typeof v.GEAR_SELECTION==="number" ? v.GEAR_SELECTION : (typeof v.CURRENT_GEAR==="number" ? v.CURRENT_GEAR : null);
   if (ig!=null){ if (csIgn!=null && csIgn<4 && ig>=4) window.ex30CarStart("kontak açıldı"); csIgn=ig; }   // 4 = ON, 5 = START
@@ -2724,7 +2730,7 @@ setTimeout(() => { try{ const now=new Date(), cur=now.toLocaleDateString("sv-SE"
   const pd=new Date(now.getFullYear(), now.getMonth()-1, 1).toLocaleDateString("sv-SE").slice(0,7);
   if (last!==cur && !MIRROR_PAGE && panelWin && panelWin.ex30TgQueue){ if (last!=null && panelWin.ex30TgQueue(monthReport(pd))) log("Geçen ayın raporu Telegram'a gönderildi"); store.set("monthRep", cur); } }catch{} }, 20000);
 // SoH günlük kaydı (Analiz grafiği için): OBD bağlıyken günde bir
-setInterval(() => { let sn=null; try{ sn = panelWin && panelWin.ex30Snap ? panelWin.ex30Snap() : null; }catch{} const X=sn?.x||{};
+bgEvery(() => { let sn=null; try{ sn = panelWin && panelWin.ex30Snap ? panelWin.ex30Snap() : null; }catch{} const X=sn?.x||{};
   if (X.soh==null && X.soh2==null) return; const d=new Date().toLocaleDateString("sv-SE"), hs=store.get("sohHist", []);
   if (hs.length && hs.at(-1).d===d) return;
   const c=capEst(), nom=sn?.kwhNom, cur=sn?.kwhCap;
@@ -2755,7 +2761,7 @@ function lifePoll(){
   }
   if (ch){ lifeCache.t = Date.now(); store.set("lifeSnap", lifeCache); }
 }
-setInterval(lifePoll, 15000);
+bgEvery(lifePoll, 15000);
 function renderLife(){
   lifePoll();
   const L = lifeCache;
