@@ -1573,6 +1573,17 @@ function scanCsv(s){
     .map(k=>`referans,,,${k},${s.snaps.map(x=>x.ref && x.ref[k]!=null ? x.ref[k] : "").join(",")}`);
   return "unite,istek,cevap,kod," + s.snaps.map(x=>ts(x.t)).join(",") + "\n" + s.rows.map(r=>`${s.unit},${s.tx},${s.rx},${r.did},${r.v.join(",")}`).concat(refs).join("\n") + "\n";
 }
+// ---- Gemini / asistan hazırlığı: soruya cevap olacak kısa özet (konum, VIN, kilometre sayacı yok) ----
+// Android tarafında saklanır (AndroidBle.aiCache); Gemini AppFunctions açılınca "aracım ne durumda", "son yolculuk", "bu ay tüketim" bunu okur.
+window.ex30AiSummary = () => { let sn=null; try{ sn = panelWin && panelWin.ex30Snap ? panelWin.ex30Snap() : null; }catch{}
+  const X=sn?.x||{}, J=jrAll().filter(h=>!h._legacy), last=J.at(-1), chg=sessions.filter(s=>s.type==="charge").at(-1), ym=new Date().toLocaleDateString("sv-SE").slice(0,7);
+  const mt=J.filter(h=>(h.baslangic||"").slice(0,7)===ym), mkm=mt.reduce((a,h)=>a+((h.km_arac>0.5?h.km_arac:h.km_gps)||0),0), mnet=mt.reduce((a,h)=>a+((h.harcanan_kWh||0)-(h.rejen_kWh||0)),0);
+  const r1=v=>v==null||!isFinite(v)?null:Math.round(v*10)/10;
+  return {zaman:new Date().toISOString(), batarya:{sarj_yuzde:r1(sn?.soc), menzil_km:r1(sn?.rng), sicaklik_C:r1(sn?.avg), saglik_yuzde:r1(X.soh), hucre_farki_mV: sn?.cmax!=null&&sn?.cmin!=null?Math.round((sn.cmax-sn.cmin)*1000):null, aku_12V:r1(sn?.v12)},
+    son_yolculuk: last ? {tarih:last.baslangic, km:r1(last.km_arac>0.5?last.km_arac:last.km_gps), tuketim_kWh100:last.tuketim_kWh100, eko_puan:last.eko_puan??null, sure_dk:last.surus_dk||last.sure_dk, ort_hiz:last.ort_hiz_kmsa, dis_C:last.dis_sicaklik_ort_C??null} : null,
+    son_sarj: chg ? {tarih:new Date(chg.start).toISOString(), bataryaya_kWh:r1(chg.eIn), sure_dk:chg.end?Math.round((chg.end-chg.start)/60000):null} : null,
+    bu_ay:{yolculuk:mt.length, km:r1(mkm), tuketim_kWh100: mkm>1?r1(mnet/mkm*100):null}}; };
+bgEvery(() => { try{ if (window.AndroidBle && AndroidBle.aiCache && !MIRROR_PAGE) AndroidBle.aiCache(JSON.stringify(ex30AiSummary())); }catch{} }, 60000);
 // ---- Ayar yedeği: silip kurunca Telegram anahtarı, adaptör ve ayarlar geri gelsin ----
 // Yedek dosyası bot anahtarını içerir: yalnızca kendi cihazında / kendi Telegram sohbetinde tut.
 const BACKUP_KEYS = [...new Set([...SYNC_KEYS, "tripNames", "perfPeaks", "linkStat"])];

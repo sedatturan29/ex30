@@ -236,6 +236,11 @@ public class BleBridge {
     @JavascriptInterface
     public String startLog() { return prefs().getString("startLog", ""); }
 
+    /** Gemini / asistan hazırlığı: sayfanın ürettiği güncel özet (konumsuz) cihazda saklanır; ileride AppFunctions buradan okur. */
+    @JavascriptInterface
+    public void aiCache(String json) { if (json != null && json.length() < 20000) prefs().edit().putString("aiSummary", json).putLong("aiSummaryT", System.currentTimeMillis()).apply(); }
+    static String aiSummary(Context c) { return c.getSharedPreferences("ex30", Context.MODE_PRIVATE).getString("aiSummary", "{}"); }
+
     /** Ayar yedeği: kayıtlı adaptör ("{id,name}" ya da boş) */
     @JavascriptInterface
     public String savedDevice() {
