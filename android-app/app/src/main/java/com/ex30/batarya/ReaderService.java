@@ -20,6 +20,7 @@ import android.os.PowerManager;
 public class ReaderService extends Service {
 
     private static final String CH = "ex30_reader";
+    static volatile boolean running;
     private PowerManager.WakeLock wl;
 
     static void start(Context c) {
@@ -35,6 +36,7 @@ public class ReaderService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        running = true; WakeReceiver.schedule(this);
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (Build.VERSION.SDK_INT >= 26 && nm != null) {
             nm.createNotificationChannel(new NotificationChannel(CH, "Veri okuma", NotificationManager.IMPORTANCE_LOW));
@@ -73,6 +75,7 @@ public class ReaderService extends Service {
     @Override
     public void onDestroy() {
         MainActivity.setKeepAlive(false);
+        running = false; WakeReceiver.schedule(this);   // bir sonraki uyanışta yeniden başlasın
         try { getSystemService(NotificationManager.class).cancel(2); } catch (Exception ignored) { }   // süren sürüş bildirimi de kalksın
         if (wl != null && wl.isHeld()) wl.release();
         wl = null;

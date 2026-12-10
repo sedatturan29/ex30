@@ -3998,17 +3998,6 @@ window.ex30CarFull = on => { const b=document.body; if (!carLive) return;
     b.classList.remove("mirror"); b.classList.add("carfull"); goTab(carLive.full || "conn"); window.scrollTo(0,0); }
   else if (b.classList.contains("carfull")){ carLive.full = tab; b.classList.remove("carfull"); b.classList.add("mirror"); goTab(MIRROR_TABS.includes(tab)?tab:"drive"); } };
 setInterval(() => { if (document.body.classList.contains("carfull") && (carSpd()??0) > 2){ ex30CarFull(false); goTab("drive"); } }, 1000);
-// Bildirimlerde ayrı "Süren sürüş" satırı (Android): yolculuk sürerken 15 sn'de bir güncellenir, bitince kalkar
-let tripNoteOn=false;
-setInterval(() => { const B=window.AndroidBle; if (!B || !B.tripNote || MIRROR_PAGE) return;
-  let j=null; try{ const sn=panelWin&&panelWin.ex30Snap?panelWin.ex30Snap():null; j=sn&&sn.jt; }catch{}
-  if (!j || !j.live || !(j.km>0.05)){ if (tripNoteOn){ try{ B.tripNote("",""); }catch{} tripNoteOn=false; } return; }
-  const n=(v,d)=>v==null||!isFinite(v)?"–":f1(v,d);
-  const title=`Süren sürüş · ${n(j.km,1)} km · ${j.min!=null?Math.round(j.min)+" dk":"–"}`;
-  const lines=[`Ortalama ${n(j.cons,1)} kWh/100 km · ${n(j.avgSpd,0)} km/s`,
-    `Harcanan ${n(j.out,2)} kWh · rejen ${n(j.reg,2)} kWh · net ${n(j.net,2)} kWh`,
-    (j.eko!=null?`Eko puanı ${j.eko}/100`:"")+(j.altNet!=null?`${j.eko!=null?" · ":""}irtifa ${j.altNet>0?"+":""}${j.altNet} m`:"")].filter(Boolean);
-  try{ B.tripNote(title, lines.join("\n")); tripNoteOn=true; }catch{} }, 15000);
 // Araç ekranında dokunuş → tıklama (iframe içine de iner). İlk birkaç dokunuş olay kaydına yazılır (hata raporunda görünsün)
 let carTapN=0;
 window.ex30CarTap = (x, y) => { const k=window.devicePixelRatio||1; let doc=document, cx=x/k, cy=y/k, el=doc.elementFromPoint(cx,cy);
@@ -5063,7 +5052,22 @@ function pedLat(now){
     log(`Gaz/fren yenileme: gaz ${st(pedL.ped)}; fren ${pedL.brk.length?st(pedL.brk):"–"}; istek ort ${Math.round(avgReq())} ms (${driveMode?"Sürüş":perfMode?"Performans":"normal"} modu)`); }
 }
 window.ex30PedLat = () => { const m=a=>a.length?Math.round(a.reduce((p,q)=>p+q,0)/a.length):null; return {gaz:m(pedL.ped), fren:m(pedL.brk), istek:Math.round(avgReq())}; };
+// Bildirimlerde ayrı "Süren sürüş" bildirimi (Android). Zamanlayıcıyla değil, gelen her veriyle (15 sn'de bir) güncellenir:
+// uygulama arka plandayken sayfanın zamanlayıcıları duruyor, OBD/araç verisi akmaya devam ediyor (10.12: bildirim 10 dk eski kaldı)
+let tnT=0, tnOn=false;
+function tripNoteTick(){ const now=Date.now(); if (now-tnT<15000) return; tnT=now;
+  let B=null; try{ B = window.AndroidBle || (window.parent!==window && window.parent.AndroidBle) || null; }catch{}
+  if (!B || !B.tripNote || MIRROR) return;
+  let j=null; try{ j=journalNow(); }catch{}
+  if (!j || !j.live || !(j.km>0.05)){ if (tnOn){ try{ B.tripNote("",""); }catch{} tnOn=false; } return; }
+  const n=(v,d)=>v==null||!isFinite(v)?"–":(+v).toFixed(d).replace(".",",");
+  const title=`Süren sürüş · ${n(j.km,1)} km · ${j.min!=null?Math.round(j.min)+" dk":"–"}`;
+  const lines=[`Ortalama ${n(j.cons,1)} kWh/100 km · ${n(j.avgSpd,0)} km/s`,
+    `Harcanan ${n(j.out,2)} kWh · rejen ${n(j.reg,2)} kWh · net ${n(j.net,2)} kWh`,
+    (j.eko!=null?`Eko puanı ${j.eko}/100`:"")+(j.altNet!=null?`${j.eko!=null?" · ":""}irtifa ${j.altNet>0?"+":""}${j.altNet} m`:"")].filter(Boolean);
+  try{ B.tripNote(title, lines.join("\n")); tnOn=true; }catch{} }
 function sample(fromLoop){
+  try{ tripNoteTick(); }catch{}
   if (REMOTE.on) return;   // veriler orta ekrandan geliyor: yolculuk, kayıt ve şarj hesabı orada yapılıyor
   const now=Date.now();
   if (fromLoop){ lastSampleT=now; speed.cyc.push(now); while (speed.cyc.length && now-speed.cyc[0]>10000) speed.cyc.shift(); }

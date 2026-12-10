@@ -253,7 +253,9 @@ public class BleBridge {
         JSONArray a = new JSONArray();
         try { for (java.util.Map.Entry<String, String> e : permNames().entrySet()) {
             JSONObject o = new JSONObject(); o.put("id", e.getKey()); o.put("name", e.getValue());
-            o.put("ok", ctx.checkSelfPermission(e.getKey()) == PackageManager.PERMISSION_GRANTED); a.put(o); } } catch (Exception ignored) { }
+            o.put("ok", ctx.checkSelfPermission(e.getKey()) == PackageManager.PERMISSION_GRANTED); a.put(o); }
+            if (WakeReceiver.car(ctx)) { JSONObject o = new JSONObject(); o.put("id", "exact"); o.put("name", "Alarm (araç açılınca kendiliğinden başlama)"); o.put("ok", WakeReceiver.exactOk(ctx)); a.put(o); }
+        } catch (Exception ignored) { }
         return a.toString();
     }
     /** Eksikleri ister; sistem artık sormuyorsa (iki kez reddedildi) uygulamanın izin ayarını açar. Dönüş: "ask" | "settings" | "ok" | "noact" */
@@ -261,7 +263,13 @@ public class BleBridge {
     public String permAsk() {
         java.util.List<String> miss = new java.util.ArrayList<>();
         for (String p : permNames().keySet()) if (ctx.checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) miss.add(p);
-        if (miss.isEmpty()) return "ok";
+        if (miss.isEmpty()) {
+            if (WakeReceiver.car(ctx) && !WakeReceiver.exactOk(ctx) && Build.VERSION.SDK_INT >= 31) {
+                try { Intent x = new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.fromParts("package", ctx.getPackageName(), null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    (act != null ? act : ctx).startActivity(x); return "settings"; } catch (Exception e) { permSettings(); return "settings"; }
+            }
+            return "ok";
+        }
         final Activity a = act;
         if (a == null) { permSettings(); return "noact"; }
         android.content.SharedPreferences sp = prefs();

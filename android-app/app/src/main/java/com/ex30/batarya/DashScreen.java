@@ -121,7 +121,7 @@ public class DashScreen extends Screen {
         super(ctx);
         try { ctx.getCarService(AppManager.class).setSurfaceCallback(cb); } catch (Throwable ignored) { }
         // Orta ekran: uygulamanın sayfası (WebView) yüzey gelmeden hazır olsun — yoksa canlı mod yerine ayna açılır
-        if (ctx.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)) WebHost.get(ctx);
+        if (ctx.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)) { WebHost.get(ctx); WakeReceiver.schedule(ctx.getApplicationContext()); }
         getLifecycle().addObserver((LifecycleEventObserver) (s, e) -> {
             if (e == Lifecycle.Event.ON_START) { h.removeCallbacks(tick); h.post(tick); WebHost.carPage(page); ownPush = false;
                 WebHost w = WebHost.peek();

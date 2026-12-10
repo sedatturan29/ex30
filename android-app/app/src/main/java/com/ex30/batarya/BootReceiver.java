@@ -17,5 +17,6 @@ public class BootReceiver extends BroadcastReceiver {
         if (!Intent.ACTION_BOOT_COMPLETED.equals(a) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) return;
         if (!c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) return;
         try { WebHost.onBoot(c.getApplicationContext()); } catch (Throwable ignored) { }
+        WakeReceiver.schedule(c.getApplicationContext());
     }
 }
