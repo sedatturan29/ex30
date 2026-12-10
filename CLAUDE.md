@@ -26,3 +26,6 @@ Bu kurallar 08–09.12'deki "tek simge" hatasından çıktı: tam uygulama simge
 - **Sürüş yüzeyi (Car App NavigationTemplate):** dokunuşların sayfaya gittiği arabada doğrulanmadıkça, temel işler (bağlan/kes, adaptör, izin) yalnızca o yüzeye bırakılmaz; şablon ekranında (ConnScreen vb.) ya da tam uygulamada da bulunur.
 - Arabada denenmemiş Android değişiklikleri yanıtta "arabada denenmedi" diye belirtilir ve Denenecekler'e eklenir.
 - `android:allowBackup="false"`: uygulamayı silmek tüm veriyi (Telegram anahtarı, adaptör, kayıtlar) siler; sorun gidermede önce üstüne kurma önerilir.
+
+## Bekleyen kararlar
+- **İmza anahtarı yenileme (10.12, kullanıcı "sonra hallederiz" dedi):** Anahtar 29.11'den beri GitHub Secrets'ta (EX30_KEYSTORE_BASE64 vb.) ama ilk hali şifresiz olarak depo geçmişinde (d4642ea) duruyor; büyük ihtimalle bugünkü anahtarla aynı, yani gizli sayılmaz. Uygulama başkalarıyla paylaşılacaksa önce yeni anahtar: APK kurulumlarında bir kez sil-kur (veri gider; önce CSV dışa aktarma), Play'de Play Console'dan upload key sıfırlama, yeni anahtarı kullanıcı GitHub Settings → Secrets'a girer (Actions yolu bu ortamda kapalı). Kullanıcıya fırsat çıktığında hatırlat.
