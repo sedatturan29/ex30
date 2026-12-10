@@ -344,13 +344,24 @@ public class DashScreen extends Screen {
         for (String q : need) if (c.checkSelfPermission(q) != android.content.pm.PackageManager.PERMISSION_GRANTED) miss.add(q);
         return miss;
     }
+    /** İlk açılış ekranı yalnız olmazsa olmazlar için: Bluetooth ve bildirim. (Araç izinlerinden biri hiç verilemiyorsa
+     *  ekran her açılışta çıkıyordu.) Volvo bu ekrandan izin penceresi açtırmayınca günde bir kezden fazla gösterilmez. */
+    static boolean needPermScreen(Context c) {
+        java.util.List<String> m = missingPerms(c); boolean ess = false;
+        for (String q : m) if (q.contains("BLUETOOTH") || q.contains("NOTIFICATIONS")) { ess = true; break; }
+        long t = c.getSharedPreferences("ex30", Context.MODE_PRIVATE).getLong("permScreenT", 0);
+        return ess && System.currentTimeMillis() - t > 86400000L;
+    }
     static final class PermScreen extends Screen {
+        private boolean asked;
         private String note = "OBD adaptörüne bağlanmak (Bluetooth), kayıt bildirimi ve aracın hız, enerji, lastik, kilometre bilgilerini okumak için izin gerekli.";
         PermScreen(@NonNull CarContext c) { super(c); }
         @NonNull
         @Override
         public Template onGetTemplate() {
-            return new androidx.car.app.model.MessageTemplate.Builder(note).setTitle("EX30 Reader izinleri").setHeaderAction(Action.BACK)
+            androidx.car.app.model.MessageTemplate.Builder mb = new androidx.car.app.model.MessageTemplate.Builder(note).setTitle("EX30 Reader izinleri").setHeaderAction(Action.BACK);
+            if (asked) return mb.addAction(new Action.Builder().setTitle("Tamam").setOnClickListener(() -> getScreenManager().pop()).build()).build();
+            return mb
                     .addAction(new Action.Builder().setTitle("İzin ver").setBackgroundColor(androidx.car.app.model.CarColor.GREEN).setOnClickListener(() -> {
                         try {
                             getCarContext().requestPermissions(missingPerms(getCarContext()), (ok, no) -> {
@@ -358,7 +369,13 @@ public class DashScreen extends Screen {
                                 if (missingPerms(getCarContext()).isEmpty()) { getScreenManager().pop(); WebHost.onCarStart(getCarContext()); }
                                 else { note = "Bazı izinler verilmedi: " + no.size() + " adet. Tekrar deneyin ya da Ayarlar > Uygulamalar > EX30 Reader > İzinler."; invalidate(); }
                             });
-                        } catch (Throwable t) { WebHost.jsLog("İzin istenemedi: " + t); note = "İzin penceresi açılamadı: " + t.getMessage(); invalidate(); }
+                        } catch (Throwable t) {
+                            // Volvo, araç ekranından izin penceresi açtırmıyor (SecurityException, 10.12). Tam uygulamaya yönlendir, tekrar deneme.
+                            getCarContext().getSharedPreferences("ex30", Context.MODE_PRIVATE).edit().putLong("permScreenT", System.currentTimeMillis()).apply();
+                            WebHost.jsLog("İzin penceresi bu ekrandan açılamadı: " + t.getClass().getSimpleName());
+                            note = "Volvo izin penceresini bu ekrandan açtırmıyor. Araç P'deyken uygulama listesinden EX30 Reader'ı açın; izinler orada sorulur (Ayarlar > İzinler'den de verilebilir).";
+                            asked = true; invalidate();
+                        }
                     }).build())
                     .addAction(new Action.Builder().setTitle("Sonra").setOnClickListener(() -> getScreenManager().pop()).build())
                     .build();

@@ -37,7 +37,7 @@ public class EX30CarAppService extends CarAppService {
                 DashScreen d = new DashScreen(getCarContext());
                 // Orta ekran, ilk açılış: eksik izin varsa önce izin ekranı (geri basınca Sürüş)
                 if (getCarContext().getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)
-                        && !DashScreen.missingPerms(getCarContext()).isEmpty()) {
+                        && DashScreen.needPermScreen(getCarContext())) {
                     getCarContext().getCarService(androidx.car.app.ScreenManager.class).push(d);
                     return new DashScreen.PermScreen(getCarContext());
                 }

@@ -1140,26 +1140,29 @@ window.ex30Health = () => { const now=Date.now(), age=k=> valT[k] ? now-valT[k] 
     car: Object.keys(carv).length };
 };
 window.ex30Snap = () => { const n=v=>(v==null||!isFinite(v))?null:+v;
+  // Bayat OBD değeri gösterilmez/kaydedilmez: bağlantı koparsa son okunan değerler donup "canlı" gibi kayda geçiyordu
+  // (10.12 şarj kaydı: 18:24–18:27 arası aynı değerler). 90 sn'den eski değer boş sayılır (yavaş gruplar da bu sürede okunur).
+  const tNow=Date.now(), o=k=>{ const v=vals[k]; if (v==null||!isFinite(v)) return null; return !REPLAY.on && !MIRROR && valT[k] && tNow-valT[k]>90000 ? null : +v; };
   const tq = (vals.torque===0 && vals.torqueCalc!=null && vals.torqueCalc<0) ? vals.torqueCalc : vals.torque;
   const tc = w => { const s=pcfg.sources["t_"+w]; return s && s.did ? n(vals["t_"+w]) : null; };
   // OBD yokken orta ekranda: aracın kendi verileri geldikçe Sürüş/Performans ekranları canlı sayılır
   const tLive = running ? lastSampleT : (CARAPI || Object.keys(carv).length) && Date.now()-lastCarT<60000 ? Date.now() : lastSampleT;
-  return {t:tLive, running, kw:n(vals.kw), volt:n(vals.volt), cur:n(vals.cur!=null?vals.cur*sign:null), rpm:n(vals.rpm), tq:n(tq), tqRaw:n(vals.torque),
-    spd:n(carSpeed().v ?? geo.spd), spdT: carT.PERF_VEHICLE_SPEED || null, minv:n(vals.minv), mdcv:n(vals.mdcv), cmax:n(vals.cmax), cmin:n(vals.cmin), tmin:n(vals.tmin), erem:n(vals.erem), soh2:n(vals.soh2), soh:n(vals.soh), soc:n(vals.soc), avg:n(vals.avg), max:n(vals.max), cin:n(vals.cin), cout:n(vals.cout), motor:n(vals.motor),
-    brake:n(vals.brake), v12:n(vals.v12), socd:n(vals.socd), ws:{fl:n(vals.w_fl),fr:n(vals.w_fr),rl:n(vals.w_rl),rr:n(vals.w_rr)}, multi:window.ex30Multi(),
+  return {t:tLive, running, kw:o("kw"), volt:o("volt"), cur:n(vals.cur!=null?vals.cur*sign:null), rpm:o("rpm"), tq:n(tq), tqRaw:o("torque"),
+    spd:n(carSpeed().v ?? geo.spd), spdT: carT.PERF_VEHICLE_SPEED || null, minv:o("minv"), mdcv:o("mdcv"), cmax:o("cmax"), cmin:o("cmin"), tmin:o("tmin"), erem:o("erem"), soh2:o("soh2"), soh:o("soh"), soc:o("soc"), avg:o("avg"), max:o("max"), cin:o("cin"), cout:o("cout"), motor:o("motor"),
+    brake:o("brake"), v12:o("v12"), socd:o("socd"), ws:{fl:o("w_fl"),fr:o("w_fr"),rl:o("w_rl"),rr:o("w_rr")}, multi:window.ex30Multi(),
     out:n(aaos("ENV_OUTSIDE_TEMPERATURE")), tp:{fl:n(tirePsi("fl")),fr:n(tirePsi("fr")),rl:n(tirePsi("rl")),rr:n(tirePsi("rr"))}, tt:{fl:tc("fl"),fr:tc("fr"),rl:tc("rl"),rr:tc("rr")}, hz:speed.cyc.length>2?(speed.cyc.length-1)*1000/(speed.cyc.at(-1)-speed.cyc[0]):null, perf:perfMode,
     kwAny: n(vals.kw ?? aaosPower()), trip:(()=>{ try{ return autoSnap(Date.now(), carSpeed().v ?? geo.spd).trip; }catch{ return null; } })(),
     rng: aaos("RANGE_REMAINING")!=null ? n(aaos("RANGE_REMAINING")/1000) : null,
-    kwhLeft: aaos("EV_BATTERY_LEVEL")!=null ? n(aaos("EV_BATTERY_LEVEL")/1000) : n(vals.erem),
+    kwhLeft: aaos("EV_BATTERY_LEVEL")!=null ? n(aaos("EV_BATTERY_LEVEL")/1000) : o("erem"),
     kwhCap: aaos("EV_CURRENT_BATTERY_CAPACITY")!=null ? n(aaos("EV_CURRENT_BATTERY_CAPACITY")/1000) : null,
     kwhNom: aaos("INFO_EV_BATTERY_CAPACITY")!=null ? n(aaos("INFO_EV_BATTERY_CAPACITY")/1000) : null,
     slip: (()=>{ const k=["w_fl","w_fr","w_rl","w_rr"]; if (!k.every(x=>vals[x]!=null && valT[x] && Date.now()-valT[x]<2500)) return null; return (vals.w_rl+vals.w_rr-vals.w_fl-vals.w_fr)/2; })(),
-    inst: n(vals.inst), cons60: n(vals.cons60), grade: n(gradeNow()), jt: journalNow(), batT: n(batTemp()), socAny: n(vals.soc ?? aaosSoc()), cab: n(aaos("HVAC_TEMPERATURE_CURRENT")), cabSet: n(aaos("HVAC_TEMPERATURE_SET")),
+    inst: o("inst"), cons60: o("cons60"), grade: n(gradeNow()), jt: journalNow(), batT: n(batTemp()), socAny: n(vals.soc ?? aaosSoc()), cab: n(aaos("HVAC_TEMPERATURE_CURRENT")), cabSet: n(aaos("HVAC_TEMPERATURE_SET")),
     yaw: geo.yaw!=null && Date.now()-geo.yawT<2500 ? geo.yaw : null,
     ex: extras.length ? extras.map(e=>({name:e.name, unit:e.unit||"", v:n(vals[e.id])})) : null,
-    efull: n(vals.eused), mods: modT.length ? modT.slice() : null, v12b: n(vals.v12b),
-    x: (()=>{ const o={}; for (const k of ["h28","h30","h31","h32","h33","ped","lacc","d_fl","d_fr","d_rl","d_rr","acp","pump","pump2","fan","vlvA","vlvR","mcool","mt1","mt2","mt3","lvV","lvA","dcdcT","dcW","dcSet","acT1","acT2","igm","csum","pdis","pchg","odo","soh","soh2","socd","socRaw","cmaxNo","cminNo","maxNo","bout","bsup","csocMax","csocMin","lifeDis","lifeChg","obcT","obcTb","obcTc","obcInV","obcInA","obcOutV","obcOutKw","acV","acA","acLife","lastChW","lastChWh","gridV"]) if (vals[k]!=null && isFinite(vals[k])) o[k]=+vals[k]; return o; })(),
-    ped: n(vals.ped), lacc: n(vals.lacc), laccT: valT.lacc || null,
+    efull: o("eused"), mods: modT.length ? modT.slice() : null, v12b: o("v12b"),
+    x: (()=>{ const o={}; for (const k of ["h28","h30","h31","h32","h33","ped","lacc","d_fl","d_fr","d_rl","d_rr","acp","pump","pump2","fan","vlvA","vlvR","mcool","mt1","mt2","mt3","lvV","lvA","dcdcT","dcW","dcSet","acT1","acT2","igm","csum","pdis","pchg","odo","soh","soh2","socd","socRaw","cmaxNo","cminNo","maxNo","bout","bsup","csocMax","csocMin","lifeDis","lifeChg","obcT","obcTb","obcTc","obcInV","obcInA","obcOutV","obcOutKw","acV","acA","acLife","lastChW","lastChWh","gridV"]) if (vals[k]!=null && isFinite(vals[k])) { if (REPLAY.on || MIRROR || !valT[k] || tNow-valT[k]<=90000) o[k]=+vals[k]; } return o; })(),
+    ped: o("ped"), lacc: o("lacc"), laccT: valT.lacc || null,
     dsp: aaos("PERF_VEHICLE_SPEED_DISPLAY")!=null ? n(aaos("PERF_VEHICLE_SPEED_DISPLAY")*3.6) : null};
 };
 // Android Auto ekranı için tek seferde gönderilen özet
