@@ -19,7 +19,8 @@
   header,main{position:relative;z-index:1}
   header{position:sticky;top:0;background:rgba(10,14,18,.80);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:3;border-bottom:1px solid var(--line)}
   .bar{display:flex;align-items:center;gap:10px;padding:10px 14px 8px}
-  .bar h1{margin:0;flex:1;display:flex;align-items:center;min-width:0}
+  .bar h1{margin:0;flex:0 1 auto;display:flex;align-items:center;min-width:0}
+  .bar #btnConn{margin-right:auto}   /* Bağlan/Kes sol üstte logonun yanında; diğer düğmeler sağda */
   .brand-logo{height:38px;width:auto;display:block;filter:drop-shadow(0 1px 4px rgba(0,0,0,.45))}
   #btnSet{padding:8px 12px}
   #btnSet.act{background:var(--fg);color:#12171B}
@@ -161,6 +162,12 @@
   body.aaos header{position:fixed;top:10px;right:12px;left:auto;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border:0;z-index:40;pointer-events:none}
   body.aaos header .bar{background:rgba(14,19,23,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:999px;padding:5px 6px;gap:6px;pointer-events:auto;box-shadow:0 4px 18px rgba(0,0,0,.45)}
   body.aaos header h1{display:none}
+  /* Bağlan/Kes sol üstte ayrı durur (karışmasın); diğerleri sağ üstteki kapsülde */
+  body.aaos header{left:12px}
+  body.aaos header .bar{background:transparent;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0;pointer-events:none}
+  body.aaos header .bar > *{pointer-events:auto}
+  body.aaos header .bar #btnConn{box-shadow:0 4px 18px rgba(0,0,0,.45)}
+  body.aaos header .bar .pill, body.aaos header .bar .leds{background:rgba(14,19,23,.86);border:1px solid var(--line);border-radius:999px;padding:7px 12px}
   body.aaos header .bar button{padding:8px 14px;font-size:15px}
   #btnSet .lbl{display:none}
   #btnMenu{display:inline-flex}
@@ -466,6 +473,7 @@
 <header>
   <div class="bar">
     <h1><img class="brand-logo" src="__LOGO__" alt="EX30 Reader"></h1>
+    <button id="btnConn">Bağlan</button>
     <span id="pill" class="pill">Bağlı değil</span>
     <span id="lkChip" class="pill lk" hidden></span>
     <span class="leds" id="leds" aria-label="Durum ışıkları">
@@ -477,7 +485,6 @@
     </span>
     <button id="btnMenu" class="sec" title="Sayfalar" aria-label="Sayfalar" aria-expanded="false">☰</button>
     <button id="btnSet" class="sec" title="Ayarlar" aria-label="Ayarlar">⚙<span class="lbl"> Ayarlar</span></button>
-    <button id="btnConn">Bağlan</button>
   </div>
   <nav id="tabs">
     <button data-tab="conn" class="act">Bağlantı</button>
