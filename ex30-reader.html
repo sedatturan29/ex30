@@ -192,6 +192,8 @@
   .leds{display:inline-flex;gap:10px;align-items:center;margin:0 4px}
   /* EX30 Sürüş (orta ekran / Android Auto ayna sayfası): bağlantı ışıkları, adlar yerine simge */
   .dv-leds{display:none}
+  .jr-map{margin:10px 0} .rt-leg{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:6px;font-size:12px}
+  .rt-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
   .ask-bg{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px}
   .ask{background:#161b24;border:1px solid #2b3240;border-radius:16px;padding:20px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.5)}
   .ask p{margin:0 0 16px;font-size:16px;line-height:1.45} .ask .row{justify-content:flex-end;gap:10px}
@@ -2859,12 +2861,79 @@ function jrPark(h){
   return {hrs, d, kwh: d/100*cap};
 }
 // Yükseklik profili: mesafeye göre irtifa (GPS), basit alan grafiği
+// ---- Yolculuk haritası: GPS izi, her parçası o aralığın tüketimine göre renkli (kWh/100 km) ----
+// Altlık CARTO koyu harita karoları (OpenStreetMap verisi; internet gerekir). Karolar yüklenmezse yalnız çizgi görünür.
+const RT_COL = [[-1e9,0,"#4EA8FF","rejen"],[0,12,"#59D68A","<12"],[12,18,"#C7E35A","12–18"],[18,25,"#F2C14E","18–25"],[25,35,"#FF8A3D","25–35"],[35,1e9,"#FF5A4E","35+"]];
+const rtColor = c => c==null ? "#8E999F" : (RT_COL.find(r=>c>=r[0]&&c<r[1])||RT_COL[RT_COL.length-1])[2];
+function rtGeom(P, W, H, pad){ const lat=P.map(p=>p[0]), lon=P.map(p=>p[1]);
+  const mx=l=>(l+180)/360, my=a=>{ const s=Math.sin(a*Math.PI/180); return 0.5-Math.log((1+s)/(1-s))/(4*Math.PI); };
+  const x0=mx(Math.min(...lon)), x1=mx(Math.max(...lon)), y0=my(Math.max(...lat)), y1=my(Math.min(...lat));
+  let z=18; while (z>3 && ((x1-x0)*256*2**z > W-2*pad || (y1-y0)*256*2**z > H-2*pad)) z--;
+  const S=256*2**z, cx=(x0+x1)/2*S, cy=(y0+y1)/2*S, ox=cx-W/2, oy=cy-H/2;
+  return {z, S, ox, oy, X:p=>mx(p[1])*S-ox, Y:p=>my(p[0])*S-oy}; }
+function rtTiles(g, W, H){ const out=[], n=2**g.z;
+  for (let tx=Math.floor(g.ox/256); tx<=Math.floor((g.ox+W)/256); tx++) for (let ty=Math.floor(g.oy/256); ty<=Math.floor((g.oy+H)/256); ty++){
+    if (ty<0||ty>=n) continue; const x=((tx%n)+n)%n;
+    out.push({url:`https://${"abcd"[(x+ty)%4]}.basemaps.cartocdn.com/dark_all/${g.z}/${x}/${ty}.png`, x:tx*256-g.ox, y:ty*256-g.oy}); } return out; }
+function routeSvg(h, W=640, H=360){ const P=h.rota_iz; if (!Array.isArray(P) || P.length<3) return "";
+  const g=rtGeom(P,W,H,24); let seg="";
+  for (let i=1;i<P.length;i++) seg+=`<line x1="${g.X(P[i-1]).toFixed(1)}" y1="${g.Y(P[i-1]).toFixed(1)}" x2="${g.X(P[i]).toFixed(1)}" y2="${g.Y(P[i]).toFixed(1)}" stroke="${rtColor(P[i][2])}" stroke-width="5" stroke-linecap="round"/>`;
+  const a=P[0], b=P.at(-1);
+  return `<div class="jr-map"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;border-radius:10px;background:#1b2027">
+    ${rtTiles(g,W,H).map(t=>`<image href="${t.url}" x="${t.x}" y="${t.y}" width="256" height="256" opacity=".9" onerror="this.remove()"/>`).join("")}
+    <g stroke="#0b0f13" stroke-width="9" stroke-linecap="round" opacity=".55">${P.slice(1).map((p,i)=>`<line x1="${g.X(P[i]).toFixed(1)}" y1="${g.Y(P[i]).toFixed(1)}" x2="${g.X(p).toFixed(1)}" y2="${g.Y(p).toFixed(1)}"/>`).join("")}</g>${seg}
+    <circle cx="${g.X(a)}" cy="${g.Y(a)}" r="7" fill="#fff" stroke="#0b0f13" stroke-width="3"/><circle cx="${g.X(b)}" cy="${g.Y(b)}" r="7" fill="#0b0f13" stroke="#fff" stroke-width="3"/>
+    <text x="${W-6}" y="${H-6}" text-anchor="end" font-size="10" fill="#aab3bd">© OpenStreetMap katkıcıları © CARTO</text></svg>
+    <div class="rt-leg">${RT_COL.map(r=>`<span><i style="background:${r[2]}"></i>${r[3]}</span>`).join("")}<span class="note" style="margin:0">kWh/100 km · ○ başlangıç ● bitiş</span></div></div>`; }
+// Telegram için PNG (aynı çizim, karolar dahil). Karo yüklenemezse karosuz çizer.
+window.ex30RoutePng = async (h, title) => { const P=h&&h.rota_iz; if (!Array.isArray(P) || P.length<3) return null;
+  const W=800, H=520, top=56, MH=H-top-34, g=rtGeom(P,W,MH,28), cv=document.createElement("canvas"); cv.width=W; cv.height=H; const c=cv.getContext("2d");
+  c.fillStyle="#12161c"; c.fillRect(0,0,W,H); c.save(); c.translate(0,top); c.beginPath(); c.rect(0,0,W,MH); c.clip(); c.fillStyle="#1b2027"; c.fillRect(0,0,W,MH);
+  await Promise.all(rtTiles(g,W,MH).map(t=>new Promise(res=>{ const im=new Image(); im.crossOrigin="anonymous"; im.onload=()=>{ try{ c.globalAlpha=.9; c.drawImage(im,t.x,t.y); c.globalAlpha=1; }catch{} res(); }; im.onerror=()=>res(); setTimeout(res,8000); im.src=t.url; })));
+  c.lineCap="round"; c.strokeStyle="rgba(11,15,19,.55)"; c.lineWidth=11; c.beginPath(); P.forEach((p,i)=>i?c.lineTo(g.X(p),g.Y(p)):c.moveTo(g.X(p),g.Y(p))); c.stroke();
+  c.lineWidth=6; for (let i=1;i<P.length;i++){ c.strokeStyle=rtColor(P[i][2]); c.beginPath(); c.moveTo(g.X(P[i-1]),g.Y(P[i-1])); c.lineTo(g.X(P[i]),g.Y(P[i])); c.stroke(); }
+  for (const [p,f,s] of [[P[0],"#fff","#0b0f13"],[P.at(-1),"#0b0f13","#fff"]]){ c.beginPath(); c.arc(g.X(p),g.Y(p),8,0,7); c.fillStyle=f; c.fill(); c.lineWidth=3; c.strokeStyle=s; c.stroke(); }
+  c.restore(); c.fillStyle="#E8ECEF"; c.font="bold 22px system-ui,sans-serif"; c.fillText(title||"Yolculuk", 16, 36);
+  let x=16; c.font="14px system-ui,sans-serif"; for (const r of RT_COL){ c.fillStyle=r[2]; c.fillRect(x,H-24,14,14); c.fillStyle="#cfd6dc"; c.fillText(r[3],x+18,H-12); x+=c.measureText(r[3]).width+34; }
+  c.fillStyle="#8E999F"; c.font="12px system-ui,sans-serif"; c.fillText("kWh/100 km · © OpenStreetMap katkıcıları © CARTO", x+4, H-12);
+  try{ return cv.toDataURL("image/png").split(",")[1]; }catch{ return null; } };   // karolar CORS izni vermezse tuval kirlenir → null
+// ---- Yükseklik profili: sürüklenebilir araç simgesi (km, yükseklik, eğim, o noktadaki tüketim) ----
+const PROF = {};
 function jrProfile(h){ const p=h.irtifa_profil; if (!Array.isArray(p) || p.length<3) return "";
-  const W=320, H=70, x0=p[0][0], x1=p.at(-1)[0]||1, ys=p.map(q=>q[1]), lo=Math.min(...ys), hi=Math.max(...ys), sp=Math.max(10,hi-lo);
-  const X=k=>((k-x0)/((x1-x0)||1)*W).toFixed(1), Y=a=>(H-4-(a-lo)/sp*(H-12)).toFixed(1);
-  const line=p.map(q=>X(q[0])+","+Y(q[1])).join(" ");
-  return `<div class="jr-prof"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:80px"><polygon points="0,${H} ${line} ${W},${H}" fill="rgba(108,180,255,.18)"/><polyline points="${line}" fill="none" stroke="#6CB4FF" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>
-    <p class="note" style="margin:2px 0 0">Yükseklik: ${lo}–${hi} m · ${f1(x1-x0,1)} km boyunca (GPS)</p></div>`; }
+  const W=640, H=190, T=26, B=24, x0=p[0][0], x1=p.at(-1)[0]||1, ys=p.map(q=>q[1]), lo=Math.min(...ys), hi=Math.max(...ys), sp=Math.max(10,hi-lo);
+  const X=k=>(k-x0)/((x1-x0)||1)*W, Y=a=>H-B-(a-lo)/sp*(H-B-T);
+  const line=p.map(q=>X(q[0]).toFixed(1)+","+Y(q[1]).toFixed(1)).join(" ");
+  // Tüketimi rota izinden km'ye eşle (varsa): iz noktaları arası mesafe birikimi
+  let cons=null; const R=h.rota_iz;
+  if (Array.isArray(R) && R.length>2){ let d=0; cons=[[0,R[0][2]]]; for (let k=1;k<R.length;k++){ d+=hav2(R[k-1],R[k]); cons.push([d,R[k][2]]); } const sc=(x1-x0)/(d||1); cons=cons.map(c=>[x0+c[0]*sc,c[1]]); }
+  const key=String(h._key||h.baslangic); PROF[key]={p, cons, X, Y, x0, x1, W, H};
+  // Alan dolgusu tüketim renginde (iz varsa), yoksa mavi
+  let fill=`<polygon points="0,${H-B} ${line} ${W},${H-B}" fill="rgba(108,180,255,.16)"/>`;
+  if (cons){ fill=""; for (let k=1;k<p.length;k++){ const c=nearCons(cons,(p[k-1][0]+p[k][0])/2); fill+=`<polygon points="${X(p[k-1][0]).toFixed(1)},${H-B} ${X(p[k-1][0]).toFixed(1)},${Y(p[k-1][1]).toFixed(1)} ${X(p[k][0]).toFixed(1)},${Y(p[k][1]).toFixed(1)} ${X(p[k][0]).toFixed(1)},${H-B}" fill="${rtColor(c)}" opacity=".28"/>`; } }
+  return `<div class="jr-elev" data-pk="${escHtml(key)}"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;touch-action:none;cursor:ew-resize">
+    ${fill}<polyline points="${line}" fill="none" stroke="#6CB4FF" stroke-width="2.5"/>
+    <text x="4" y="${T-8}" font-size="12" fill="#8E999F">${hi} m</text><text x="4" y="${H-B+16}" font-size="12" fill="#8E999F">${lo} m · 0 km</text><text x="${W-4}" y="${H-B+16}" font-size="12" fill="#8E999F" text-anchor="end">${f1(x1-x0,1)} km</text>
+    <line class="pe-v" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="#fff" stroke-opacity=".35" stroke-dasharray="3 3"/>
+    <g class="pe-car"><g transform="translate(-22,-17)">
+      <path d="M2 14 Q2 10 6 9 L12 8 L17 3 Q19 1 23 1 L32 1 Q35 1 37 3 L41 8 Q44 8.5 44 12 L44 14 Q44 15 43 15 L39 15 A4 4 0 0 0 31 15 L14 15 A4 4 0 0 0 6 15 L3 15 Q2 15 2 14 Z" fill="#E8ECEF" stroke="#0b0f13" stroke-width="1.2"/>
+      <path d="M18 7.5 L21 3.5 Q22 2.6 24 2.6 L28 2.6 L28 7.5 Z M29.5 7.5 L29.5 2.6 L32 2.6 Q34 2.6 35.2 4 L38 7.5 Z" fill="#2a323b"/>
+      <circle cx="10" cy="15.5" r="3.4" fill="#0b0f13" stroke="#8E999F" stroke-width="1.2"/><circle cx="35" cy="15.5" r="3.4" fill="#0b0f13" stroke="#8E999F" stroke-width="1.2"/></g></g>
+    <rect class="pe-hit" x="0" y="0" width="${W}" height="${H}" fill="transparent"/></svg>
+    <p class="note pe-info" style="margin:4px 0 0">Aracı sürükleyin: yükseklik, eğim ve o noktadaki tüketim. ${lo}–${hi} m · ${f1(x1-x0,1)} km (GPS)</p></div>`; }
+function hav2(a,b){ const R=6371000, r=Math.PI/180, dl=(b[0]-a[0])*r, dn=(b[1]-a[1])*r, x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2; return 2*R*Math.asin(Math.sqrt(x))/1000; }
+function nearCons(C, km){ let best=null, bd=1e9; for (const c of C){ const d=Math.abs(c[0]-km); if (d<bd && c[1]!=null){ bd=d; best=c[1]; } } return best; }
+function peAt(el, frac){ const P=PROF[el.dataset.pk]; if (!P) return; P.frac=frac; const {p,X,Y,x0,x1}=P, km=x0+Math.max(0,Math.min(1,frac))*(x1-x0);
+  let k=1; while (k<p.length-1 && p[k][0]<km) k++; const a=p[k-1], b=p[k], t=(km-a[0])/((b[0]-a[0])||1), alt=a[1]+(b[1]-a[1])*t;
+  const slope = (b[0]-a[0])>0.01 ? (b[1]-a[1])/((b[0]-a[0])*1000)*100 : 0, ang=Math.atan2(-(Y(b[1])-Y(a[1])), X(b[0])-X(a[0]))*-180/Math.PI;
+  const x=X(km), y=Y(alt), c=P.cons?nearCons(P.cons,km):null;
+  el.querySelector(".pe-car").setAttribute("transform",`translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${ang.toFixed(1)})`);
+  const v=el.querySelector(".pe-v"); v.setAttribute("x1",x); v.setAttribute("x2",x);
+  el.querySelector(".pe-info").innerHTML = `<b>${f1(km-x0,1)} km</b> · ${Math.round(alt)} m · eğim ${slope>0?"+":""}${f1(slope,1)} %`+(c!=null?` · <span style="color:${rtColor(c)}">${f1(c,1)} kWh/100 km</span>`:""); }
+// Yeniden çizimden sonra aracı son konumuna (ilk seferde başlangıca) koy
+new MutationObserver(()=>{ document.querySelectorAll(".jr-elev:not([data-init])").forEach(el=>{ el.dataset.init=1; peAt(el, PROF[el.dataset.pk]?.frac ?? 0); }); }).observe(document.body, {childList:true, subtree:true});
+document.addEventListener("pointerdown", e => { const el=e.target.closest(".jr-elev"); if (!el) return; const svg=el.querySelector("svg");
+  const mv = ev => { const r=svg.getBoundingClientRect(); peAt(el, (ev.clientX-r.left)/r.width); };
+  mv(e); try{ svg.setPointerCapture(e.pointerId); }catch{} svg.onpointermove=mv; svg.onpointerup=svg.onpointercancel=()=>{ svg.onpointermove=null; }; });
 function jrDetails(h){
   const d=(k,v)=> v==null||v==="–" ? "" : `<div><dt>${k}</dt><dd>${v}</dd></div>`;
   const rng=(a,b,u="°C")=> a==null?null:`${f1(a)} → ${f1(b)} ${u}`;
@@ -2927,7 +2996,7 @@ function renderTrip(){
         <div class="n">${escHtml(jrName(h))}${!jrIsAuto(h)&&!h._legacy?'<span class="jr-tag">elle</span>':""}</div>
         <div class="c ${jrCls(c,T.cons)}">${c==null?"–":f1(c,1)}<small>kWh/100</small></div>
         <div class="m">${jrMeta(h)}</div>
-        ${open?`<div class="jr-det">${jrDetails(h)}${jrProfile(h)}<div class="jr-act"><input id="jrRen" maxlength="40" placeholder="${escHtml(jrName(h))}" value="${escHtml(jrNames()[h._key]||"")}"><button class="sec mini" data-jact="ren">Adı kaydet</button><button class="sec mini" data-jact="del">Sil</button></div></div>`:""}
+        ${open?`<div class="jr-det">${jrDetails(h)}${routeSvg(h)}${jrProfile(h)}<div class="jr-act"><input id="jrRen" maxlength="40" placeholder="${escHtml(jrName(h))}" value="${escHtml(jrNames()[h._key]||"")}"><button class="sec mini" data-jact="ren">Adı kaydet</button><button class="sec mini" data-jact="del">Sil</button></div></div>`:""}
       </div>`; }
   }
   $("jrList").innerHTML = html;
@@ -4363,6 +4432,7 @@ renderAll();
   <div class="row" style="margin-top:6px">
     <label class="note"><input type="checkbox" id="tgSum" style="width:auto"> Özet</label>
     <label class="note"><input type="checkbox" id="tgCsv" style="width:auto"> CSV</label>
+    <label class="note" title="Yolculuğun haritası (tüketime göre renkli) resim olarak gider: konumunuz görünür"><input type="checkbox" id="tgMap" style="width:auto"> Harita (konum içerir)</label>
     <button class="sec mini" id="tgTest">Deneme mesajı</button>
     <button class="sec mini" id="tgOff">Kaldır</button>
   </div>
@@ -4566,7 +4636,10 @@ const tripName = a => a.name || TRIP_NAMES[a.kind] || a.kind;
 const accs = () => [...tripKeys().map(k=>trips[k]).filter(a=>a && !a.paused), trips.auto].filter(Boolean);
 function saveTrip(){ store.set("panelTrips", trips); }
 let tripHist = store.get("tripHistory", []);
-function saveHist(){ while (tripHist.length>500) tripHist.shift(); store.set("tripHistory", tripHist); }
+// Rota izi yer kaplar (~7 KB): yalnızca son 40 yolculukta tutulur, eskilerinden silinir (özetleri kalır)
+function saveHist(){ while (tripHist.length>500) tripHist.shift();
+  let n=0; for (let i=tripHist.length-1;i>=0;i--) if (tripHist[i].rota_iz && ++n>40) delete tripHist[i].rota_iz;
+  try{ store.set("tripHistory", tripHist); }catch{ for (const h of tripHist) delete h.rota_iz; store.set("tripHistory", tripHist); } }
 
 // ============ Ek değerler (Tarayıcı → "Panele ekle") ============
 let extras = [];
@@ -4977,6 +5050,7 @@ function summarizeAcc(a, endT){
     ...ecoScore(a, km, net),
     eko_anlar: ecoMoments(a),
     rota_bas: a.p0 || undefined, rota_bit: a.p1 || undefined,
+    rota_iz: a.path && a.path.length>=3 ? (a.path.length>300 ? a.path.filter((_,i,A)=>i%Math.ceil(A.length/300)===0 || i===A.length-1) : a.path) : undefined,
     // Isıtma/klima tahmini: dururken ölçülen ortalama güçten taban yük (~0,45 kW: 12 V sistemler) çıkarılır, yolculuk süresine yayılır
     klima_kW_tahmini: (a.msStill||0)>60e3 ? r2(Math.max(0, (a.eStill||0)/(a.msStill/3600e3) - 0.45)) : undefined,
     klima_kWh_tahmini: (a.msStill||0)>60e3 ? r2(Math.max(0, (a.eStill||0)/(a.msStill/3600e3) - 0.45) * (endT-a.start)/3600e3) : undefined,
@@ -5208,6 +5282,13 @@ function onGeo(p){
     let v = c.speed!=null && c.speed>=0 ? c.speed*3.6 : null;
     // Rota karşılaştırması için başlangıç/bitiş noktası (~100 m'ye yuvarlı; yalnızca telefonda kalır, Telegram'a gitmez)
     if (c.accuracy<=60) for (const a of accs()){ const q=[+c.latitude.toFixed(3), +c.longitude.toFixed(3)]; if (!a.p0) a.p0=q; a.p1=q; }
+    // Rota izi (yolculuk haritası): ~150 m'de bir nokta + o aralığın tüketimi (kWh/100 km). Yalnızca cihazda; Telegram'a
+    // yalnızca kullanıcı Ayarlar'da açarsa görsel olarak gider. 600 noktayı geçince seyreltilir.
+    if (c.accuracy<=40 && !CHG.on) for (const a of accs()){ if (a.kind!=="auto") continue; const P=a.path||(a.path=[]), L=a._pl, e=(a.eOut||0)-(a.eIn||0);
+      const d = L ? hav(L,pt) : 1e9;
+      if (d>=150){ let cons=null; if (L && d<5000) cons=Math.round((e-L.e)/(d/1000)*1000)/10;
+        P.push([+c.latitude.toFixed(5), +c.longitude.toFixed(5), cons]); a._pl={lat:pt.lat, lon:pt.lon, e};
+        if (P.length>600){ for (let i=P.length-2;i>0;i-=2){ const x=P[i], y=P[i+1]; if (x[2]!=null&&y[2]!=null) y[2]=Math.round((x[2]+y[2])*5)/10; P.splice(i,1); } } } }
     if (geo.last && c.accuracy<=40){
       const d=hav(geo.last,pt), dt=(pt.t-geo.last.t)/1000;
       if (dt>0 && d/dt<70){ if (v==null) v=d/dt*3.6; for (const a of accs()){ if (inPark()) continue; if (d>=3) a.km += d/1000; if (v>3) a.movingMs += dt*1000; } }
@@ -5810,7 +5891,10 @@ function tgCall(method, params, file){
   });
   const url = `https://api.telegram.org/bot${TG.token}/${method}`;
   let opt;
-  if (file){ const fd=new FormData(); for (const k in params) fd.append(k, params[k]); fd.append("document", new Blob([file.text],{type:"text/csv"}), file.name); opt={method:"POST", body:fd}; }
+  if (file){ const fd=new FormData(); for (const k in params) fd.append(k, params[k]);
+    if (file.text.startsWith("base64:")){ const bin=atob(file.text.slice(7)), u=new Uint8Array(bin.length); for (let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); fd.append("photo", new Blob([u],{type:"image/png"}), file.name); }
+    else fd.append("document", new Blob([file.text],{type:"text/csv"}), file.name);
+    opt={method:"POST", body:fd}; }
   else opt={method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(params||{})};
   return fetch(url, opt).then(r=>r.json()).catch(e=>({ok:false, description:"Bağlantı yok"}));
 }
@@ -5862,6 +5946,10 @@ async function tgFlush(){
       const it=tgQ[0]; let r;
       if (it.kind==="sum") r = await tgCall("sendMessage", {chat_id:TG.chat, text:it.text});
       else if (it.kind==="doc") r = await tgCall("sendDocument", {chat_id:TG.chat, caption:it.caption||""}, {name:it.name, text:it.text});
+      else if (it.kind==="map"){ const h=tripHist.find(x=>x.baslangic===it.start); let b64=null;
+        try{ b64 = h && HOST && window.parent.ex30RoutePng ? await window.parent.ex30RoutePng(h, it.caption) : null; }catch{}
+        if (!b64){ tgQ.shift(); log("Yolculuk haritası çizilemedi (iz yok ya da harita karoları yüklenemedi)"); continue; }
+        r = await tgCall("sendPhoto", {chat_id:TG.chat, caption:it.caption||""}, {name:"yolculuk-haritasi.png", text:"base64:"+b64}); }
       else { const f = await tgTripCsv(it.start, it.end);
         if (!f){ it.tries=(it.tries||0)+1;   // kayıt henüz diske yazılmamış olabilir: 5 kez (≈5 dk) dene, sonra haber ver
           if (it.tries<5){ TG.err="CSV için kayıt bekleniyor"; break; }
@@ -5881,6 +5969,8 @@ function tgOnTrip(h, a, endT){
   if (!TG.token || !TG.chat) return;
   if (TG.sum) tgEnqueue({kind:"sum", text:tgTripText(h)});
   if (TG.csv) tgEnqueue({kind:"csv", start:a.start, end:endT, caption:`${h.baslangic.slice(0,16)} yolculuk kaydı (${tgDevice()})`});
+  // Harita görseli konum içerir: yalnızca kullanıcı açıkça açtıysa (varsayılan kapalı)
+  if (TG.map && h.rota_iz) tgEnqueue({kind:"map", start:h.baslangic, caption:`${h.baslangic.slice(0,16)} yolculuk haritası · ${(h.km_arac>0.5?h.km_arac:h.km_gps||0).toFixed(1)} km · ${h.tuketim_kWh100??"–"} kWh/100 km`});
 }
 // Ayarlar > İzinler (yalnız Android uygulamasında)
 const AB = () => { try{ return window.AndroidBle || (window.parent!==window && window.parent.AndroidBle) || null; }catch{ return window.AndroidBle||null; } };
@@ -5894,7 +5984,7 @@ setInterval(() => { if ($("dlg").open) permDraw(); }, 1500); setTimeout(permDraw
 window.ex30TgState = () => ({token:!!TG.token, chat:!!TG.chat, bot:TG.bot||"", chatName:TG.chatName||"", q:tgQ.length, last:TG.last||null, err:TG.err||""});
 function tgRender(){
   const el=$("tgInfo"); if (!el) return;
-  $("tgSum").checked=!!TG.sum; $("tgCsv").checked=!!TG.csv;
+  $("tgSum").checked=!!TG.sum; $("tgCsv").checked=!!TG.csv; $("tgMap").checked=!!TG.map;
   el.textContent = !TG.token ? "Bağlı değil. Telegram'da @BotFather → /newbot ile bot oluşturun, botunuza bir mesaj yazın, anahtarı buraya girip Bağla'ya basın."
     : !TG.chat ? "Anahtar kayıtlı ama sohbet bulunamadı: botunuza Telegram'dan bir mesaj yazıp yeniden Bağla'ya basın."
     : `Bağlı: @${TG.bot} → ${TG.chatName}. ` + (tgQ.length ? `Gönderilmeyi bekleyen: ${tgQ.length}. ` : "") + (TG.last ? "Son gönderim "+new Date(TG.last).toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+". " : "") + (TG.err ? "Son sorun: "+TG.err : "");
@@ -5915,6 +6005,7 @@ $("tgLink").onclick = async () => {
 };
 $("tgSum").onchange=()=>{ TG.sum=$("tgSum").checked; store.set("tg", TG); };
 $("tgCsv").onchange=()=>{ TG.csv=$("tgCsv").checked; store.set("tg", TG); };
+$("tgMap").onchange=()=>{ TG.map=$("tgMap").checked; store.set("tg", TG); };
 $("tgTest").onclick=async()=>{ if (!TG.chat){ tgRender(); return; } const r=await tgCall("sendMessage",{chat_id:TG.chat, text:`Deneme (${tgDevice()}): ${new Date().toLocaleString("tr-TR")}`}); $("tgInfo").textContent = r.ok ? "Deneme mesajı gönderildi." : "Gönderilemedi: "+(r.description||""); };
 $("tgOff").onclick=async ()=>{ if (!await ASK("Telegram bağlantısı kaldırılsın mı? Bot anahtarını yeniden girmen gerekir.", "Kaldır")) return; Object.assign(TG,{token:"", chat:null, chatName:"", bot:""}); tgQ=[]; store.set("tg", TG); store.set("tgQueue", tgQ); tgRender(); };
 const ASK = (m, ok) => { try{ if (window.parent!==window && window.parent.ex30Ask) return window.parent.ex30Ask(m, ok); }catch{} return Promise.resolve(window.confirm(m)); };

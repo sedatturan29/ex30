@@ -230,6 +230,7 @@
   <div class="row" style="margin-top:6px">
     <label class="note"><input type="checkbox" id="tgSum" style="width:auto"> Özet</label>
     <label class="note"><input type="checkbox" id="tgCsv" style="width:auto"> CSV</label>
+    <label class="note" title="Yolculuğun haritası (tüketime göre renkli) resim olarak gider: konumunuz görünür"><input type="checkbox" id="tgMap" style="width:auto"> Harita (konum içerir)</label>
     <button class="sec mini" id="tgTest">Deneme mesajı</button>
     <button class="sec mini" id="tgOff">Kaldır</button>
   </div>
@@ -433,7 +434,10 @@ const tripName = a => a.name || TRIP_NAMES[a.kind] || a.kind;
 const accs = () => [...tripKeys().map(k=>trips[k]).filter(a=>a && !a.paused), trips.auto].filter(Boolean);
 function saveTrip(){ store.set("panelTrips", trips); }
 let tripHist = store.get("tripHistory", []);
-function saveHist(){ while (tripHist.length>500) tripHist.shift(); store.set("tripHistory", tripHist); }
+// Rota izi yer kaplar (~7 KB): yalnızca son 40 yolculukta tutulur, eskilerinden silinir (özetleri kalır)
+function saveHist(){ while (tripHist.length>500) tripHist.shift();
+  let n=0; for (let i=tripHist.length-1;i>=0;i--) if (tripHist[i].rota_iz && ++n>40) delete tripHist[i].rota_iz;
+  try{ store.set("tripHistory", tripHist); }catch{ for (const h of tripHist) delete h.rota_iz; store.set("tripHistory", tripHist); } }
 
 // ============ Ek değerler (Tarayıcı → "Panele ekle") ============
 let extras = [];
@@ -844,6 +848,7 @@ function summarizeAcc(a, endT){
     ...ecoScore(a, km, net),
     eko_anlar: ecoMoments(a),
     rota_bas: a.p0 || undefined, rota_bit: a.p1 || undefined,
+    rota_iz: a.path && a.path.length>=3 ? (a.path.length>300 ? a.path.filter((_,i,A)=>i%Math.ceil(A.length/300)===0 || i===A.length-1) : a.path) : undefined,
     // Isıtma/klima tahmini: dururken ölçülen ortalama güçten taban yük (~0,45 kW: 12 V sistemler) çıkarılır, yolculuk süresine yayılır
     klima_kW_tahmini: (a.msStill||0)>60e3 ? r2(Math.max(0, (a.eStill||0)/(a.msStill/3600e3) - 0.45)) : undefined,
     klima_kWh_tahmini: (a.msStill||0)>60e3 ? r2(Math.max(0, (a.eStill||0)/(a.msStill/3600e3) - 0.45) * (endT-a.start)/3600e3) : undefined,
@@ -1075,6 +1080,13 @@ function onGeo(p){
     let v = c.speed!=null && c.speed>=0 ? c.speed*3.6 : null;
     // Rota karşılaştırması için başlangıç/bitiş noktası (~100 m'ye yuvarlı; yalnızca telefonda kalır, Telegram'a gitmez)
     if (c.accuracy<=60) for (const a of accs()){ const q=[+c.latitude.toFixed(3), +c.longitude.toFixed(3)]; if (!a.p0) a.p0=q; a.p1=q; }
+    // Rota izi (yolculuk haritası): ~150 m'de bir nokta + o aralığın tüketimi (kWh/100 km). Yalnızca cihazda; Telegram'a
+    // yalnızca kullanıcı Ayarlar'da açarsa görsel olarak gider. 600 noktayı geçince seyreltilir.
+    if (c.accuracy<=40 && !CHG.on) for (const a of accs()){ if (a.kind!=="auto") continue; const P=a.path||(a.path=[]), L=a._pl, e=(a.eOut||0)-(a.eIn||0);
+      const d = L ? hav(L,pt) : 1e9;
+      if (d>=150){ let cons=null; if (L && d<5000) cons=Math.round((e-L.e)/(d/1000)*1000)/10;
+        P.push([+c.latitude.toFixed(5), +c.longitude.toFixed(5), cons]); a._pl={lat:pt.lat, lon:pt.lon, e};
+        if (P.length>600){ for (let i=P.length-2;i>0;i-=2){ const x=P[i], y=P[i+1]; if (x[2]!=null&&y[2]!=null) y[2]=Math.round((x[2]+y[2])*5)/10; P.splice(i,1); } } } }
     if (geo.last && c.accuracy<=40){
       const d=hav(geo.last,pt), dt=(pt.t-geo.last.t)/1000;
       if (dt>0 && d/dt<70){ if (v==null) v=d/dt*3.6; for (const a of accs()){ if (inPark()) continue; if (d>=3) a.km += d/1000; if (v>3) a.movingMs += dt*1000; } }
@@ -1677,7 +1689,10 @@ function tgCall(method, params, file){
   });
   const url = `https://api.telegram.org/bot${TG.token}/${method}`;
   let opt;
-  if (file){ const fd=new FormData(); for (const k in params) fd.append(k, params[k]); fd.append("document", new Blob([file.text],{type:"text/csv"}), file.name); opt={method:"POST", body:fd}; }
+  if (file){ const fd=new FormData(); for (const k in params) fd.append(k, params[k]);
+    if (file.text.startsWith("base64:")){ const bin=atob(file.text.slice(7)), u=new Uint8Array(bin.length); for (let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); fd.append("photo", new Blob([u],{type:"image/png"}), file.name); }
+    else fd.append("document", new Blob([file.text],{type:"text/csv"}), file.name);
+    opt={method:"POST", body:fd}; }
   else opt={method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(params||{})};
   return fetch(url, opt).then(r=>r.json()).catch(e=>({ok:false, description:"Bağlantı yok"}));
 }
@@ -1729,6 +1744,10 @@ async function tgFlush(){
       const it=tgQ[0]; let r;
       if (it.kind==="sum") r = await tgCall("sendMessage", {chat_id:TG.chat, text:it.text});
       else if (it.kind==="doc") r = await tgCall("sendDocument", {chat_id:TG.chat, caption:it.caption||""}, {name:it.name, text:it.text});
+      else if (it.kind==="map"){ const h=tripHist.find(x=>x.baslangic===it.start); let b64=null;
+        try{ b64 = h && HOST && window.parent.ex30RoutePng ? await window.parent.ex30RoutePng(h, it.caption) : null; }catch{}
+        if (!b64){ tgQ.shift(); log("Yolculuk haritası çizilemedi (iz yok ya da harita karoları yüklenemedi)"); continue; }
+        r = await tgCall("sendPhoto", {chat_id:TG.chat, caption:it.caption||""}, {name:"yolculuk-haritasi.png", text:"base64:"+b64}); }
       else { const f = await tgTripCsv(it.start, it.end);
         if (!f){ it.tries=(it.tries||0)+1;   // kayıt henüz diske yazılmamış olabilir: 5 kez (≈5 dk) dene, sonra haber ver
           if (it.tries<5){ TG.err="CSV için kayıt bekleniyor"; break; }
@@ -1748,6 +1767,8 @@ function tgOnTrip(h, a, endT){
   if (!TG.token || !TG.chat) return;
   if (TG.sum) tgEnqueue({kind:"sum", text:tgTripText(h)});
   if (TG.csv) tgEnqueue({kind:"csv", start:a.start, end:endT, caption:`${h.baslangic.slice(0,16)} yolculuk kaydı (${tgDevice()})`});
+  // Harita görseli konum içerir: yalnızca kullanıcı açıkça açtıysa (varsayılan kapalı)
+  if (TG.map && h.rota_iz) tgEnqueue({kind:"map", start:h.baslangic, caption:`${h.baslangic.slice(0,16)} yolculuk haritası · ${(h.km_arac>0.5?h.km_arac:h.km_gps||0).toFixed(1)} km · ${h.tuketim_kWh100??"–"} kWh/100 km`});
 }
 // Ayarlar > İzinler (yalnız Android uygulamasında)
 const AB = () => { try{ return window.AndroidBle || (window.parent!==window && window.parent.AndroidBle) || null; }catch{ return window.AndroidBle||null; } };
@@ -1761,7 +1782,7 @@ setInterval(() => { if ($("dlg").open) permDraw(); }, 1500); setTimeout(permDraw
 window.ex30TgState = () => ({token:!!TG.token, chat:!!TG.chat, bot:TG.bot||"", chatName:TG.chatName||"", q:tgQ.length, last:TG.last||null, err:TG.err||""});
 function tgRender(){
   const el=$("tgInfo"); if (!el) return;
-  $("tgSum").checked=!!TG.sum; $("tgCsv").checked=!!TG.csv;
+  $("tgSum").checked=!!TG.sum; $("tgCsv").checked=!!TG.csv; $("tgMap").checked=!!TG.map;
   el.textContent = !TG.token ? "Bağlı değil. Telegram'da @BotFather → /newbot ile bot oluşturun, botunuza bir mesaj yazın, anahtarı buraya girip Bağla'ya basın."
     : !TG.chat ? "Anahtar kayıtlı ama sohbet bulunamadı: botunuza Telegram'dan bir mesaj yazıp yeniden Bağla'ya basın."
     : `Bağlı: @${TG.bot} → ${TG.chatName}. ` + (tgQ.length ? `Gönderilmeyi bekleyen: ${tgQ.length}. ` : "") + (TG.last ? "Son gönderim "+new Date(TG.last).toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+". " : "") + (TG.err ? "Son sorun: "+TG.err : "");
@@ -1782,6 +1803,7 @@ $("tgLink").onclick = async () => {
 };
 $("tgSum").onchange=()=>{ TG.sum=$("tgSum").checked; store.set("tg", TG); };
 $("tgCsv").onchange=()=>{ TG.csv=$("tgCsv").checked; store.set("tg", TG); };
+$("tgMap").onchange=()=>{ TG.map=$("tgMap").checked; store.set("tg", TG); };
 $("tgTest").onclick=async()=>{ if (!TG.chat){ tgRender(); return; } const r=await tgCall("sendMessage",{chat_id:TG.chat, text:`Deneme (${tgDevice()}): ${new Date().toLocaleString("tr-TR")}`}); $("tgInfo").textContent = r.ok ? "Deneme mesajı gönderildi." : "Gönderilemedi: "+(r.description||""); };
 $("tgOff").onclick=async ()=>{ if (!await ASK("Telegram bağlantısı kaldırılsın mı? Bot anahtarını yeniden girmen gerekir.", "Kaldır")) return; Object.assign(TG,{token:"", chat:null, chatName:"", bot:""}); tgQ=[]; store.set("tg", TG); store.set("tgQueue", tgQ); tgRender(); };
 const ASK = (m, ok) => { try{ if (window.parent!==window && window.parent.ex30Ask) return window.parent.ex30Ask(m, ok); }catch{} return Promise.resolve(window.confirm(m)); };

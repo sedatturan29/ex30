@@ -441,6 +441,16 @@ public class BleBridge {
                         String k = it.next();
                         o.write(("--" + bd + "\r\nContent-Disposition: form-data; name=\"" + k + "\"\r\n\r\n" + p.get(k) + "\r\n").getBytes(StandardCharsets.UTF_8));
                     }
+                    // Görsel (rota haritası): "base64:" ile gelen PNG, sendPhoto'nun "photo" alanına
+                    if (fileText != null && fileText.startsWith("base64:") && fileName.endsWith(".png")) {
+                        byte[] img = android.util.Base64.decode(fileText.substring(7), android.util.Base64.DEFAULT);
+                        o.write(("--" + bd + "\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"" + fileName.replaceAll("[\"\\r\\n]", "_") + "\"\r\nContent-Type: image/png\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+                        o.write(img);
+                        o.write(("\r\n--" + bd + "--\r\n").getBytes(StandardCharsets.UTF_8));
+                        byte[] data = o.toByteArray();
+                        c.setFixedLengthStreamingMode(data.length);
+                        try (java.io.OutputStream os = c.getOutputStream()) { os.write(data); }
+                    } else {
                     // 1 MB üstü CSV sıkıştırılır (.csv.gz): mobil veride daha hızlı ve güvenilir yüklenir
                     byte[] raw = fileText.getBytes(StandardCharsets.UTF_8);
                     boolean gz = raw.length > 1_000_000;
@@ -452,6 +462,7 @@ public class BleBridge {
                     byte[] data = o.toByteArray();
                     c.setFixedLengthStreamingMode(data.length);
                     try (java.io.OutputStream os = c.getOutputStream()) { os.write(data); }
+                    }
                 } else {
                     byte[] data = p.toString().getBytes(StandardCharsets.UTF_8);
                     c.setRequestProperty("Content-Type", "application/json");
