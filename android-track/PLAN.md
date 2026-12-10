@@ -46,6 +46,6 @@
 | --- | --- |
 | Yeni proje `android-track/` klasöründe, ayrı paket `com.ex30.track` | EX30 Reader'ın kurulumunu, imzasını, Play kanallarını ve CI sürümlerini etkilememek |
 | Motor saf Kotlin/JVM | Telefon, AAOS ve aktarım aynı kodu kullanır; testler Android cihazsız çalışır |
-| Sürüşte AAOS görünürlüğü için kategori taklidi yok | Kullanıcı isteği ve platform kuralları; telefon pistte ana ekran olabilir (bkz. EX30_COMPATIBILITY.md) |
+| Sürüşte orta ekran: EX30 Reader'daki NAVIGATION şablon yüzeyi yöntemi (10.12 kullanıcı kararı) | Sürüşte görünmesi gerekiyor; yalnız Play iç test, HUD yalnız pist seansında, telefon yedek |
 | Dragy protokolü doğrulanmadan ayrıştırıcı yok | Kullanıcı isteği; yanlış veriyle tur süresi üretmemek |
 | Pist koordinatı uydurulmaz | Simülasyon pisti sentetik ve 0°/0°'da; gerçek pistler Faz 4'te kaynaklı |

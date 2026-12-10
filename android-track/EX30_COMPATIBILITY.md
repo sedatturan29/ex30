@@ -9,7 +9,7 @@ Kaynaklar: Android resmî dokümanları (aşağıda), bu depodaki EX30 Reader'ı
 | --- | --- | --- |
 | Uygulama EX30 orta ekranına kurulabilir mi? | **Doğrulandı (EX30 Reader ile)**: APK doğrudan kurulumu çalışmıyor; Google Play **iç test** kanalı çalışıyor | EX30 Track için de Play iç test kanalı + ayrı AAOS paketi (Faz 4) |
 | Park hâlinde tam ekran Compose HUD açılır mı? | **Doğrulandı (EX30 Reader'ın tam uygulaması park hâlinde açılıyor)** | Pist sonrası analiz, kurulum, pist düzenleme orta ekranda yapılabilir |
-| **Araç hareket hâlindeyken Racing HUD orta ekranda görünür mü?** | **Büyük ihtimalle HAYIR** (aşağıda) — EX30'da denenecek | Pistte ana HUD **telefon** (Model B). Orta ekran park/analiz ekranı |
+| **Araç hareket hâlindeyken Racing HUD orta ekranda görünür mü?** | Tam etkinlik: hayır. EX30 Reader'ın şablon yüzeyi yöntemiyle: **evet (EX30 Reader'da çalışıyor)** | `car` paketi aynı yöntemi kullanır (aşağıda, kullanıcı kararı) |
 | BLE GATT (Dragy) orta ekrandan bağlanabilir mi? | **Kısmen doğrulandı**: EX30 Reader orta ekrandan BLE OBD adaptörüne bağlanıyor. Dragy Pro ile denenmedi | Model A teknik olarak mümkün; görünürlük sorunu aynen geçerli |
 | Arka planda telemetri kaydı | Foreground service + bildirim ile mümkün olmalı; EX30 Reader'ın otomatik başlama deneyimi var. Track için denenmedi | Faz 2–3'te ön plan servisi |
 
@@ -26,9 +26,17 @@ Kaynaklar: Android resmî dokümanları (aşağıda), bu depodaki EX30 Reader'ı
 - Kuralları üretici belirler ve ekrana/ülkeye göre değişebilir: Volvo'nun EX30'da P dışında yalnızca DO ekranları açtığı
   EX30 Reader'da görüldü (`../CLAUDE.md`, "Sürüşte (P dışı)").
 
-**Sonuç:** Racing HUD pistte telefonda (araca sabitlenmiş) çalışır. Orta ekran için iki meşru seçenek Faz 4'te denenecek:
-(1) park hâlinde tam HUD/analiz, (2) Car App Library şablonuyla (ör. liste/pane) yalnız metin: tur süresi, son tur, delta.
-Şablon yenileme sınırları canlı delta için yetersiz olabilir; arabada ölçülecek.
+**İlk değerlendirme:** Kurallara tam uygun yol, pistte HUD'u telefonda çalıştırmak ve orta ekranı park hâlinde kullanmaktı.
+
+**Kullanıcı kararı (10.12):** Sürüşte orta ekranda görünmesi gerekiyor; EX30 Reader'daki yöntem kullanılacak.
+`car` paketi, EX30 Reader'ın orta ekran paketi gibi Car App Library **NAVIGATION** kategorisinde şablonlu bir
+"EX30 Track Sürüş" ekranı açar; şablonun çizim yüzeyine sanal ekran + Presentation ile Compose HUD yansıtılır.
+Sonuçları:
+- Yalnızca Play **iç test** kanalında (incelemesiz) dağıtılır; herkese açık yayın ya da kapalı test incelemesinde reddedilmesi beklenir.
+- İlk istekteki "farklı kategori gibi gösterme" kuralı kullanıcı kararıyla kalktı.
+- HUD yüzeyde **yalnızca pist seansı açıkken** çizilir; pist dışında "Pist modu kapalı" yazısı kalır.
+- Telefon HUD'u bağımsız çalışmaya devam eder (yedek yol).
+- Arabada denenmedi.
 
 ## Araştırılacak/doğrulanacak maddeler
 
@@ -58,7 +66,7 @@ Dragy Pro'nun birden çok BLE istemcisini aynı anda desteklediği varsayılmaz:
 ## Bu fazda yapılan
 
 - Uygulama `android.hardware.type.automotive` özelliğini **zorunlu olmadan** bildirir: aynı APK telefonda ve AAOS'ta açılır.
-- `distractionOptimized` **yok**; sürüşte görünür olduğu iddia edilmez.
+- Telefon paketinde `distractionOptimized` yok. `car` paketinde yalnızca Car App Library'nin `CarAppActivity`'si işaretli (EX30 Reader ile aynı).
 - HUD, sistem çubuklarını gizlemez; yalnızca güvenli alanı (`safeDrawingPadding`) kullanır.
 - Dikey orta ekran için ayrı düzen (`TALL_PORTRAIT`, genişlik ≥ 600 dp, dikey).
 - Arabada denenmedi.

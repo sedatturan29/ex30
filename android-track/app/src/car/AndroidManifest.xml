@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Orta ekran (AAOS) paketi. EX30 Reader'ın car paketiyle aynı yapı:
+     - Tam uygulama (MainActivity): park hâlinde; ayarlar ve simülasyon seçenekleri. Giriş noktası kalır.
+     - EX30 Track Sürüş (CarAppActivity, şablonlu): NAVIGATION kategorisi, çizim yüzeyine HUD yansıtılır;
+       Volvo bu ekranı sürüşte açık bırakır. HUD yalnızca pist seansı açıkken çizilir.
+     Kullanıcı kararı (10.12): sürüşte görünürlük için EX30 Reader'daki yöntem. Yalnızca Play iç test kanalı. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-feature android:name="android.hardware.type.automotive" android:required="true" tools:replace="android:required" />
+    <uses-feature android:name="android.software.car.templates_host" android:required="true" />
+
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+
+    <application>
+        <activity android:name=".MainActivity" android:label="@string/car_full_label" />
+
+        <activity
+            android:name="androidx.car.app.activity.CarAppActivity"
+            android:exported="true"
+            android:label="@string/car_label"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="distractionOptimized" android:value="true" />
+        </activity>
+
+        <service android:name=".TrackCarAppService" android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.NAVIGATION" />
+            </intent-filter>
+        </service>
+
+        <meta-data android:name="com.android.automotive" android:resource="@xml/automotive_app_desc" />
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
+    </application>
+</manifest>

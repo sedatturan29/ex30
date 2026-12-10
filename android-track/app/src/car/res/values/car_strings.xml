@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="car_label">EX30 Track Drive</string>
+    <string name="car_full_label">EX30 Track</string>
+    <string name="car_start_sim">Start SIM</string>
+    <string name="car_stop">Stop</string>
+    <string name="car_track_mode_off">Track mode is off</string>
+    <string name="car_track_mode_off_hint">The racing HUD only appears during a track session. Phase 1: simulation only.</string>
+</resources>

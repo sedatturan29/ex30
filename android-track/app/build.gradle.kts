@@ -18,6 +18,17 @@ android {
         versionCode = runNumber
         versionName = "0.1.$runNumber"
     }
+    // phone: telefon + park hâlinde orta ekran (doğrudan kurulum).
+    // car: orta ekran (AAOS) paketi — EX30 Reader'daki gibi Car App Library şablon ekranı ve çizim yüzeyi;
+    //      sürüşte açık kalan "EX30 Track Sürüş" ekranı. Yalnızca Play iç test kanalı için (bkz. EX30_COMPATIBILITY.md).
+    flavorDimensions += "form"
+    productFlavors {
+        create("phone") { dimension = "form" }
+        create("car") {
+            dimension = "form"
+            minSdk = 29 // app-automotive bunu ister
+        }
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -36,4 +47,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    "carImplementation"("androidx.car.app:app:1.4.0")
+    "carImplementation"("androidx.car.app:app-automotive:1.4.0")
 }

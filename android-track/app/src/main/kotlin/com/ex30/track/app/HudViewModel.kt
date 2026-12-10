@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.ex30.track.hud.DeltaBarModel
 import com.ex30.track.hud.DeltaScale
 import com.ex30.track.hud.HudPresenter
@@ -18,7 +17,9 @@ import com.ex30.track.timing.ReferenceChoice
 import com.ex30.track.timing.SessionEngine
 import com.ex30.track.timing.TimingConfig
 import com.ex30.track.timing.TrackGeometry
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -49,26 +50,30 @@ data class HudUi(val state: HudState, val car: Pair<Float, Float>?)
 
 /**
  * SİMÜLASYON oturumunu çalıştırır: sentetik pistte 25 Hz örnek üretir, zamanlama motorundan geçirir
- * ve HUD durumunu yayınlar. Motor tek iş parçacığında çalışır (limitedParallelism(1)).
+ * ve HUD durumunu yayınlar. Uygulama genelinde tektir: telefon/park ekranı (MainActivity) ve orta ekranın
+ * sürüş yüzeyi (car paketi) aynı oturumu gösterir. Motor tek iş parçacığında çalışır (limitedParallelism(1)).
  * Rekorlar uygulama açık kaldığı sürece bellekte tutulur (kalıcı kayıt: Faz 4).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class HudViewModel : ViewModel() {
+object TrackSessionController {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
     private val records = RecordBook()
-    private val engineThread = Dispatchers.Default.limitedParallelism(1)
     private var job: Job? = null
 
-    val map: TrackMapModel = TrackMapModel.from(TrackGeometry(SimCircuit.layout))
+    val map: TrackMapModel by lazy { TrackMapModel.from(TrackGeometry(SimCircuit.layout)) }
 
     var settings by mutableStateOf(SimSettings())
 
     private val _hud = MutableStateFlow<HudUi?>(null)
+    /** null = pist modu kapalı. */
     val hud: StateFlow<HudUi?> = _hud
+
+    val running: Boolean get() = job?.isActive == true
 
     fun start() {
         stop()
         val s = settings
-        job = viewModelScope.launch(engineThread) {
+        job = scope.launch {
             val layout = SimCircuit.layout
             val dt = 1_000_000_000L / 25
             // 4. turun ortasında 2.5 sn GPS kaybı (out lap ~15 sn + 3 tur × ~44 sn + 20 sn)
@@ -105,7 +110,16 @@ class HudViewModel : ViewModel() {
         _hud.value = null
     }
 
-    companion object {
-        const val CAR_PROFILE_SIM = "sim-ex30"
-    }
+    const val CAR_PROFILE_SIM = "sim-ex30"
+}
+
+/** Ekran tarafı: oturum ekran dönse de sürer; Geri ile kapatılır. */
+class HudViewModel : ViewModel() {
+    val map: TrackMapModel get() = TrackSessionController.map
+    var settings: SimSettings
+        get() = TrackSessionController.settings
+        set(v) { TrackSessionController.settings = v }
+    val hud: StateFlow<HudUi?> = TrackSessionController.hud
+    fun start() = TrackSessionController.start()
+    fun stop() = TrackSessionController.stop()
 }

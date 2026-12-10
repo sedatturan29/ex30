@@ -20,9 +20,11 @@
 
 ## Arabada / pistte denenecekler
 
-1. EX30 orta ekran: Play iç test kanalından kurulum (ayrı AAOS paketi gerekecek; Faz 4).
+1. EX30 orta ekran: Play Console'da yeni uygulama (com.ex30.track), Android Automotive OS form faktörü, iç test kanalına imzalı `car` AAB'si. (İmza: CI şimdilik imzasız AAB üretir.)
+   Simgeler: "EX30 Track" (tam, park) ve "EX30 Track Sürüş" (şablon, sürüşte).
 2. Park hâlinde HUD düzeni: `TALL_PORTRAIT` sınıfı seçiliyor mu, yazılar okunuyor mu, sistem çubukları açık mı?
-3. P → D: HUD açıkken sistem ne yapıyor (engelleme ekranı mı, arka plana mı)? Simülasyon arka planda sürüyor mu?
+3. EX30 Track Sürüş: SIM başlat → P → D, HUD yüzeyde akıcı mı, görünür alan (eylem çubuğu) doğru mu, delta çubuğu gecikmesi?
+   Tam uygulama P → D: engelleniyor mu, simülasyon arka planda sürüyor mu?
 4. Telefon tutucuda yatay HUD: güneşte okunabilirlik, delta çubuğu görünürlüğü.
 5. Dragy Pro: orta ekrandan ve telefondan BLE tarama; servis listesi (Faz 2 Inspector ile).
 

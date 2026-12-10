@@ -30,16 +30,22 @@ jobs:
       - name: Unit testler (zamanlama, delta, sektör, simülasyon, HUD)
         run: ./gradlew test --no-daemon --stacktrace
 
-      - name: Android derle (debug APK)
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+      - name: Android derle (telefon APK, orta ekran APK ve AAB)
+        run: ./gradlew :app:assemblePhoneDebug :app:assembleCarDebug :app:bundleCarRelease --no-daemon --stacktrace
 
-      - name: APK'yı adlandır
-        run: cp app/build/outputs/apk/debug/app-debug.apk ../EX30-Track-debug.apk
+      - name: Çıktıları adlandır
+        run: |
+          cp app/build/outputs/apk/phone/debug/app-phone-debug.apk ../EX30-Track-telefon-debug.apk
+          cp app/build/outputs/apk/car/debug/app-car-debug.apk ../EX30-Track-orta-ekran-debug.apk
+          cp app/build/outputs/bundle/carRelease/app-car-release.aab ../EX30-Track-orta-ekran-imzasiz.aab
 
       - uses: actions/upload-artifact@v4
         with:
           name: EX30-Track
-          path: EX30-Track-debug.apk
+          path: |
+            EX30-Track-telefon-debug.apk
+            EX30-Track-orta-ekran-debug.apk
+            EX30-Track-orta-ekran-imzasiz.aab
 
       - uses: actions/upload-artifact@v4
         if: always()

@@ -39,7 +39,10 @@ cd android-track
 ./gradlew -Ptrack.jvmOnly=true test
 ```
 
-GitHub'da: **Actions → "EX30 Track derle"** → `EX30-Track` çıktısı (debug APK).
+GitHub'da: **Actions → "EX30 Track derle"** → `EX30-Track` çıktısı: telefon debug APK, orta ekran debug APK ve imzasız orta ekran AAB.
+
+Paketler: `phone` (telefon + park hâlinde orta ekran) ve `car` (orta ekran: EX30 Reader'daki gibi sürüşte açık kalan
+şablon ekranı "EX30 Track Sürüş", HUD yalnızca pist seansında; Play iç test kanalı için).
 
 ## Simülasyon
 
