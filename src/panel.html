@@ -192,7 +192,10 @@
     <label class="note"><input type="checkbox" id="logOn" style="width:auto"> Bağlanınca otomatik kaydet</label>
     <label class="note">Sıklık
       <select id="logMode" style="width:auto"><option value="1000">Saniyede bir satır</option><option value="0">Her ölçüm (ham)</option></select></label>
+    <label class="note">Ham kayıtları sakla
+      <select id="keepDays" style="width:auto"><option value="30">30 gün</option><option value="60">60 gün</option><option value="90">90 gün</option><option value="0">Hep (silme)</option></select></label>
   </div>
+  <p class="note" id="storeInfo"></p>
   <p class="note" id="logInfo"></p>
   <div style="overflow-x:auto"><table id="logTable"><thead><tr><th>Başlangıç</th><th>Süre</th><th>Satır</th><th>Boyut</th><th></th></tr></thead><tbody></tbody></table></div>
   <h2 style="margin-top:14px">Olay kaydı</h2>
@@ -392,7 +395,7 @@ function syncBump(k, v){ if (!SYNC_KEYS.includes(k)) return; try{ if (window.par
 const store = { get(k,d){ try{ const v=localStorage.getItem("ex30."+k); return v==null?d:JSON.parse(v);}catch{return d;} }, set(k,v){ if (MIRROR || REPLAY.on || (REMOTE.on && (k==="trips"||k==="tripHistory"))) return; try{ syncBump(k,v); localStorage.setItem("ex30."+k, JSON.stringify(v)); }catch{} } };
 const mainCfg = store.get("cfg", {});
 const sign = mainCfg.sign || 1;
-const pcfg = Object.assign({interval:0, sources:{}, logOn:true, logMode:"1000"}, store.get("panel", {}));
+const pcfg = Object.assign({interval:0, sources:{}, logOn:true, logMode:"1000", keepDays:30}, store.get("panel", {}));
 for (const w of ["fl","fr","rl","rr"]){ const s=pcfg.sources["w_"+w]; if (s && s.did && s.did.startsWith("2B0") && s.every==="3") s.every="1"; }
 for (const k in DEFAULT_SOURCES) if (pcfg.sources[k] === undefined) pcfg.sources[k] = Object.assign({}, DEFAULT_SOURCES[k]);
 // 24.11: E308 artık ×0,1 Nm; eski varsayılan ayarı kendiliğinden güncelle
@@ -974,6 +977,7 @@ function tripNoteTick(){ const now=Date.now(); if (now-tnT<15000) return; tnT=no
   try{ B.tripNote(title, lines.join("\n")); tnOn=true; }catch{} }
 function sample(fromLoop){
   try{ tripNoteTick(); }catch{}
+  if (!MIRROR && Date.now()-(store.get("pruneT",0)||0) > 864e5 && !pruneOld.busy){ pruneOld.busy=true; pruneOld(false).finally(()=>pruneOld.busy=false); }   // arka planda zamanlayıcı durursa da günde bir
   if (REMOTE.on) return;   // veriler orta ekrandan geliyor: yolculuk, kayıt ve şarj hesabı orada yapılıyor
   const now=Date.now();
   if (fromLoop){ lastSampleT=now; speed.cyc.push(now); while (speed.cyc.length && now-speed.cyc[0]>10000) speed.cyc.shift(); }
@@ -1558,9 +1562,27 @@ $("btnDefaults").onclick=async ()=>{ if (!await ASK("Kaynak tanımları varsayı
 $("btnCopy").onclick=async()=>{ try{ await CLIP().writeText($("srcJson").value); log("Kopyalandı"); }catch{ log("Kopyalanamadı"); } };
 $("btnAaosCopy").onclick=async()=>{ try{ await CLIP().writeText($("aaosStatus").textContent+"\n"+$("aaosList").textContent); log("Kopyalandı"); }catch{} };
 $("btnAaosRetry").onclick=()=>{ try{ AndroidCar.start(); }catch{} };
-$("btnSet").onclick=()=>{ renderAaos(); buildSrcTable(); $("interval").value=String(pcfg.interval); $("logOn").checked=!!pcfg.logOn; $("logMode").value=String(pcfg.logMode); renderLogs(); $("dlg").showModal(); };
+$("btnSet").onclick=()=>{ renderAaos(); buildSrcTable(); $("interval").value=String(pcfg.interval); $("logOn").checked=!!pcfg.logOn; $("logMode").value=String(pcfg.logMode); $("keepDays").value=String(pcfg.keepDays??30); storeInfo(); renderLogs(); $("dlg").showModal(); };
 $("logOn").onchange=()=>{ pcfg.logOn=$("logOn").checked; savePcfg(); if (!pcfg.logOn) logStop(); else if (chW && !logSess) logStart("obd"); };
 $("logMode").onchange=()=>{ pcfg.logMode=$("logMode").value; savePcfg(); };
+$("keepDays").onchange=()=>{ pcfg.keepDays=+$("keepDays").value; savePcfg(); store.set("pruneT", 0); pruneOld(true); };
+// Eski kayıtları temizleme (günde bir): ham oturum kayıtları (CSV verisi) silinir; şarj kayıtlarının ölçüm noktaları
+// seyreltilir. Yolculuk/şarj özetleri, sağlık ve Analiz geçmişi silinmez.
+async function pruneOld(force){ const days=+pcfg.keepDays||0, now=Date.now();
+  if (!force && now-(store.get("pruneT",0)||0) < 864e5) return; store.set("pruneT", now);
+  let del=0, freed=0;
+  if (days>0){ try{ if (!db) db=await openDb(); if (db){ const all=await idb(tx("sessions","readonly").getAll()), cut=now-days*864e5;
+    for (const s of all) if ((s.end||s.start)<cut && !(logSess && logSess.id===s.id)){ await logDelete(s.id); del++; freed+=s.bytes||0; } } }catch(e){ log("Eski kayıt temizliği: "+e); }
+    try{ if (HOST && window.parent.ex30ThinSessions) window.parent.ex30ThinSessions(days); }catch{} }
+  if (del) log(`${del} eski oturum kaydı silindi (${(freed/1048576).toFixed(1)} MB, ${days} günden eski)`);
+  storeInfo(); }
+async function storeInfo(){ const el=$("storeInfo"); if (!el) return; let n=0, b=0;
+  try{ if (!db) db=await openDb(); if (db){ const all=await idb(tx("sessions","readonly").getAll()); n=all.length; b=all.reduce((a,s)=>a+(s.bytes||0),0); } }catch{}
+  let est=null; try{ est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; }catch{}
+  let ss=null; try{ ss = HOST && window.parent.ex30SessStats ? window.parent.ex30SessStats() : null; }catch{}
+  const mb=v=>(v/1048576).toFixed(1).replace(".",",")+" MB";
+  el.textContent = `Ham kayıtlar: ${n} oturum, ${mb(b)}`+(ss?` · şarj/sürüş kayıtları: ${ss.n} (${ss.thin} seyreltilmiş), küçük depo ${mb(ss.ls)} / ~5 MB`:"")+(est&&est.usage!=null?` · uygulamanın toplam verisi ≈ ${mb(est.usage)}`:"")+"."; }
+setTimeout(()=>pruneOld(false), 60000);
 
 // ---- Olay kaydı: ölçüm kaydından ayrı; uygulama mesajları + her kodun okuma özeti ----
 const EV_KEY="ex30.events", didStat={}; let EV=[], evDirty=false;
@@ -1579,7 +1601,7 @@ function evRender(){ const bad=Object.values(didStat).filter(x=>x.bos>0).length;
 $("evDl").onclick=()=>saveText(evName(), evDoc(), "application/json");
 $("evTg").onclick=async()=>{ const b=$("evTg"); b.disabled=true; b.textContent="Gönderiliyor…"; const ok = window.ex30TgDoc ? await window.ex30TgDoc(evName(), evDoc(), "EX30 olay kaydı") : false; b.disabled=false; b.textContent = ok ? "Gönderildi ✓" : "Gönderilemedi (Telegram bağlı mı?)"; setTimeout(()=>b.textContent="Telegram'a gönder", 4000); };
 $("evClear").onclick=async ()=>{ if (!await ASK("Olay kaydı temizlensin mi?", "Temizle")) return; EV=[]; for (const k in didStat) delete didStat[k]; evDirty=true; evRender(); };
-window.ex30OpenSessions = () => { $("logOn").checked=!!pcfg.logOn; $("logMode").value=String(pcfg.logMode); renderLogs(); if (typeof tgRender==="function") tgRender(); evRender(); $("dlgSess").showModal(); };
+window.ex30OpenSessions = () => { $("logOn").checked=!!pcfg.logOn; $("logMode").value=String(pcfg.logMode); $("keepDays").value=String(pcfg.keepDays??30); storeInfo(); renderLogs(); if (typeof tgRender==="function") tgRender(); evRender(); $("dlgSess").showModal(); };
 $("btnSessClose").onclick=()=>$("dlgSess").close();
 $("btnClose").onclick=()=>$("dlg").close();
 $("interval").onchange=()=>{ pcfg.interval=+$("interval").value; savePcfg(); };

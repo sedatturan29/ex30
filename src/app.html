@@ -940,9 +940,23 @@ let sessions = store.get("sessions", []);           // tamamlanan kayıtlar
 const active = {charge:null, trip:null, park:null, heat:null};
 function saveCfg(){ store.set("cfg", cfg); }
 let saveTimer=null;
+// Eski kayıtları seyreltme: ölçüm noktaları %1 şarj başına bire iner (ilk, son ve en yüksek güç korunur), özet ve karne kalır.
+// Kaybedilen süre (nominal eğriye göre) seyreltmeden önce hesaplanıp saklanır.
+window.ex30ThinSessions = days => { if (!(days>0)) return 0; const cut=Date.now()-days*864e5; let n=0;
+  for (const s of sessions){ if (s.thin || !s.samples || s.samples.length<=150 || (s.end||s.start)>cut) continue;
+    try{ if (s.type==="charge") s.lostMin = chargeLoss(s); }catch{}
+    const sm=s.samples, keep=new Set([0, sm.length-1]); let pk=-1, pv=0;
+    sm.forEach((x,i)=>{ if (x.P!=null && Math.abs(x.P)>pv){ pv=Math.abs(x.P); pk=i; } }); if (pk>=0) keep.add(pk);
+    if (sm.some(x=>x.soc!=null)){ let lastB=null; sm.forEach((x,i)=>{ if (x.soc==null) return; const b=Math.floor(x.soc); if (b!==lastB){ keep.add(i); lastB=b; } }); }
+    const step=Math.max(1, Math.ceil(sm.length/120)); for (let i=0;i<sm.length;i+=step) keep.add(i);
+    s.samples = sm.filter((_,i)=>keep.has(i)); s.thin=true; n++; }
+  if (n){ saveSessions(true); log(`${n} eski kayıt seyreltildi (özetler duruyor)`); } return n; };
+window.ex30SessStats = () => { let ls=0; try{ for (let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); ls += (k.length + (localStorage.getItem(k)||"").length)*2; } }catch{}
+  return {n:sessions.length, thin:sessions.filter(s=>s.thin).length, ls}; };
 function saveSessions(now){
   const doSave = () => {
-    while (sessions.length>60) sessions.shift();
+    // Eski şarj/sürüş kayıtları seyreltildiği için sınır 60'tan 400'e çıktı; yer yetmezse yine en eskiler gider
+    while (sessions.length>400) sessions.shift();
     let json; try{ json = JSON.stringify(sessions); }catch{ return; }
     while (json.length>3.5e6 && sessions.length){ sessions.shift(); json=JSON.stringify(sessions); }
     if (window.ex30Replay) return;   // test modunda kalıcı kayıt yok
@@ -2506,7 +2520,7 @@ function chgInfo(s){
   const durH = m.dur/3600e3;
   return {m, grid, price, cost: price!=null ? (grid ?? s.eIn)*price : null, costEst: price!=null && grid==null,
     out: outs.length ? outs.reduce((a,b)=>a+b,0)/outs.length : null, tMax: maxs.length ? Math.max(...maxs) : m.tMax,
-    avgKw: durH>0.01 ? s.eIn/durH : null, eff: chgEff(s), lost: chargeLoss(s),
+    avgKw: durH>0.01 ? s.eIn/durH : null, eff: chgEff(s), lost: s.thin ? (s.lostMin ?? null) : chargeLoss(s),
     // km başına: bataryaya giren kWh'ın maliyeti × ortalama tüketim (şarj kaybı da fiyata dahil olur)
     tlKm: (()=>{ const c=avgCons(); return price!=null && c && s.eIn>0 ? (grid ?? s.eIn)*price/s.eIn*c.kwhKm : null; })()};
 }
