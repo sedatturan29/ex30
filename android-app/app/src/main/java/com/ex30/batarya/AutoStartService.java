@@ -14,10 +14,10 @@ public class AutoStartService extends CompanionDeviceService {
         });
     }
 
-    @Override public void onDeviceAppeared(AssociationInfo info) { appeared(); }
+    @Override public void onDeviceAppeared(AssociationInfo info) { WebHost.startNote(getApplicationContext(), "adaptör göründü"); appeared(); }
 
     @SuppressWarnings("deprecation")
-    @Override public void onDeviceAppeared(String address) { appeared(); }
+    @Override public void onDeviceAppeared(String address) { WebHost.startNote(getApplicationContext(), "adaptör göründü"); appeared(); }
 
     private void disappeared() {
         new Handler(Looper.getMainLooper()).post(() -> {

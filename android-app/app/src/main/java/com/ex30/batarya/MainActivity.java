@@ -33,7 +33,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        WakeReceiver.schedule(getApplicationContext());   // orta ekran: uykudan dönüşte kendiliğinden başlama alarmı
+        WakeReceiver.schedule(getApplicationContext());
+        WebHost.startNote(getApplicationContext(), "uygulama açıldı");   // orta ekran: uykudan dönüşte kendiliğinden başlama alarmı
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setStatusBarColor(0xFF0E1116);
         getWindow().setNavigationBarColor(0xFF0E1116);

@@ -233,6 +233,9 @@ public class BleBridge {
     @JavascriptInterface
     public int rxCount() { return notifyN; }
 
+    @JavascriptInterface
+    public String startLog() { return prefs().getString("startLog", ""); }
+
     // ---- Ayarlar > İzinler: durum listesi, eksikleri yeniden iste, sistem ayarını aç ----
     private java.util.LinkedHashMap<String, String> permNames() {
         java.util.LinkedHashMap<String, String> m = new java.util.LinkedHashMap<>();

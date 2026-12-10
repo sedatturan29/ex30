@@ -16,6 +16,7 @@ public class BootReceiver extends BroadcastReceiver {
         String a = i.getAction();
         if (!Intent.ACTION_BOOT_COMPLETED.equals(a) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) return;
         if (!c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) return;
+        WebHost.startNote(c.getApplicationContext(), Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction()) ? "güncelleme" : "açılış (BOOT)");
         try { WebHost.onBoot(c.getApplicationContext()); } catch (Throwable ignored) { }
         WakeReceiver.schedule(c.getApplicationContext());
     }

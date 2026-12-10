@@ -565,7 +565,7 @@
     </details></div>
     <div class="card" id="autoCard" style="display:none">
       <h2>Arabaya binince otomatik başlat</h2>
-      <p class="note" style="margin:0 0 10px">Açıksa araç açılıp adaptör uyanınca telefon kendiliğinden bağlanır ve kayda başlar; uygulamayı açmanız gerekmez. Araç kapanınca bağlantı kendiliğinden biter. Önce yukarıdan bir kez <b>IOS-Vlink</b> ile bağlanın, sonra araç açıkken bu düğmeye basın.</p>
+      <p class="note" style="margin:0 0 10px">Açıksa araç açılıp adaptör uyanınca uygulama (telefonda ya da orta ekranda) kendiliğinden başlar, bağlanır ve kayda başlar; uygulamayı açmanız gerekmez. Araç kapanınca bağlantı kendiliğinden biter. Önce yukarıdan bir kez <b>IOS-Vlink</b> ile bağlanın, sonra araç açıkken bu düğmeye basın.</p>
       <div class="row"><button id="asBtn">Otomatik başlatmayı aç</button><span class="note" id="asState" style="margin:0"></span></div>
     </div>
     <div class="card lv-card">
@@ -3819,7 +3819,13 @@ $("cnAll").onclick = () => connect(true);
 const errReport = () => ["EX30 Reader hata raporu "+new Date().toISOString(),
   "Cihaz: "+(window.AndroidCar ? "orta ekran (AAOS)" : window.AndroidBle ? "telefon (Android uygulaması)" : "tarayıcı"), "UA: "+navigator.userAgent, "",
   ...envResult.map(r=>`[${r[0]}] ${r[1]}${r[2]?" - "+r[2]:""}`), "",
-  ...STEPS.map(([id,t])=>`[${stepState[id]?.st||"-"}] ${t}${stepState[id]?.detail?" - "+stepState[id].detail:""}`), "", $("log").textContent].join("\n");
+  ...STEPS.map(([id,t])=>`[${stepState[id]?.st||"-"}] ${t}${stepState[id]?.detail?" - "+stepState[id].detail:""}`), "",
+  ...(()=>{ const B=window.AndroidBle; if (!B) return []; const o=["Başlatma geçmişi (en yenisi üstte):"];
+    try{ o.push(B.startLog ? (B.startLog()||"(boş)") : "(yok)"); }catch{}
+    try{ o.push("Otomatik başlatma (adaptör eşleştirme): "+(B.autoStartState?B.autoStartState():"–")); }catch{}
+    try{ if (B.permList) o.push("İzinler: "+JSON.parse(B.permList()).map(p=>(p.ok?"✓ ":"✗ ")+p.name).join(" · ")); }catch{}
+    return [...o, ""]; })(),
+  $("log").textContent].join("\n");
 $("cnCopy").onclick = () => copyText(errReport(), "Hata raporu");
 $("tgConnSet").onclick = () => { try{ $("btnSet").click(); }catch{} };
 // Telegram'a: konum, kilometre, şasi no ve Bluetooth adresleri ayıklanır (Telegram gizlilik kuralı)

@@ -44,6 +44,7 @@ public class WakeReceiver extends BroadcastReceiver {
     public void onReceive(Context c, Intent i) {
         if (!car(c)) return;
         Context a = c.getApplicationContext();
+        if (!ReaderService.running) WebHost.startNote(a, "alarm" + (exactOk(a) ? "" : " (kesin alarm izni yok)"));
         try { if (!ReaderService.running) WebHost.onBoot(a); } catch (Throwable ignored) { }
         schedule(a);
     }

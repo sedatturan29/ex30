@@ -67,6 +67,20 @@ final class WebHost {
     /** Android Auto ekranı açıldı: ekran yoksa ekransız başlat ve bağlan. */
     void evalJs(String js) { h.post(() -> { try { web.evaluateJavascript(js, null); } catch (Throwable ignored) { } }); }
 
+    /** Başlatma geçmişi (son 15): uygulamanın ne zaman, neyle başladığı — hata raporunda görünür.
+     *  Nedenler: açılış (BOOT), güncelleme, alarm (uykudan dönüş), adaptör göründü (eşleştirme), uygulama açıldı. */
+    static void startNote(Context c, String why) {
+        try {
+            android.content.SharedPreferences p = c.getSharedPreferences("ex30", Context.MODE_PRIVATE);
+            String old = p.getString("startLog", "");
+            String line = new java.text.SimpleDateFormat("dd.MM HH:mm:ss", java.util.Locale.US).format(new java.util.Date()) + " " + why
+                    + (ReaderService.running ? " (zaten çalışıyordu)" : "");
+            String[] a = (line + "\n" + old).split("\n");
+            StringBuilder b = new StringBuilder(); for (int i = 0; i < Math.min(15, a.length); i++) { if (a[i].isEmpty()) continue; if (b.length() > 0) b.append('\n'); b.append(a[i]); }
+            p.edit().putString("startLog", b.toString()).apply();
+        } catch (Throwable ignored) { }
+    }
+
     /** Olay kaydına bir satır (WebView varsa). */
     static void jsLog(String m) {
         final WebHost w = inst; if (w == null) return;
