@@ -123,6 +123,7 @@ public class DashScreen extends Screen {
         try { ctx.getCarService(AppManager.class).setSurfaceCallback(cb); } catch (Throwable ignored) { }
         cur = this;
         WebHost.startNote(ctx.getApplicationContext(), "EX30 Sürüş açıldı");
+        if (ReaderService.running) ReaderService.start(ctx.getApplicationContext());   // konum türünü ekle (ekran görünürken izinli)
         // Orta ekran: uygulamanın sayfası (WebView) yüzey gelmeden hazır olsun — yoksa canlı mod yerine ayna açılır
         if (ctx.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_AUTOMOTIVE)) { WebHost.get(ctx); WakeReceiver.schedule(ctx.getApplicationContext()); }
         getLifecycle().addObserver((LifecycleEventObserver) (s, e) -> {

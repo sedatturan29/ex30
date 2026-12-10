@@ -60,7 +60,17 @@ public class ReaderService extends Service {
                 startForeground(1, n);
             }
         } catch (Exception e) {
-            try { startForeground(1, n); } catch (Exception ignored) { stopSelf(); return START_NOT_STICKY; }
+            // Arka planda başlarken (açılış, alarm, adaptör göründü) Android 14+ "konum" türünü arka plan konum izni olmadan
+            // reddediyor; eskiden burada tür vermeden yeniden denenip yine reddediliyor ve hizmet sessizce kapanıyordu
+            // (10.12: araç açılınca kayıt başlamıyordu). Yalnız "bağlı cihaz" türüyle başla; uygulama öne gelince konum eklenir.
+            try {
+                if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+                else startForeground(1, n);
+                WebHost.startNote(this, "hizmet konumsuz başladı (" + e.getClass().getSimpleName() + ")");
+            } catch (Exception e2) {
+                WebHost.startNote(this, "hizmet başlatılamadı: " + e2.getClass().getSimpleName() + " " + e2.getMessage());
+                stopSelf(); return START_NOT_STICKY;
+            }
         }
         if (wl == null) {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
