@@ -31,6 +31,9 @@ bg_css = f":root{{--bg-img:url(data:image/webp;base64,{bg_land})}}@media (max-as
 app = app.replace("/*@BG@*/", bg_css)
 logo_b64 = base64.b64encode((root / "src/logo-white.png").read_bytes()).decode()
 app = app.replace("__LOGO__", f"data:image/png;base64,{logo_b64}")
+# Yükseklik profilindeki EX30 yandan görünüm (arka planı temizlenmiş, burnu sağa)
+side_b64 = base64.b64encode((root / "src/ex30-side.webp").read_bytes()).decode()
+app = app.replace("__EX30SIDE__", f"data:image/webp;base64,{side_b64}")
 
 marker = "</body>"
 i = app.rfind(marker)
