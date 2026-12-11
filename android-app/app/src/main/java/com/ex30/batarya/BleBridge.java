@@ -258,6 +258,7 @@ public class BleBridge {
         java.util.LinkedHashMap<String, String> m = new java.util.LinkedHashMap<>();
         if (Build.VERSION.SDK_INT >= 31) { m.put(Manifest.permission.BLUETOOTH_SCAN, "Bluetooth: adaptörü bulma"); m.put(Manifest.permission.BLUETOOTH_CONNECT, "Bluetooth: adaptöre bağlanma"); }
         m.put(Manifest.permission.ACCESS_FINE_LOCATION, "Konum (GPS: yolculuk, irtifa, rota)");
+        if (Build.VERSION.SDK_INT >= 29) m.put(Manifest.permission.ACCESS_BACKGROUND_LOCATION, "Konum, her zaman (uygulama kendiliğinden başlayınca da harita ve yükseklik)");
         if (Build.VERSION.SDK_INT >= 33) m.put(Manifest.permission.POST_NOTIFICATIONS, "Bildirimler (arka planda okuma, süren sürüş)");
         if (ctx.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) {
             m.put("android.car.permission.CAR_SPEED", "Araç: hız, vites");
@@ -297,6 +298,8 @@ public class BleBridge {
         for (String p : miss) if (sp.getBoolean("asked:" + p, false) && !a.shouldShowRequestPermissionRationale(p)) { blocked = true; break; }
         android.content.SharedPreferences.Editor ed = sp.edit(); for (String p : miss) ed.putBoolean("asked:" + p, true); ed.apply();
         if (blocked) { permSettings(); return "settings"; }
+        // Android, arka plan konumunu diğerleriyle birlikte istemeye izin vermez: önce ötekiler, sonra tek başına (ikinci basışta)
+        if (Build.VERSION.SDK_INT >= 29 && miss.size() > 1) miss.remove(Manifest.permission.ACCESS_BACKGROUND_LOCATION);
         main.post(() -> { try { a.requestPermissions(miss.toArray(new String[0]), 18); } catch (Exception e) { permSettings(); } });
         return "ask";
     }

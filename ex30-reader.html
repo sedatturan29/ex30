@@ -5337,7 +5337,7 @@ function onGeo(p){
     if (c.accuracy<=60) for (const a of accs()){ const q=[+c.latitude.toFixed(3), +c.longitude.toFixed(3)]; if (!a.p0) a.p0=q; a.p1=q; }
     // Rota izi (yolculuk haritası): ~150 m'de bir nokta + o aralığın tüketimi (kWh/100 km). Yalnızca cihazda; Telegram'a
     // yalnızca kullanıcı Ayarlar'da açarsa görsel olarak gider. 600 noktayı geçince seyreltilir.
-    if (c.accuracy<=40 && !CHG.on) for (const a of accs()){ if (a.kind!=="auto") continue; const P=a.path||(a.path=[]), L=a._pl, e=(a.eOut||0)-(a.eIn||0);
+    if (c.accuracy<=60 && !CHG.on) for (const a of accs()){ if (a.kind!=="auto") continue; const P=a.path||(a.path=[]), L=a._pl, e=(a.eOut||0)-(a.eIn||0);
       const d = L ? hav(L,pt) : 1e9;
       if (d>=150){ let cons=null; if (L && d<5000) cons=Math.round((e-L.e)/(d/1000)*1000)/10;
         P.push([+c.latitude.toFixed(5), +c.longitude.toFixed(5), cons]); a._pl={lat:pt.lat, lon:pt.lon, e};
