@@ -5,7 +5,7 @@ EX30'da APK doğrudan kurulamıyor; EX30 Reader'daki gibi Play **iç test** kana
 | Bilgi | Değer |
 | --- | --- |
 | Paket adı | `com.ex30.track` (EX30 Reader'dan ayrı uygulama) |
-| Yüklenecek dosya | `EX30-Track-Play-orta-ekran.aab` (Actions → "EX30 Track derle" → `EX30-Track` çıktısı) |
+| Yüklenecek dosya | [EX30-Track-Play-orta-ekran.aab](https://github.com/sedatturan29/ex30/releases/download/track-latest/EX30-Track-Play-orta-ekran.aab) (her zaman son derleme) |
 | İmza | EX30 Reader ile aynı upload anahtarı (GitHub Secrets) |
 
 ## Adımlar

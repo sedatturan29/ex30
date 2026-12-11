@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -60,16 +60,54 @@ jobs:
 
       - name: Çıktıları adlandır
         run: |
-          cp app/build/outputs/apk/phone/debug/app-phone-debug.apk ../EX30-Track-telefon-debug.apk
-          cp app/build/outputs/apk/car/debug/app-car-debug.apk ../EX30-Track-orta-ekran-debug.apk
+          cp app/build/outputs/apk/phone/debug/app-phone-debug.apk ../EX30-Track.apk
+          cp app/build/outputs/apk/car/debug/app-car-debug.apk ../EX30-Track-orta-ekran.apk
           cp app/build/outputs/bundle/carRelease/app-car-release.aab ../EX30-Track-Play-orta-ekran.aab
 
       - uses: actions/upload-artifact@v4
         with:
           name: EX30-Track
           path: |
-            EX30-Track-telefon-debug.apk
-            EX30-Track-orta-ekran-debug.apk
+            EX30-Track.apk
+            EX30-Track-orta-ekran.apk
+            EX30-Track-Play-orta-ekran.aab
+
+      # EX30 Reader'ın "latest" sürümünü bozmamak için: Track sürümleri make_latest=false.
+      # Sabit bağlantılar için her derlemede "track-latest" sürümünün dosyaları yenilenir;
+      # ayrıca numaralı bir sürüm (track-v0.1.N) kalır.
+      - name: Numaralı Track sürümü
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: track-v0.1.${{ github.run_number }}
+          name: EX30 Track 0.1.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: false
+          prerelease: true
+          body: |
+            EX30 Track (Faz 1, yalnızca simülasyon). EX30 Reader'dan ayrı uygulama.
+            EX30-Track.apk: telefon (park hâlinde orta ekranda da açılır).
+            EX30-Track-orta-ekran.apk: orta ekran paketi (doğrudan kurulum EX30'da çalışmıyor; Play iç test kullanın).
+            EX30-Track-Play-orta-ekran.aab: Google Play iç test kanalına (Android Automotive OS) yüklenecek imzalı paket.
+            Her zaman son sürüm: https://github.com/${{ github.repository }}/releases/download/track-latest/EX30-Track.apk
+          files: |
+            EX30-Track.apk
+            EX30-Track-orta-ekran.apk
+            EX30-Track-Play-orta-ekran.aab
+
+      - name: Sabit "track-latest" sürümünü yenile
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: track-latest
+          name: EX30 Track (her zaman son derleme)
+          target_commitish: ${{ github.sha }}
+          make_latest: false
+          prerelease: true
+          overwrite_files: true
+          body: |
+            Son derleme: 0.1.${{ github.run_number }} (${{ github.sha }}). Numaralı sürümler: track-v0.1.N.
+          files: |
+            EX30-Track.apk
+            EX30-Track-orta-ekran.apk
             EX30-Track-Play-orta-ekran.aab
 
       - uses: actions/upload-artifact@v4
