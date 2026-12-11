@@ -76,15 +76,17 @@ fun RacingHud(
         val h = maxHeight.value
         when (HudLayouts.classify(w, h)) {
             HudLayoutClass.LANDSCAPE -> {
-                val u = minOf(w / 2f, h * 1.1f) / 100f
+                // Yatay telefonda yükseklik dar: ölçek yüksekliğe göre sınırlanır (h × 0.85), yoksa sol sütun taşar
+                // ve en alttaki öğe (mini sektör çubuğu) kırpılırdı. Mini sektörler delta çubuğunun hemen altında.
+                val u = minOf(w / 2f, h * 0.85f) / 100f
                 Row(Modifier.fillMaxSize().padding((u * 3).dp), horizontalArrangement = Arrangement.spacedBy((u * 4).dp)) {
-                    Column(Modifier.weight(1.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy((u * 2.5f).dp)) {
+                    Column(Modifier.weight(1.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy((u * 2f).dp)) {
                         StatusRow(state, u)
                         LapTimeBlock(state, u)
                         DeltaBlock(state, u)
                         DeltaBar(state.deltaFraction, state.deltaTone, state.deltaScaleSeconds, u)
-                        SectorRow(state.sectors, u)
                         MiniSectorStrip(state.miniSectors, u)
+                        SectorRow(state.sectors, u)
                     }
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy((u * 2.5f).dp)) {
                         TrackMap(map, state.sectorColorsOnMap, carPosition, Modifier.weight(1f).fillMaxWidth())
