@@ -5999,6 +5999,9 @@ async function tgFlush(){
           if (it.tries<5){ TG.err="CSV için kayıt bekleniyor"; break; }
           tgQ[0]={kind:"sum", text:`${it.caption||"Yolculuk"}: CSV oluşturulamadı, bu zaman aralığında kayıt bulunamadı (OBD kaydı kapalı ya da araç verisi yoktu).`}; continue; }
         r = await tgCall("sendDocument", {chat_id:TG.chat, caption:(it.caption||"")+` · ${f.text.split("\n").length-2} satır`}, f);
+        // İnternet yokken (UnknownHost, zaman aşımı: Telegram'dan hata kodu gelmez) deneme sayılmaz: internet gelince gönderilir.
+        // 10.12: orta ekranda internet yokken 3 deneme dolup CSV yerine "gönderilemedi" mesajı gitmişti. 2 gün geçerse vazgeçilir.
+        if (!(r && r.ok) && !(r && r.error_code) && Date.now()-(it.qT||(it.qT=Date.now())) < 2*864e5){ TG.err=(r&&r.description)||"internet yok, sonra gönderilecek"; break; }
         if (!(r && r.ok)){ it.fails=(it.fails||0)+1;
           if (it.fails>=3){ tgQ[0]={kind:"sum", text:`${it.caption||"Yolculuk"}: CSV gönderilemedi (${(r&&r.description)||"bilinmeyen hata"}). Kayıt cihazda duruyor; Kayıtlar bölümünden indirilebilir ve telefona eşitlenir.`}; TG.err=(r&&r.description)||"CSV gönderilemedi"; continue; } } }
       if (r && r.ok){ tgQ.shift(); TG.last=Date.now(); TG.err=null; store.set("tg", TG); }
