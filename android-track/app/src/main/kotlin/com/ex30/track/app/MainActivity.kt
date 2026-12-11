@@ -1,6 +1,12 @@
 package com.ex30.track.app
 
 import android.os.Bundle
+import android.Manifest.permission.*
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -43,6 +49,16 @@ import com.ex30.track.hud.DeltaScale
 import com.ex30.track.ui.hud.RacingHud
 
 class MainActivity : ComponentActivity() {
+    override fun onStart() {
+        super.onStart()
+        TrackSessionController.show()
+    }
+
+    override fun onStop() {
+        TrackSessionController.hide(isChangingConfigurations)
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -67,7 +83,7 @@ private fun App(vm: HudViewModel) {
             }
             BackHandler { vm.stop() }
             // Sistem çubukları ve araç göstergeleri kapatılmaz: yalnızca güvenli alan kullanılır.
-            RacingHud(current.state, vm.map, current.car, Modifier.safeDrawingPadding())
+            SessionHud(current, Modifier.safeDrawingPadding())
         } else {
             HomeScreen(vm)
         }
@@ -75,8 +91,32 @@ private fun App(vm: HudViewModel) {
 }
 
 @Composable
+fun SessionHud(frame: HudUi, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center) {
+        frame.details?.let { Text(it, color = Color.White, fontSize = 13.sp) }
+        if (frame.state == null) {
+            Text(frame.message, color = Color.Yellow, fontSize = 20.sp)
+            Text("${frame.speed} km/h", color = Color.White, fontSize = 36.sp)
+        } else {
+            RacingHud(frame.state, frame.map, frame.car)
+        }
+    }
+}
+
+@Composable
 private fun HomeScreen(vm: HudViewModel) {
     val s = vm.settings
+    val context = LocalContext.current
+    val imu = remember { hasImu(context) }
+    var error by remember { mutableStateOf<Int?>(null) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        error = when {
+            context.checkSelfPermission(ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED -> R.string.gps_permission
+            !TrackSessionController.startGps(context) -> R.string.gps_off
+            else -> null
+        }
+    }
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -84,6 +124,14 @@ private fun HomeScreen(vm: HudViewModel) {
         Text(stringResource(R.string.home_title), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
         Text(stringResource(R.string.home_subtitle), color = Color(0xFF8E8E93), fontSize = 16.sp)
 
+        Section(stringResource(R.string.gps_source)) {
+            Options(buildList {
+                add(Source.SIM to "SIM")
+                add(Source.GPS to "GPS")
+                if (imu) add(Source.GPS_IMU to "GPS + IMU")
+            }, s.source) { vm.settings = s.copy(source = it); error = null }
+            if (!imu) Text(stringResource(R.string.no_imu))
+        }
         Section(stringResource(R.string.home_reference)) {
             Options(
                 listOf(
@@ -107,19 +155,29 @@ private fun HomeScreen(vm: HudViewModel) {
             val off = stringResource(R.string.home_minis_off)
             Options(listOf(0 to off, 10 to "10", 20 to "20", 40 to "40"), s.miniSectors) { vm.settings = s.copy(miniSectors = it) }
         }
-        Section(stringResource(R.string.home_speed)) {
-            Options(listOf(1 to "1×", 2 to "2×", 4 to "4×"), s.speed) { vm.settings = s.copy(speed = it) }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.home_gps_dropout), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
-            Switch(checked = s.gpsDropout, onCheckedChange = { vm.settings = s.copy(gpsDropout = it) })
-        }
+        if (s.source != Source.SIM) {
+            Text(stringResource(R.string.gps_note), color = Color.Yellow)
+            Button(onClick = {
+                permission.launch(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION))
+            }, modifier = Modifier.fillMaxWidth().height(64.dp)) {
+                Text(stringResource(R.string.gps_start), fontSize = 20.sp)
+            }
+            error?.let { Text(stringResource(it), color = Color.Red) }
+        } else {
+            Section(stringResource(R.string.home_speed)) {
+                Options(listOf(1 to "1×", 2 to "2×", 4 to "4×"), s.speed) { vm.settings = s.copy(speed = it) }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.home_gps_dropout), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Switch(checked = s.gpsDropout, onCheckedChange = { vm.settings = s.copy(gpsDropout = it) })
+            }
 
-        Spacer(Modifier.height(8.dp))
-        Button(onClick = { vm.start() }, modifier = Modifier.fillMaxWidth().height(64.dp)) {
-            Text(stringResource(R.string.home_start_sim), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = { vm.start() }, modifier = Modifier.fillMaxWidth().height(64.dp)) {
+                Text(stringResource(R.string.home_start_sim), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Text(stringResource(R.string.home_sim_note), color = Color(0xFFFFD60A), fontSize = 14.sp)
         }
-        Text(stringResource(R.string.home_sim_note), color = Color(0xFFFFD60A), fontSize = 14.sp)
         Text(stringResource(R.string.home_exit_hint), color = Color(0xFF8E8E93), fontSize = 14.sp)
         Text(stringResource(R.string.home_phase2), color = Color(0xFF8E8E93), fontSize = 14.sp)
     }

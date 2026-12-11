@@ -44,7 +44,6 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import com.ex30.track.ui.hud.RacingHud
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -73,6 +72,8 @@ class HudSurfaceScreen(ctx: CarContext) : Screen(ctx) {
     init {
         runCatching { carContext.getCarService(AppManager::class.java).setSurfaceCallback(callback) }
         lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) { TrackSessionController.show(); invalidate() }
+            override fun onStop(owner: LifecycleOwner) { TrackSessionController.hide() }
             override fun onDestroy(owner: LifecycleOwner) { detach() }
         })
     }
@@ -148,7 +149,7 @@ private fun SurfaceContent(visibleArea: MutableStateFlow<Rect?>, full: Rect) {
     Box(Modifier.fillMaxSize().background(Color.Black).then(pad)) {
         val current = hud
         if (current != null) {
-            RacingHud(current.state, TrackSessionController.map, current.car)
+            SessionHud(current)
         } else {
             Column(
                 Modifier.fillMaxSize().padding(32.dp),

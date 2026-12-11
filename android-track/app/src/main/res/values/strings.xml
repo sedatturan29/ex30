@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">EX30 Track</string>
     <string name="home_title">EX30 Track</string>
-    <string name="home_subtitle">Racing HUD · Phase 1 (simulation only)</string>
+    <string name="home_subtitle">Racing HUD · GPS / SIM</string>
     <string name="home_start_sim">Start simulation</string>
     <string name="home_sim_note">Simulation data on a synthetic track. Not a real circuit, not real GPS data.</string>
     <string name="home_reference">Delta reference</string>
@@ -19,4 +19,14 @@
     <string name="ref_last">Last lap</string>
     <string name="ref_opt">Optimal</string>
     <string name="ref_sopt">Session optimal</string>
+    <string name="gps_source">Data source · This device</string>
+    <string name="no_imu">IMU requires linear acceleration and a gyroscope.</string>
+    <string name="gps_note">Closed courses only. The first moving fix defines the start. The first lap learns the circuit. Fastest updates requested. Observed peak is not a hardware limit. IMU is live only.</string>
+    <string name="gps_start">Start GPS</string>
+    <string name="gps_permission">Precise location permission required.</string>
+    <string name="gps_off">GPS or sensor unavailable. Enable location and retry.</string>
+    <string name="gps_stats">GPS %1$s Hz · Peak %2$s Hz · Satellites (used/visible) %3$s · ±%4$s m</string>
+    <string name="gps_wait">Waiting for GPS · accuracy ≤15 m</string>
+    <string name="gps_ready">GPS ready · Waiting for motion</string>
+    <string name="gps_learn">Learning circuit · Cross the start again</string>
 </resources>

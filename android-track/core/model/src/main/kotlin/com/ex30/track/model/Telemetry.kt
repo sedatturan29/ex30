@@ -1,7 +1,7 @@
 package com.ex30.track.model
 
 /** Verinin nereden geldiği. Simülasyon verisi her zaman SIMULATION olarak işaretlenir. */
-enum class DataSource { SIMULATION, DRAGY_PRO, PHONE_GPS, REMOTE_PHONE }
+enum class DataSource { SIMULATION, DRAGY_PRO, PHONE_GPS, REMOTE_PHONE, NMEA }
 
 enum class FixQuality { NONE, FIX_2D, FIX_3D, DGPS }
 

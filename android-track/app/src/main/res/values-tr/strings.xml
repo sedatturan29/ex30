@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">EX30 Track</string>
     <string name="home_title">EX30 Track</string>
-    <string name="home_subtitle">Racing HUD · Faz 1 (yalnızca simülasyon)</string>
+    <string name="home_subtitle">Racing HUD · GPS / SIM</string>
     <string name="home_start_sim">Simülasyonu başlat</string>
     <string name="home_sim_note">Sentetik pistte simülasyon verisi. Gerçek bir pist ya da gerçek GPS verisi değildir.</string>
     <string name="home_reference">Delta referansı</string>
@@ -19,4 +19,14 @@
     <string name="ref_last">Son tur</string>
     <string name="ref_opt">Optimal</string>
     <string name="ref_sopt">Seans optimal</string>
+    <string name="gps_source">Veri kaynağı · Bu cihaz</string>
+    <string name="no_imu">IMU için doğrusal ivme ve jiroskop gerekli.</string>
+    <string name="gps_note">Kapalı pistte kullanın. İlk hareketli konum başlangıç çizgisidir. İlk tur pisti öğrenir. En hızlı konum güncellemesi istenir. Gözlenen tepe, donanım sınırı değildir. IMU yalnızca canlı gösterilir.</string>
+    <string name="gps_start">GPS ile başlat</string>
+    <string name="gps_permission">Hassas konum izni gerekli.</string>
+    <string name="gps_off">GPS veya seçilen sensör kullanılamıyor. Konumu açıp tekrar deneyin.</string>
+    <string name="gps_stats">GPS %1$s Hz · Tepe %2$s Hz · Uydu (kullanılan/görünen) %3$s · ±%4$s m</string>
+    <string name="gps_wait">GPS bekleniyor · doğruluk ≤15 m</string>
+    <string name="gps_ready">GPS hazır · Hareket bekleniyor</string>
+    <string name="gps_learn">Pist öğreniliyor · Başlangıçtan tekrar geçin</string>
 </resources>

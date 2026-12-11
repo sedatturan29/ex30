@@ -1,5 +1,6 @@
 package com.ex30.track.app
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -39,6 +40,7 @@ enum class RefOption { PB, SB, LAST, OPT, SOPT;
 }
 
 data class SimSettings(
+    val source: Source = Source.SIM,
     val reference: RefOption = RefOption.SB,
     val scale: DeltaScale? = null, // null = otomatik
     val miniSectors: Int = 20,
@@ -46,10 +48,17 @@ data class SimSettings(
     val gpsDropout: Boolean = false,
 )
 
-data class HudUi(val state: HudState, val car: Pair<Float, Float>?)
+data class HudUi(
+    val state: HudState?,
+    val car: Pair<Float, Float>?,
+    val map: TrackMapModel?,
+    val details: String? = null,
+    val message: String = "",
+    val speed: String = "—",
+)
 
 /**
- * SİMÜLASYON oturumunu çalıştırır: sentetik pistte 25 Hz örnek üretir, zamanlama motorundan geçirir
+ * Cihaz GPS oturumunu veya 25 Hz simülasyonu çalıştırır
  * ve HUD durumunu yayınlar. Uygulama genelinde tektir: telefon/park ekranı (MainActivity) ve orta ekranın
  * sürüş yüzeyi (car paketi) aynı oturumu gösterir. Motor tek iş parçacığında çalışır (limitedParallelism(1)).
  * Rekorlar uygulama açık kaldığı sürece bellekte tutulur (kalıcı kayıt: Faz 4).
@@ -60,7 +69,7 @@ object TrackSessionController {
     private val records = RecordBook()
     private var job: Job? = null
 
-    val map: TrackMapModel by lazy { TrackMapModel.from(TrackGeometry(SimCircuit.layout)) }
+    private val map: TrackMapModel by lazy { TrackMapModel.from(TrackGeometry(SimCircuit.layout)) }
 
     var settings by mutableStateOf(SimSettings())
 
@@ -68,7 +77,28 @@ object TrackSessionController {
     /** null = pist modu kapalı. */
     val hud: StateFlow<HudUi?> = _hud
 
-    val running: Boolean get() = job?.isActive == true
+    private var device: DeviceFeed? = null
+    val running: Boolean get() = device != null || job?.isActive == true
+    private var screens = 0
+    fun show() { screens++ }
+    fun hide(changingConfiguration: Boolean = false) {
+        screens--
+        if (screens == 0 && device != null) {
+            if (!changingConfiguration) stop()
+            else android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                if (screens == 0 && device != null) stop()
+            }, 1500L)
+        }
+    }
+
+    fun startGps(context: Context): Boolean {
+        stop()
+        val feed = DeviceFeed(context.applicationContext, settings) { _hud.value = it }
+        device = feed
+        if (feed.start()) return true
+        stop()
+        return false
+    }
 
     fun start() {
         stop()
@@ -90,10 +120,11 @@ object TrackSessionController {
                 engine.onTick(simNow)
                 if (tick % s.speed == 0L) {
                     val snap = engine.snapshot(simNow)
-                    _hud.value = HudUi(
+                    val frame = HudUi(
                         presenter.present(snap, simNow, DataSource.SIMULATION, recording = false),
-                        snap.positionLocal?.let(map::normalize),
+                        snap.positionLocal?.let(map::normalize), map,
                     )
+                    synchronized(TrackSessionController) { if (isActive) _hud.value = frame }
                 }
                 simNow += dt
                 tick++
@@ -104,7 +135,9 @@ object TrackSessionController {
         }
     }
 
-    fun stop() {
+    @Synchronized fun stop() {
+        device?.close()
+        device = null
         job?.cancel()
         job = null
         _hud.value = null
@@ -115,7 +148,6 @@ object TrackSessionController {
 
 /** Ekran tarafı: oturum ekran dönse de sürer; Geri ile kapatılır. */
 class HudViewModel : ViewModel() {
-    val map: TrackMapModel get() = TrackSessionController.map
     var settings: SimSettings
         get() = TrackSessionController.settings
         set(v) { TrackSessionController.settings = v }

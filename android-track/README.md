@@ -1,11 +1,19 @@
 # EX30 Track — Real Life Racing HUD
 
 Gerçek pistte iRacing tarzı canlı tur süresi, delta, sektör ve tahmini tur gösteren native Android uygulaması.
-Hedef: Volvo EX30 dikey orta ekranı (Android Automotive OS) ve Android telefon. Veri kaynağı: Dragy Pro (Faz 2).
+Hedef: Volvo EX30 dikey orta ekranı (Android Automotive OS) ve Android telefon.
 
-> **Durum: Faz 1.** Uygulama yalnızca **simülasyon verisiyle** çalışır. Simülasyondaki pist sentetiktir
-> (koordinatları okyanus ortasında, 0°/0°), gerçek bir pist ya da gerçek GPS verisi değildir.
-> HUD'da sarı **SİMÜLASYON** rozeti her zaman görünür.
+## Kaynak seçimi ve cihaz GPS’i
+
+Ana uygulamada park hâlinde **GPS** veya varsa **GPS + IMU** seçin. Hassas konum izni yalnızca GPS oturumu başlatılırken istenir. Telefon kendi GNSS alıcısını, AAOS uygulaması araçta Android’in sunduğu GPS sağlayıcısını kullanır. Telefon → orta ekran aktarımı yoktur. Araç sağlayıcıyı kapatabilir veya uydu ayrıntılarını vermeyebilir. Seans uygulama veya sürüş yüzeyi görünürken çalışır. Konum gönderilmez, diske kaydedilmez. Geri ile seans biter.
+
+- Kapalı pistte, başlangıç çizgisinin olmasını istediğiniz düzlükte başlayın. En az 3 m/s hız ve en fazla 15 m yatay hata tahminiyle alınan ilk konum çizginin merkezidir. İlk tur rotayı öğrenir. Çizgiden 100 m uzaklaştıktan ve en az 20 saniye geçtikten sonra aynı yönde 40 m genişliğindeki çizgiyi geçince süre tutulur. Bir tam sektör ve seçilen mini sektörler kullanılır. Pist ve rekorlar yalnızca o GPS seansına aittir.
+- Android’den en hızlı güncellemeler istenir (0 ms, 0 m). Hz değeri, son 5 saniyedeki benzersiz konum zaman damgalarının ortalama frekansıdır. En az 1 saniyelik veri gerekir. Tepe, seans boyunca bu ortalamanın en yüksek değeridir. Donanımın kesin üst sınırı Android üzerinden belirlenemez. 1 Hz ve 100 km/sa hızda ardışık konumlar yaklaşık 28 m aralıklıdır. İnterpolasyon hassas zamanlama garantisi vermez.
+- Uydu sayısı hesapta kullanılan / GNSS durumunda görünen biçimindedir. ± metre, bildirilen yatay doğruluktur. Hz, doğruluk filtresi öncesi ölçülür. 2,5 saniyeden uzun kullanılabilir konum kesintisi öğrenmeyi sonraki örnekte yeniden başlatır veya ölçülen turu geçersiz kılar. Eksik veriler çizgiyle gösterilir.
+- GPS + IMU, Android doğrusal ivme ve jiroskop vektörlerinin büyüklüklerini m/s² ve rad/s olarak gösterir. Araç eksenlerine dönüşüm veya sensör füzyonu yapılmaz. IMU zamanlama kaynağını değiştirmez.
+- Harici kaynak hazırlığı olarak NMEA 0183 RMC cümleleri için sağlama toplamı denetimli ayrıştırıcı vardır. Henüz USB/BLE taşıması, harici IMU çözümleyicisi veya Dragy Pro bağlantısı yoktur. RMC zaman damgası monotonik alım saatidir. RMC tek başına doğruluk, uydu sayısı ve 3B çözüm sağlamaz.
+
+**SIM** seçeneği sentetik pistte (0°/0°) çalışır ve sarı **SİMÜLASYON** rozetini gösterir.
 
 ## Bu klasör neden ayrı?
 
@@ -25,7 +33,7 @@ Depodaki mevcut **EX30 Reader** (web paneli + `android-app/`) olduğu gibi kalı
 | `core:sim` | Kotlin/JVM | **Simülasyon**: sentetik pist + 25 Hz sanal sürücü |
 | `core:hud` | Kotlin/JVM | HUD biçimleri, delta çubuğu ölçeği, renkler, ekran sınıfı, harita modeli |
 | `ui:hud` | Android lib (Compose) | `RacingHud` bileşeni (dikey EX30, telefon dikey, yatay) |
-| `app` | Android app | Ana ekran (simülasyon ayarları) + pist modu HUD'u, TR/EN |
+| `app` | Android app | Ana ekran (GPS / IMU / simülasyon ayarları) + pist modu HUD'u, TR/EN |
 
 Çekirdek modüller Android'e bağlı değildir: telefon, AAOS ve ileride telefon→araç aktarımı aynı motoru kullanır.
 

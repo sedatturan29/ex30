@@ -5,5 +5,5 @@
     <string name="car_start_sim">SIM başlat</string>
     <string name="car_stop">Durdur</string>
     <string name="car_track_mode_off">Pist modu kapalı</string>
-    <string name="car_track_mode_off_hint">Yarış HUD\'u yalnızca pist seansında görünür. Faz 1: yalnızca simülasyon.</string>
+    <string name="car_track_mode_off_hint">Yarış HUD\'u yalnızca pist seansında görünür. GPS için ana uygulamayı açın.</string>
 </resources>
