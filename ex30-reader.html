@@ -77,17 +77,22 @@
   .dv-band .bv b{font-weight:700;font-size:min(6.4vmin,6.2cqw,68px);line-height:.95;white-space:nowrap;font-variant-numeric:tabular-nums}
   .dv-band .bv.main b{font-size:min(8.8vmin,8.4cqw,96px);transition:color .6s ease}
   .dv-band .bv b.up{color:var(--dv-warn)} .dv-band .bv b.dn{color:var(--dv-regen)}
-  /* Ekonomi LED'i: anlık tüketim yolculuk ortalamasının altındaysa yeşil, üstündeyse kırmızı; fark büyüdükçe ortadan kenarlara yumuşakça açılır */
-  .dv-eco{grid-column:1/-1;display:flex;align-items:center;gap:min(2vmin,16px);margin-top:min(.6vmin,6px)}
-  .dv-led{flex:1;position:relative;height:min(1.8vmin,16px);border-radius:999px;background:rgba(8,11,14,.82);overflow:visible}
-  .dv-led::before{content:"";position:absolute;inset:0;border-radius:inherit;background:repeating-linear-gradient(90deg,rgba(32,42,49,.85) 0 6px,rgba(8,11,14,.85) 6px 8px)}
-  .dv-led .g{position:absolute;top:0;bottom:0;left:50%;width:0;border-radius:999px;--c:#59D68A;
-    background:repeating-linear-gradient(90deg,var(--c) 0 6px,transparent 6px 8px);box-shadow:0 0 14px 1px var(--c),0 0 4px var(--c);
-    transition:left 1.15s cubic-bezier(.22,1,.36,1),width 1.15s cubic-bezier(.22,1,.36,1),--c 1.25s ease,opacity .85s ease}
-  .dv-led .mid{position:absolute;left:50%;top:-5px;bottom:-5px;width:2px;margin-left:-1px;background:var(--dv-fg);opacity:.45}
-  .dv-led.off .g{opacity:0;left:50% !important;width:0 !important}
-  .dv-eco .t{flex:none;font-size:min(2.2vmin,17px);color:var(--dv-mut);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
-  .dv-eco .t b{font-weight:700;color:var(--dv-fg);font-size:1.25em;transition:color 1.2s ease}
+  /* Son 10 saniye ile yolculuk ortalaması arasındaki fark. */
+  .dv-eco{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:clamp(9px,2vmin,20px);padding-block:3px;color:var(--dv-mut);font-size:clamp(12px,2vmin,18px);line-height:1.1;--eco:#6ed9ac;--rail:#41505b}
+  .dv-eco[data-state=high]{--eco:#ffac69}
+  .dv-eco[data-state=regen]{--eco:#72d5ff}
+  .dv-eco[data-state=idle],.dv-eco[data-state=even]{--eco:var(--dv-fg)}
+  .dv-eco .t{display:flex;align-items:baseline;gap:.4em;white-space:nowrap}
+  .dv-eco b{font-weight:600;color:var(--dv-fg);font-size:1.38em;min-width:3.4ch;text-align:right}
+  #dvEcoT{justify-content:end;min-width:7.2em}
+  #dvEcoT b{color:var(--eco)}
+  .dv-led{height:clamp(7px,1.12vmin,12px);position:relative;background:var(--rail);border-radius:99px}
+  .dv-led .g{position:absolute;height:100%;left:50%;width:0;background:var(--eco);border-radius:99px;transition:left .32s ease-out,width .32s ease-out,background-color .24s}
+  .dv-led .mid{position:absolute;left:50%;bottom:calc(100% + 2px);transform:translateX(-50%);width:0;height:0;border:4px solid transparent;border-top:5px solid var(--dv-fg);border-bottom:0}
+  .dv-led .pin{position:absolute;left:50%;top:50%;width:1em;height:1em;border-radius:50%;transform:translate(-50%,-50%);background:var(--eco);box-shadow:0 1px 3px #0003;z-index:3;transition:left .32s ease-out}
+  .dv-led.off .pin,.dv-led.off .g{visibility:hidden}
+  @media(max-width:460px){.dv-eco{gap:8px}.dv-eco .t{gap:.25em}#dvEcoT{min-width:6.5em}.dv-eco b{font-size:1.22em}}
+  @media(prefers-reduced-motion:reduce){.dv-led .pin{transition:none}}
   /* Sıcaklık kutuları: alt hücrelerle aynı 1 px çizgili 2 satır (üstte 4 ana sıcaklık, altta 3 sıcaklık + 2 ısınma/soğuma göstergesi) */
   .dv-temps{grid-column:1/-1;background:transparent;display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:0;padding:0;container-type:inline-size}
   .dv-temps > :nth-child(-n+4){grid-column:span 6}
@@ -475,7 +480,31 @@
   /* Arka plan görseli üzerinde sayı ve etiket okunabilirliği */
   .dv-kw b,.dv-hs b,.dv-c .v,.dv-temps .tt b,.dv-band .bv b,.dv-pv b,.pv-hv b,.pm .v,.pd b,.tile .v,.al-c .v,.jr-sum b,.jr-row .c,.jr-now .c{text-shadow:0 1px 8px rgba(0,0,0,.78)}
   .dv-c .l,.dv-temps span,.dv-band span,.pm .l,.tile .k,.al-c .l{text-shadow:0 1px 4px rgba(0,0,0,.65)}
+
+  :root[data-theme="light"]{color-scheme:light;--bg:#eef2f4;--card:rgba(255,255,255,.93);--line:#ccd6dd;--fg:#132733;--mut:#496170;--muted:var(--mut);--acc:#095778;--ok:#106750;--warn:#995100;--bad:#b12731;--hot:#b12731;--draw:#855000;--regen:#006b87;background:var(--bg)}
+  html[data-theme=light] body *{text-shadow:none!important}
+  [data-theme=light] :is(input,select,textarea,.log,dialog,.ask,.seg,.jr-seg,.rp,.banner,header,.pill,.al-c,.cs-st,.chk .ic,.chk.bad .d,.dv-leds,#aaosList){background-color:#fff!important;color:var(--fg)!important;border-color:var(--line)}
+  [data-theme=light] button:not(.sec):not(nav button):not(.seg button):not(.jr-seg button),[data-theme=light] :is(.seg,.jr-seg) button.act,[data-theme=light] #btnSet.act{background:#193d51;color:white}
+  [data-theme=light] button.sec{background:#e3ebef;color:#183746;box-shadow:inset 0 0 0 1px #c5d3db}
+  [data-theme=light] button.stop{background:#ae2a34!important;color:white}
+  [data-theme=light] :is(tr.cs-u,tr.cs-open,tr.chg) td{background:#edf3f6;color:var(--fg)}
+
+  [data-theme=light] body::before{background-image:linear-gradient(#f3f7f9e8,#e5eef2df),var(--bg-img)}
+  [data-theme=light] .brand-logo{filter:brightness(.18)}
+  [data-theme=light] :is(#tab-drive,#tab-perf,#tab-trip,#tab-live,#tab-charge){--dv-bg:#ffffffd9;--dv-line:#c6d3dc;--dv-fg:var(--fg);--dv-mut:var(--mut);--dv-draw:#915600;--dv-regen:#006a89;--dv-warn:var(--warn);--dv-hot:var(--bad);--dv-ok:var(--ok)}
+  [data-theme=light] :is(.dv-hero,.dv-band,.dv-ped,.dv-c,.pv>div:not(.pv-bottom),.pv-car,.pv-side,.dv-temps .tt){background:var(--dv-bg)}
+  [data-theme=light] :is(.dv-rib,.pv-rib,.pm .pmb){background:#ccd7dc}
+  [data-theme=light] body.aaos header{background:transparent!important}
+  [data-theme=light] body.aaos :is(#tabs,header .bar .leds){background:#fff}
+  [data-theme=light] .dv-eco{--rail:#cfdae0}
+  [data-theme=light] .dv-eco[data-state=low]{--eco:#017358}
+  [data-theme=light] .dv-eco[data-state=regen]{--eco:#006888}
+  [data-theme=light] .dv-eco[data-state=high]{--eco:#ae4e09}
+  [data-theme=light] nav button.act{box-shadow:inset 0 -3px 0 #086582}
 </style>
+<script>
+try{ document.documentElement.dataset.theme=localStorage.getItem("ex30.theme")==="light"?"light":"dark"; }catch{}
+</script>
 </head>
 <body>
 <header>
@@ -631,8 +660,8 @@
       <div class="tile"><div class="k">Süre</div><div class="v" id="c_dur">–</div></div>
       <div class="tile"><div class="k">Doluya kalan (BMS)</div><div class="v" id="c_full">–<small>kWh</small></div></div>
       <div class="tile"><div class="k">Doluya kalan süre</div><div class="v" id="c_fullT">–</div></div>
-      <div class="tile"><div class="k">BMS şarj sınırı</div><div class="v" id="c_pchg">–<small>kW</small></div><div class="r" id="c_pchgR"></div></div>
-      <div class="tile"><div class="k">BMS deşarj sınırı</div><div class="v" id="c_pdis">–<small>kW</small></div></div>
+      <div class="tile"><div class="k">489C · deneysel</div><div class="v" id="c_pchg">–<small>kW</small></div><div class="r" id="c_pchgR"></div></div>
+      <div class="tile"><div class="k">489E · deneysel</div><div class="v" id="c_pdis">–<small>kW</small></div></div>
     </div>
     <div class="grid" id="chgCarGrid" style="margin-top:12px"></div>
     <div class="card" id="modCard">
@@ -1338,7 +1367,6 @@ function onSample(s){
     const ss = active[type]; if (!ss) continue;
     const last = ss.samples[ss.samples.length-1];
     const rec = {t:s.t, soc:r2(s.soc), avg:r2(s.avg), max:r2(s.max), cool:s.cool, P:r2(s.P)}; if (s.out!=null) rec.out=r2(s.out);
-    if (type==="trip" && geo.last) rec.lat=+geo.last.lat.toFixed(5), rec.lon=+geo.last.lon.toFixed(5);
     const lp = ss.lastPt || (last ? {t:last.t, P:last.P} : null);   // enerji her ölçümde toplanır
     if (lp && s.P!=null && lp.P!=null){
       const dt = Math.min((s.t-lp.t)/3600e3, Math.max(3*pollInterval(), 15000)/3600e3);
@@ -1367,6 +1395,11 @@ const r2 = v => v==null||!isFinite(v) ? null : Math.round(v*100)/100;
 //  yürütür (daha çok ünite) ve değerleri buraya da gönderir; sekmeler çalışmaya devam eder.
 // =====================================================================
 let panelWin = null, lastPanelFeed = 0;
+window.ex30Theme = mode=>{
+  document.documentElement.dataset.theme=mode;
+  document.querySelector('meta[name="theme-color"]').content=mode==="light"?"#eef2f4":"#0E1215";
+};
+window.ex30Theme(document.documentElement.dataset.theme||"dark");
 async function restoreBms(){ if (!chW) return; for (const c of ["ATCP1D","ATSHD01635","ATCRA1EC6AE80","ATFCSH1DD01635"]) await send(c); }
 window.EX30_HOST = {
   register(w){ panelWin = w; setTimeout(()=>{ try{ while (evPre.length) panelWin.ex30Ev(evPre.shift(),"uygulama"); }catch{} }, 0); stopPolling(); try{ applyReadMode(); }catch{} },
@@ -1452,7 +1485,6 @@ function chargeTg(ss, manual){
     m.socA!=null&&m.socB!=null ? `Şarj %${f1(m.socA,1)} → %${f1(m.socB,1)} (+${f1(m.dSoc,1)} puan)` : null,
     kWh!=null ? `Bataryaya giren ${f1(kWh,1)} kWh`+(avgP?` · ortalama ${f1(avgP,0)} kW`:"")+(m.peakIn?` · en yüksek ${f1(m.peakIn,0)} kW`:"") : null,
     m.tA!=null ? `Batarya ${f1(m.tA,1)} → ${f1(m.tB,1)} °C (en yüksek ${f1(m.tMax,1)})` : null,
-    ss.meta.station ? `İstasyon: ${ss.meta.station}` : null,
     ss.meta.cost!=null ? `Tutar ${f1(ss.meta.cost,2)} TL` : null,
     gaps.length ? `⚠ ${gaps.map(g=>Math.round((g.to-g.from)/60000)+" dk").join(", ")} kayıt yok (orta ekran uyudu); bu arada %${gaps.map(g=>f1(g.dSoc,1)).join("/")} — enerji yüzde farkından tahmin` : null,
     (()=>{ const k=chgKarne().get(ss.id); return k!=null ? `Şarj hızı karnesi %${k} (aynı şarj seviyesindeki en iyi şarjına göre)` : null; })(),
@@ -1477,8 +1509,8 @@ function summarize(ss){
 function deleteSession(id){ sessions = sessions.filter(s=>s.id!==id); saveSessions(true); renderAll(); }
 async function copyText(t, what){ try{ await navigator.clipboard.writeText(t); log(what+" panoya kopyalandı"); }catch{ log("Kopyalanamadı"); } }
 function sessionCsv(ss){
-  const cols=["t","soc","avg","max","cool","P","out","lat","lon"];
-  return ["zaman,soc_yuzde,ort_C,maks_C,sogutma_C,guc_kW,dis_C,enlem,boylam"].concat(
+  const cols=["t","soc","avg","max","cool","P","out"];
+  return ["zaman,soc_yuzde,ort_C,maks_C,sogutma_C,guc_kW,dis_C"].concat(
     // yerel saat (sürüş CSV'leriyle aynı); önceden UTC (…Z) yazılıyordu ve 3 saat kaymış görünüyordu
     ss.samples.map(x=>cols.map(c=>c==="t"?new Date(x.t).toLocaleString("sv-SE").replace(" ","T")+"."+String(new Date(x.t).getMilliseconds()).padStart(3,"0"):(x[c]??"")).join(","))).join("\n");
 }
@@ -1891,8 +1923,8 @@ const CS_RAW = [
  [12,"BECM","? Total odometer","Kilometre sayacı","km",17844,"h",null,"odo"],
  [13,"BECM","HV Battery SoH","Batarya sağlığı (SoH, ABRP'nin okuduğu)","%",100,"h",null,"soh"],
  [14,"BECM","Cell Min State Of Charge","En düşük hücre şarjı","%",85.3,"h","soc","csocMin"],
- [15,"BECM","Charging power limit","Şarj güç sınırı","kW",19.1,"h",null,"pchg"],
- [16,"BECM","Discharging power limit","Deşarj güç sınırı","kW",0,"s",null,"pdis"],
+ [15,"BECM","489C experimental","489C deneysel","kW",19.1,"h",null,"pchg"],
+ [16,"BECM","489E experimental","489E deneysel","kW",0,"s",null,"pdis"],
  [17,"ABS","Brake disc temperature: front left","Fren diski sıcaklığı sol ön","°C",16.4,"h",null,"d_fl"],
  [18,"BECM","HV Battery Max Cell Voltage","En yüksek hücre gerilimi","V",4.171,"h","cmax","cmax"],
  [19,"BECM","Cell voltage delta","Hücre gerilim farkı","mV",9,"h",null,"cdelta"],
@@ -2296,7 +2328,8 @@ function renderHealth(){
   // okuma durumu
   let H=null; try{ H = panelWin && panelWin.ex30Health ? panelWin.ex30Health() : null; }catch{}
   const age = ms => ms==null ? ["cevap yok","no"] : ms<3000 ? ["canlı","ok"] : ms<60000 ? [Math.round(ms/1000)+" sn önce","old"] : [Math.round(ms/60000)+" dk önce","old"];
-  let q = `<span>Okuma hızı</span><b>${H && H.running && H.hz ? fmt(H.hz,1)+" tur/sn" : chW ? "başlıyor" : "bağlı değil"}</b>`;
+  let q = `<span>Ekran örnekleri</span><b>${H && H.running && H.hz ? fmt(H.hz,1)+" örnek/sn" : chW ? "başlıyor" : "bağlı değil"}</b>`;
+  if (H?.running && H.reqHz!=null) q+=`<span>OBD · son 10 sn</span><b>${fmt(H.reqHz,1)} istek/sn · ${fmt(H.didHz,1)} değer/sn</b>`;
   if (H){ for (const [n,ms] of H.units){ const [t,c]=age(ms); q += `<span>${n}</span><b class="${c}">${t}</b>`; }
     const mu=Object.entries(H.multi||{}); if (mu.length) q += `<span>Çoklu okuma</span><b>${mu.map(([k,v])=>k+" "+v).join(", ")}</b>`;
     if (H.car) q += `<span>Aracın kendi verileri</span><b class="ok">${H.car} değer</b>`; }
@@ -2349,9 +2382,6 @@ function renderNom(ss){
     const kw = last.P!=null ? -last.P : null, nk = nomKw(last.soc ?? soc);
     if (kw!=null && nk){ const d=nk-kw, f=kw/nk;
       R("Şu an", `<span class="big ${f<0.95?"short":"good"}">${d>2 ? "−"+fmt(d,0)+" kW" : "nominalde"}</span><i>${fmt(kw,0)} / ${fmt(nk,0)} kW, %${fmt(f*100,0)}</i>`); }
-    try{ const sn=panelWin && panelWin.ex30Snap ? panelWin.ex30Snap() : null, pchg=sn?.x?.pchg;
-      if (pchg!=null && pchg>1 && kw!=null && kw>1){ const batLim = kw >= pchg*0.92;
-        R("BMS sınırı", `${fmt(pchg,0)} kW<i>${batLim ? "batarya gücü sınırlıyor" : pchg-kw>3 ? "istasyon sınırlıyor" : "sınıra yakın"}</i>`, batLim?"short":"good"); } }catch{}
     const lost = chargeLoss(ss); if (lost!=null) R("Kaybedilen süre", `${fmtMin(lost)}<i>bu şarjda, nominal eğriye göre</i>`);
     try{ const cc = panelWin && panelWin.ex30CarCharge ? panelWin.ex30CarCharge() : null;
       if (cc && (cc.tRem!=null || cc.lim!=null)) R("Aracın tahmini", `${cc.tRem!=null ? fmtMin(cc.tRem)+" kaldı" : "–"}<i>${cc.lim!=null ? "hedef %"+fmt(cc.lim,0) : ""}</i>`); }catch{}
@@ -2452,8 +2482,8 @@ function renderBat(){
     batTile("Gerilim", sn?.volt!=null?f1(sn.volt,1):null, "V", X.csum!=null?"hücre toplamı "+f1(X.csum,1)+" V":""),
     batTile("Akım", sn?.cur!=null?f1(sn.cur,1):null, "A"),
     batTile("Güç", sn?.kwAny!=null?f1(sn.kwAny,1):null, "kW"),
-    batTile("Deşarj sınırı", X.pdis!=null?f1(X.pdis,0):null, "kW", "çekişte izin verilen en yüksek"),
-    batTile("Şarj / rejen sınırı", X.pchg!=null?f1(X.pchg,0):null, "kW", "şarj ve rejende izin verilen en yüksek"),
+    batTile("489E · deneysel", X.pdis!=null?f1(X.pdis,0):null, "kW", "deşarj kanalı, anlamı doğrulanmadı"),
+    batTile("489C · deneysel", X.pchg!=null?f1(X.pchg,0):null, "kW", "şarj kanalı, anlamı doğrulanmadı"),
     batTile("Ortalama sıcaklık", sn?.avg!=null?f1(sn.avg,1):null, "°C", "", heat(sn?.avg,10,35,45)),
     batTile("En sıcak / en soğuk", sn?.max!=null?f1(sn.max,1)+" / "+f1(sn.tmin,1):null, "°C", X.maxNo!=null?"en sıcak sensör "+X.maxNo:""),
     batTile("Soğutma suyu girişi", sn?.cin!=null?f1(sn.cin,1):null, "°C"),
@@ -2495,12 +2525,6 @@ function renderCharge(){
   { const g=$("chgCarGrid"); if (g) g.innerHTML = carChargeTiles(sn) + chgEtaTiles(sn?.soc ?? last.soc, pin, sn?.kwhCap ?? cfg.capNew); }
   setV("c_pchg", X.pchg, "kW", 1);
   setV("c_pdis", X.pdis, "kW", 1);
-  { const r=$("c_pchgR");
-    if (r){ if (X.pchg!=null && X.pchg>1 && pin!=null && pin>1){
-      if (pin >= X.pchg*0.92){ r.textContent="Batarya sınırlıyor"; r.style.color="var(--warn)"; }
-      else if (X.pchg-pin > 3){ r.textContent="İstasyon sınırlıyor"; r.style.color="var(--ok)"; }
-      else { r.textContent=""; r.style.color=""; }
-    } else { r.textContent=""; r.style.color=""; } } }
   { const m=sn?.mods, el=$("modMap");
     if (m && m.length){ const lo=Math.min(...m), hi=Math.max(...m);
       el.innerHTML = m.map(v=>`<div class="${v===lo?"lo":v===hi?"hi":""}" style="background:${heat(v,15,35,45)}">${f1(v,0)}°</div>`).join("");
@@ -2912,27 +2936,16 @@ function rtTiles(g, W, H){ const out=[], n=2**g.z;
     if (ty<0||ty>=n) continue; const x=((tx%n)+n)%n;
     out.push({url:`https://${"abcd"[(x+ty)%4]}.basemaps.cartocdn.com/dark_all/${g.z}/${x}/${ty}.png`, x:tx*256-g.ox, y:ty*256-g.oy}); } return out; }
 function routeSvg(h, W=640, H=360){ const P=h.rota_iz; if (!Array.isArray(P) || P.length<3) return "";
+  const online=store.get("routeTiles",false)===true;
   const g=rtGeom(P,W,H,24); let seg="";
   for (let i=1;i<P.length;i++) seg+=`<line x1="${g.X(P[i-1]).toFixed(1)}" y1="${g.Y(P[i-1]).toFixed(1)}" x2="${g.X(P[i]).toFixed(1)}" y2="${g.Y(P[i]).toFixed(1)}" stroke="${rtColor(P[i][2])}" stroke-width="5" stroke-linecap="round"/>`;
   const a=P[0], b=P.at(-1);
   return `<div class="jr-map"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;border-radius:10px;background:#1b2027">
-    ${rtTiles(g,W,H).map(t=>`<image href="${t.url}" x="${t.x}" y="${t.y}" width="256" height="256" opacity=".9" onerror="this.remove()"/>`).join("")}
+    ${online?rtTiles(g,W,H).map(t=>`<image href="${t.url}" x="${t.x}" y="${t.y}" width="256" height="256" opacity=".9" onerror="this.remove()"/>`).join(""):""}
     <g stroke="#0b0f13" stroke-width="9" stroke-linecap="round" opacity=".55">${P.slice(1).map((p,i)=>`<line x1="${g.X(P[i]).toFixed(1)}" y1="${g.Y(P[i]).toFixed(1)}" x2="${g.X(p).toFixed(1)}" y2="${g.Y(p).toFixed(1)}"/>`).join("")}</g>${seg}
     <circle cx="${g.X(a)}" cy="${g.Y(a)}" r="7" fill="#fff" stroke="#0b0f13" stroke-width="3"/><circle cx="${g.X(b)}" cy="${g.Y(b)}" r="7" fill="#0b0f13" stroke="#fff" stroke-width="3"/>
-    <text x="${W-6}" y="${H-6}" text-anchor="end" font-size="10" fill="#aab3bd">© OpenStreetMap katkıcıları © CARTO</text></svg>
+    ${online?`<text x="${W-6}" y="${H-6}" text-anchor="end" font-size="10" fill="#c9d2da">© OpenStreetMap katkıcıları © CARTO</text>`:""}</svg>
     <div class="rt-leg">${RT_COL.map(r=>`<span><i style="background:${r[2]}"></i>${r[3]}</span>`).join("")}<span class="note" style="margin:0">kWh/100 km · ○ başlangıç ● bitiş</span></div></div>`; }
-// Telegram için PNG (aynı çizim, karolar dahil). Karo yüklenemezse karosuz çizer.
-window.ex30RoutePng = async (h, title) => { const P=h&&h.rota_iz; if (!Array.isArray(P) || P.length<3) return null;
-  const W=800, H=520, top=56, MH=H-top-34, g=rtGeom(P,W,MH,28), cv=document.createElement("canvas"); cv.width=W; cv.height=H; const c=cv.getContext("2d");
-  c.fillStyle="#12161c"; c.fillRect(0,0,W,H); c.save(); c.translate(0,top); c.beginPath(); c.rect(0,0,W,MH); c.clip(); c.fillStyle="#1b2027"; c.fillRect(0,0,W,MH);
-  await Promise.all(rtTiles(g,W,MH).map(t=>new Promise(res=>{ const im=new Image(); im.crossOrigin="anonymous"; im.onload=()=>{ try{ c.globalAlpha=.9; c.drawImage(im,t.x,t.y); c.globalAlpha=1; }catch{} res(); }; im.onerror=()=>res(); setTimeout(res,8000); im.src=t.url; })));
-  c.lineCap="round"; c.strokeStyle="rgba(11,15,19,.55)"; c.lineWidth=11; c.beginPath(); P.forEach((p,i)=>i?c.lineTo(g.X(p),g.Y(p)):c.moveTo(g.X(p),g.Y(p))); c.stroke();
-  c.lineWidth=6; for (let i=1;i<P.length;i++){ c.strokeStyle=rtColor(P[i][2]); c.beginPath(); c.moveTo(g.X(P[i-1]),g.Y(P[i-1])); c.lineTo(g.X(P[i]),g.Y(P[i])); c.stroke(); }
-  for (const [p,f,s] of [[P[0],"#fff","#0b0f13"],[P.at(-1),"#0b0f13","#fff"]]){ c.beginPath(); c.arc(g.X(p),g.Y(p),8,0,7); c.fillStyle=f; c.fill(); c.lineWidth=3; c.strokeStyle=s; c.stroke(); }
-  c.restore(); c.fillStyle="#E8ECEF"; c.font="bold 22px system-ui,sans-serif"; c.fillText(title||"Yolculuk", 16, 36);
-  let x=16; c.font="14px system-ui,sans-serif"; for (const r of RT_COL){ c.fillStyle=r[2]; c.fillRect(x,H-24,14,14); c.fillStyle="#cfd6dc"; c.fillText(r[3],x+18,H-12); x+=c.measureText(r[3]).width+34; }
-  c.fillStyle="#8E999F"; c.font="12px system-ui,sans-serif"; c.fillText("kWh/100 km · © OpenStreetMap katkıcıları © CARTO", x+4, H-12);
-  try{ return cv.toDataURL("image/png").split(",")[1]; }catch{ return null; } };   // karolar CORS izni vermezse tuval kirlenir → null
 // ---- Yükseklik profili (EX30 yandan görünüm, burnu bitişe/sağa bakar): sürüklenebilir araç (km, yükseklik, eğim, o noktadaki tüketim) ----
 const PROF = {};
 function jrProfile(h){ const p=h.irtifa_profil; if (!Array.isArray(p) || p.length<3) return "";
@@ -3494,13 +3507,12 @@ function pvPedals(s){ paintPedalRow("pvBrkPct", "pvGasPct", "pvPedRib", s); }
 function pfMeters(s){
   const m=(lab,v,u,frac,peakFrac,sub,cls="")=>`<div class="pm"><div class="v ${cls}">${v}<small>${u}</small></div><div class="pmb"><i style="width:${frac==null?0:Math.max(0,Math.min(100,frac*100))}%"></i>${peakFrac!=null?`<b style="left:${Math.max(0,Math.min(99.5,peakFrac*100))}%"></b>`:""}</div><div class="l"><span>${lab}</span><span>${sub||""}</span></div></div>`;
   const bt=s?.avg ?? s?.batT, mt=s?.motor, X=s?.x||{};
-  const mi=[X.mt1,X.mt2,X.mt3].filter(x=>x!=null && isFinite(x));
-  const mHot=Math.max(mt??-99, ...mi), mSub=mi.length ? "iç "+mi.map(x=>f1(x,0)).join("/")+"°" : (s?.cout!=null?"devre "+f1(s.cout,0)+"°":"");
+  const mHot=mt, mSub=s?.cout!=null?"devre "+f1(s.cout,0)+"°":"";
   $("pfMeters").innerHTML =
     m("Devir", s?.rpm==null?"–":Math.round(s.rpm).toLocaleString("tr-TR"), "", s?.rpm!=null?Math.abs(s.rpm)/16000:null, pf.rpm!=null?pf.rpm/16000:null, "maks "+(pf.rpm!=null?Math.round(pf.rpm).toLocaleString("tr-TR"):"–"))+
     m("Tork", f1(s?.tq,0), "Nm", s?.tq!=null?Math.abs(s.tq)/343:null, pf.tq!=null?pf.tq/343:null, s?.tqRaw===0&&s?.tq<0?"rejen":"maks "+f1(pf.tq,0))+
     m("Batarya", bt==null?"–":f1(bt,1), "°C", bt!=null?(bt+10)/60:null, null, s?.tmin!=null&&s?.max!=null?f1(s.tmin,0)+"–"+f1(s.max,0)+"°":"", bt==null?"":bt<10?"cold":bt>45?"hot":bt>38?"warn":"")+
-    m("Motor", mt==null?"–":f1(mt,0), "°C", mt!=null?mt/120:null, null, mSub, mt==null&&!mi.length?"":mHot>110?"hot":mHot>90?"warn":"");
+    m("Motor", mt==null?"–":f1(mt,0), "°C", mt!=null?mt/120:null, null, mSub, mt==null?"":mHot>110?"hot":mHot>90?"warn":"");
 }
 // EX30 kuş bakışı (ön yukarıda, soldan direksiyonlu); koyu arayüz için gri ve koyulaştırılmış
 const EX30_TOP = "data:image/webp;base64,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";
@@ -3544,9 +3556,6 @@ function pfCar(s){
     <rect x="${C-50}" y="334" width="100" height="54" rx="10" fill="${mc}" fill-opacity=".15"/>
     <text x="${C}" y="352" fill="#8E999F" font-size="13" font-weight="500" text-anchor="middle">motor</text>
     <text x="${C}" y="380" fill="#ECEFEC" font-size="28" font-weight="700" text-anchor="middle">${f1(mt,0)}°</text>`;
-  { const mi=[X.mt1,X.mt2,X.mt3].filter(x=>x!=null && isFinite(x));
-    if (mi.length){ const hi=Math.max(...mi);
-      g+=`<text x="${C}" y="408" fill="${heat(hi,-20,75,100)}" font-size="15" font-weight="600" text-anchor="middle">iç ${mi.map(x=>f1(x,0)).join(" · ")}°</text>`; } }
   { const foot = [slip!=null?`patinaj ${slip>0?"+":""}${f1(slip)} km/s`:null, s?.out!=null?`dış ${f1(s.out)}°`:null].filter(Boolean);
     if (foot.length) g+=`<text x="${C}" y="485" fill="${slip!=null&&Math.abs(slip)>=3?"var(--dv-warn)":"#8E999F"}" font-size="15" font-weight="${slip!=null&&Math.abs(slip)>=3?700:500}" text-anchor="middle">${foot.join(" · ")}</text>`; }
   $("pfCar").innerHTML=g;
@@ -3659,7 +3668,7 @@ function pfTick(){
     if (G.lat!=null && (pf.glat==null||Math.abs(G.lat)>pf.glat)){ pf.glat=Math.abs(G.lat); ch=true; }
     if (ch) store.set("perfPeaks", pf); }
   if (tab!=="perf") return;
-  $("pfStat").textContent = live ? [s.hz!=null?f1(s.hz,1)+" okuma/sn":"", pfAxSrc?"ivme "+pfAxSrc:"", s.spd>5 && s.yaw==null ? "yanal ivme için GPS yönü bekleniyor":""].filter(Boolean).join(" · ") : (typeof chW!=="undefined" && chW) ? "Veri bekleniyor" : document.body.classList.contains("mirror") ? "Veri bekleniyor" : "Bağlı değil";
+  $("pfStat").textContent = live ? [s.hz!=null?f1(s.hz,1)+" örnek/sn":"", pfAxSrc?"ivme "+pfAxSrc:"", s.spd>5 && s.yaw==null ? "yanal ivme için GPS yönü bekleniyor":""].filter(Boolean).join(" · ") : (typeof chW!=="undefined" && chW) ? "Veri bekleniyor" : document.body.classList.contains("mirror") ? "Veri bekleniyor" : "Bağlı değil";
   pvHero(live?s:null); pfMeters(live?s:null); pvPedals(live?s:null); pfCar(live?s:null); pfGCircle(s, live);
 }
 setInterval(pfTick, 250);
@@ -3755,7 +3764,11 @@ const DV_BAND = `<div class="dv-band" id="dv-band">
   <div class="bv"><b id="dvbSpd">–</b><span>ort. km/s</span></div>
   <div class="bv"><b id="dvbAlt">–</b><span>net rakım (m)</span></div>
   <div class="bv"><b id="dvbNet">–</b><span id="dvbNetL">kWh net</span></div>
-  <div class="dv-eco"><span class="t" title="Son 10 saniyede harcanan enerji ÷ gidilen yol (kWh/100 km); yolculuk ortalamasıyla aynı birim">anlık <b id="dvInst">–</b> kWh/100</span><div class="dv-led off" id="dvLed"><div class="g"></div><div class="mid"></div></div><span class="t" id="dvEcoT">ortalama</span></div></div>`;
+  <div class="dv-eco" data-state="idle">
+    <span class="t">Anlık <b id="dvInst">–</b> kWh/100 km</span>
+    <div class="dv-led off" id="dvLed" role="img" aria-label="Ortalama farkı bekleniyor"><div class="g"></div><i class="mid"></i><i class="pin"></i></div>
+    <span class="t" id="dvEcoT"><span>Fark</span><b>–</b></span>
+  </div></div>`;
 function dvBuild(){
   $("dvGrid").innerHTML = DV_BAND + DV_TROW + DV_PED + DV_CELLS.map(([id,l],i)=> (id==="tire"
     ? `<div class="dv-c" id="dv-${id}"><div class="dv-tires"><span>–</span><span>–</span><span>–</span><span>–</span></div><div class="l">${l}</div></div>`
@@ -3802,7 +3815,6 @@ function dvTick0(){
         el.className = km > 999 ? "cold" : km < 50 ? "hot" : km < 100 ? "warn" : "";
       }
     } else { el.textContent = "–"; el.className = ""; } }
-  $("dvInst").textContent = live && s.inst!=null ? f1(Math.max(-99,Math.min(99,s.inst)),0) : "–";
   dvEco(live ? s.inst : null, s.jt && s.jt.cons, live ? s.spd : null);
   { const j = s.jt, band=$("dv-band");
     band.classList.toggle("live", !!(j && j.live));
@@ -3873,22 +3885,26 @@ function dvTemps(s){
     if (k==="motor" && r!=null && r>=0.05 && (s.kw??0)>15) sub += " · çekişten";
     const sp=el.lastElementChild; if (sp.textContent!==sub) sp.textContent=sub; }
 }
-// Ekonomi LED'i: fark = anlık − yolculuk ortalaması (kWh/100 km). ±12'de tam genişlik.
-// Renk: ortalamanın 12 altı koyu yeşil → ortalama sarı → 12 üstü kırmızı; durunca söner.
-const ECO_STOPS = [[-12,[64,214,138]],[-4,[120,210,110]],[0,[214,196,92]],[4,[239,164,58]],[12,[236,90,79]]];
-function ecoColor(d){ d=Math.max(-12,Math.min(12,d)); for (let i=1;i<ECO_STOPS.length;i++){ const [x1,c1]=ECO_STOPS[i],[x0,c0]=ECO_STOPS[i-1]; if (d<=x1){ const k=(d-x0)/(x1-x0); return `rgb(${c0.map((v,j)=>Math.round(v+(c1[j]-v)*k)).join(",")})`; } } return "rgb(236,90,79)"; }
-let ecoS=null;
-function dvEco(inst, avg, spd){
+// Sabit orta çizgi yolculuk ortalaması. Görsel ölçek ±12, sayı gerçek farkı gösterir.
+function ecoReading(inst,avg,spd){
+  const live=Number.isFinite(inst) && Number.isFinite(spd) && spd>=5;
+  const d=live && Number.isFinite(avg) ? Math.round((inst-avg)*10)/10 : null;
+  const state=d==null?"idle":inst<0?"regen":d<0?"low":d>0?"high":"even";
+  return {live,d,state,offset:d==null?0:Math.max(-50,Math.min(50,d*50/12))};
+}
+function dvEco(inst,avg,spd){
   const led=$("dvLed"), g=led.firstElementChild, t=$("dvEcoT");
-  const on = inst!=null && avg!=null && spd!=null && spd>=3;
-  if (!on){ led.classList.add("off"); ecoS=null; t.textContent = avg!=null ? `ortalama ${f1(avg,1)}` : "ortalama –"; return; }
-  // yumuşatma: anlık sıçramaları süzüp LED'i akıcı ve yumuşak hareket ettir
-  const d0 = inst-avg; ecoS = ecoS==null ? d0 : ecoS + (d0-ecoS)*0.14;
-  const d=ecoS, w=Math.max(1.5, Math.min(1, Math.abs(d)/12)*50), c=ecoColor(d);
-  led.classList.remove("off");
-  g.style.setProperty("--c", c);
-  g.style.left=(50-w)+"%"; g.style.width=(2*w)+"%";
-  t.innerHTML = `ortalamanın <b style="color:${c}">${f1(Math.abs(d),1)}</b> ${d<=0?"altında":"üstünde"}`;
+  const {live,d,state,offset}=ecoReading(inst,avg,spd);
+  const value=v=>f1(Math.abs(v),Math.abs(v)>=100?0:1);
+  $("dvInst").textContent=live?(inst<0?"−":"")+value(inst):"–";
+  led.parentElement.dataset.state=state;
+  led.classList.toggle("off",d==null);
+  g.style.left=(50+Math.min(0,offset))+"%";
+  g.style.width=Math.abs(offset)+"%";
+  led.lastElementChild.style.left=(50+offset)+"%";
+  t.firstElementChild.textContent=state==="regen"?"Rejen Δ":"Fark";
+  t.lastElementChild.textContent=d==null?"–":(d<0?"−":d>0?"+":"")+value(d);
+  led.setAttribute("aria-label",d==null?"Ortalama farkı bekleniyor":"Son 10 saniyenin ortalamadan farkı "+f1(d,1)+" kWh/100 km");
 }
 function dvSize(id="dv"){ const top = document.body.classList.contains("mirror") ? 0 : document.body.classList.contains("aaos") ? ($(id).getBoundingClientRect().top + window.scrollY + 10) : ($(id).getBoundingClientRect().top + window.scrollY + (id==="pv"?60:12)); document.documentElement.style.setProperty("--dv-top", top+"px"); }
 window.addEventListener("resize", ()=>{ if (tab==="drive") dvSize(); if (tab==="perf") dvSize("pv"); });
@@ -4360,7 +4376,29 @@ renderAll();
   @media (orientation:landscape) and (max-height:520px){ .sec-h{display:none} main{margin:0;grid-auto-flow:dense} .t .v{font-size:26px} .t.big .v{font-size:38px} #t-trip .v{font-size:34px} .t{padding:8px 10px} }
   @media (min-width:1600px){ .sec-h{display:none} main{margin:0;grid-auto-flow:dense} }
   #log{font:11px/1.4 ui-monospace,monospace;background:#07090c;border-radius:8px;padding:8px;height:110px;overflow:auto;white-space:pre-wrap;color:#9aa6b8;margin-top:8px}
+
+  :root[data-theme="light"]{color-scheme:light;--bg:#eef2f4;--card:rgba(255,255,255,.93);--line:#ccd6dd;--fg:#132733;--mut:#496170;--muted:var(--mut);--acc:#095778;--ok:#106750;--warn:#995100;--bad:#b12731;--hot:#b12731;--draw:#855000;--regen:#006b87;background:var(--bg)}
+  html[data-theme=light] body *{text-shadow:none}
+  [data-theme=light] :is(input,select,textarea,.log,dialog,.ask,.seg,.jr-seg,.rp,.banner,header,.pill,.al-c,.cs-st,.chk .ic,.chk.bad .d,.dv-leds,#aaosList){background-color:#fff!important;color:var(--fg)!important;border-color:var(--line)}
+  [data-theme=light] button:not(.sec):not(nav button):not(.seg button):not(.jr-seg button),[data-theme=light] :is(.seg,.jr-seg) button.act,[data-theme=light] #btnSet.act{background:#193d51;color:white}
+  [data-theme=light] button.sec{background:#e3ebef;color:#183746;box-shadow:inset 0 0 0 1px #c5d3db}
+  [data-theme=light] button.stop{background:#ae2a34!important;color:white}
+  [data-theme=light] :is(tr.cs-u,tr.cs-open,tr.chg) td{background:#edf3f6;color:var(--fg)}
+
+  .theme-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 14px;margin-bottom:14px;border-bottom:1px solid var(--line);font-size:16px}
+  .theme-row button{font:inherit;display:flex;align-items:center;gap:7px;min-height:44px;padding:8px 15px;border-radius:0}
+  .theme-row svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .theme-row .seg button{font-size:15px;padding:8px 13px}
+  [data-theme=light] #log{background:#eef3f6;color:#294655}
+  [data-theme=light] .t .src{color:#4b6372}
+  [data-theme=light] :is(dialog h2,dialog h3,dialog label,dialog b){color:var(--fg)}
+  [data-theme=light] :is(th,td,.note){color:var(--mut)}
+  [data-theme=light] .seg button:not(.act){color:var(--mut);background:transparent}
+  [data-theme=light] .seg button.act{background:#193d51;color:white}
 </style>
+<script>
+try{ document.documentElement.dataset.theme=localStorage.getItem("ex30.theme")==="light"?"light":"dark"; }catch{}
+</script>
 </head>
 <body>
 <header>
@@ -4440,6 +4478,7 @@ renderAll();
   <h2>Oturum kayıtları</h2>
   <div class="row">
     <label class="note"><input type="checkbox" id="logOn" style="width:auto"> Bağlanınca otomatik kaydet</label>
+    <label class="note"><input type="checkbox" id="logRaw" style="width:auto"> Ham OBD teşhisi (yalnız yerel CSV, seçili sensörler)</label>
     <label class="note">Sıklık
       <select id="logMode" style="width:auto"><option value="1000">Saniyede bir satır</option><option value="0">Her ölçüm (ham)</option></select></label>
     <label class="note">Ham kayıtları sakla
@@ -4457,6 +4496,12 @@ renderAll();
 
 <dialog id="dlg">
   <h2>Ayarlar</h2>
+  <div class="theme-row"><b>Tema</b><div class="seg" role="group" aria-label="Tema">
+    <button type="button" data-mode="light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Açık</button>
+    <button type="button" data-mode="dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z"/></svg>Karanlık</button>
+  </div></div>
+  <label class="note" style="display:block;margin-bottom:14px"><input type="checkbox" id="routeTiles" style="width:auto"> Çevrimiçi harita altlığı (CARTO)</label>
+  <p class="note" style="margin-top:-8px">Kapalıyken rota cihazda çizilir. Açarsanız haritayı görüntülediğinizde ilgili bölge CARTO tarafından görülebilir.</p>
   <div class="row">
     <label class="note">Okuma aralığı
       <select id="interval" style="width:auto"><option value="0">En hızlı</option><option value="1000">1 sn</option><option value="2000">2 sn</option></select></label>
@@ -4475,12 +4520,11 @@ renderAll();
   <p class="note" id="permNote">Yanlışlıkla "İzin verme" dediysen buradan düzeltebilirsin. Sistem artık sormuyorsa uygulamanın izin ayarı açılır.</p>
   </div>
   <h2 style="margin-top:14px">Telegram</h2>
-  <p class="note">Yolculuk bitince özeti ve o yolculuğun kaydını (CSV) Telegram botuna gönderir. Konum, irtifa ve kilometre sayacı sütunları gönderilmez. Bot anahtarı yalnızca bu cihazda saklanır; kimseyle paylaşmayın.</p>
+  <p class="note">Yolculuk bitince özeti ve o yolculuğun kaydını (CSV) Telegram botuna gönderir. İrtifa ve boylamsal ivme dahil. Koordinat, rota resmi, kilometre sayacı ve ham teşhis gönderilmez. Bot anahtarı yalnızca bu cihazda saklanır; kimseyle paylaşmayın.</p>
   <div class="row"><input id="tgToken" type="password" autocomplete="off" spellcheck="false" placeholder="BotFather'ın verdiği anahtar" style="flex:1;min-width:0"><button class="sec mini" id="tgLink">Bağla</button></div>
   <div class="row" style="margin-top:6px">
     <label class="note"><input type="checkbox" id="tgSum" style="width:auto"> Özet</label>
     <label class="note"><input type="checkbox" id="tgCsv" style="width:auto"> CSV</label>
-    <label class="note" title="Yolculuğun haritası (tüketime göre renkli) resim olarak gider: konumunuz görünür"><input type="checkbox" id="tgMap" style="width:auto"> Harita (konum içerir)</label>
     <button class="sec mini" id="tgTest">Deneme mesajı</button>
     <button class="sec mini" id="tgOff">Kaldır</button>
   </div>
@@ -4527,7 +4571,7 @@ const beN = d => { let v=0; for (const x of d) v=v*256+x; return v; };
 let perfMode=false, driveMode=false;
 const HOT_UNITS = new Set(["1DD01601","1DD01701"]);
 const curTx = id => { const x = pcfg.sources && pcfg.sources[id]; return x && x.tx ? String(x.tx).toUpperCase() : ""; };
-const DRIVE_FAST = new Set(["cur","volt","rpm","torque","vspd","brk0","brk1","ped"]);
+const DRIVE_FAST = new Set(["cur","volt","rpm","torque","vspd","brk0","brk1","ped","w_fl","w_fr","w_rl","w_rr"]);
 const PERF_FAST = new Set(["cur","volt","rpm","torque","vspd","brk0","brk1","w_fl","w_fr","w_rl","w_rr","ped","lacc"]);
 const OBC_ONLY = new Set(["obcT","obcTb","obcTc","obcInV","obcInA","obcOutV","obcOutKw","acV","acA","acT1","acT2","acLife","lastChW","lastChWh","gridV"]);
 const EXP_KEYS = new Set(["mdcv","minv","mtq2","mtq3","mrpm2","mlim","mx363","mx314","mx315","mx341","h28","h29","h30","h31","h32","h33","acp","pump","pump2","fan","vlvA","vlvR","mcool","mt1","mt2","mt3","dcdcT","dcSet","socd","bsup","csocMax","csocMin","lifeDis","lifeChg","igm","csum","soh2","soh","odo","modAvg"]);
@@ -4551,8 +4595,7 @@ const BMS_PIDS = [
   {id:"cin",  did:"4804", every:3,  f:d => d[d.length-1] - 50},
   {id:"max",  did:"4945", every:6,  f:d => { if (d.length>=3) vals.maxNo=d[0]; return u16(d)/100 - 50; }},
   {id:"soc",  did:"4801", every:10, f:d => { const r=0.002*u16(d); if (isFinite(r)) vals.socRaw=r; return 1.0625*r - 3.125; }},
-  // Bataryanın şu an izin verdiği en yüksek deşarj (çekiş) ve şarj (rejen/şarj) gücü, W → kW
-  // 02.12 Car Scanner kaydı (774 örnek, birebir): 489E/489C deşarj/şarj GÜÇ SINIRI, u32 mW → kW (sürüşte 0–166 / 0–67 kW)
+  // 489E/489C deneysel. Sınır mı, yönlere ayrılmış anlık güç mü henüz doğrulanmadı.
   {id:"pdis", did:"489E", every:6,  f:d => beN(d.slice(-4))/1e6},
   {id:"pchg", did:"489C", every:6,  f:d => beN(d.slice(-4))/1e6},
   // Göstergedeki şarj (F45B, ×100/255; 27.11 taramada 4801 ile birebir), DC şarj soketi sıcaklığı (EE06, ×0,01 −50; 02.12 Car Scanner: dış hava değil), BECM besleme (EE02, mV)
@@ -4599,7 +4642,7 @@ const CUSTOM_KEYS = [
   ["ped","Gaz pedalı PWM (%)"],["lacc","Boylamsal ivme (g, ölçek aday)"],
   ["d_fl","Fren diski sol ön (°C)"],["d_fr","Fren diski sağ ön (°C)"],["d_rl","Fren diski sol arka (°C)"],["d_rr","Fren diski sağ arka (°C)"],
   ["acp","Klima basıncı 4A29 (kPa)"],["pump","Pompa haznesi istenen hız D901 (%)"],["pump2","Pompa hızı istenen D922 (%)"],["fan","Radyatör fanı istenen D923 (%)"],["vlvA","Batarya soğutma valfi (%)"],["vlvR","Batarya soğutma valfi istenen (%)"],
-  ["mcool","Motor soğutma sıvısı EE9A (°C)"],["mt1","Motor iç sıcaklık 1 E348 (°C)"],["mt2","Motor iç sıcaklık 2 E349 (°C)"],["mt3","Motor iç sıcaklık 3 E350 (°C)"],
+  ["mcool","Motor soğutma sıvısı EE9A (°C)"],["mt1","Deneysel motor kanalı 1 E348 (°C)"],["mt2","Deneysel motor kanalı 2 E349 (°C)"],["mt3","Deneysel motor kanalı 3 E350 (°C)"],
   ["lvV","DC/DC 12 V gerilim (V)"],["lvA","DC/DC 12 V akım (A)"],["dcW","DC/DC giriş gücü (W)"],["dcSet","DC/DC çıkış ayarı (V)"],["dcdcT","DC/DC kart sıcaklığı EE07 (°C)"],
   ["acT1","AC soket sıcaklığı 1 (°C, aday)"],["acT2","AC soket sıcaklığı 2 (°C, aday)"],
   ["obcT","Şarj cihazı A sıcaklığı (°C)"],["obcTb","Şarj cihazı B sıcaklığı (°C)"],["obcTc","Şarj cihazı C sıcaklığı (°C)"],["obcInV","AC şebeke gerilimi EE1C (V)"],["obcInA","AC giriş akımı EE19 (A)"],["obcOutV","OBC DC çıkış gerilimi EE1A (V)"],["obcOutKw","OBC çıkış gücü EE1B (kW)"],["acV","AC şebeke gerilimi EE66 (V, aday)"],["acA","AC şebeke akımı EE67 (A, aday)"],["acLife","Ömür boyu AC enerji (kWh)"],["lastChW","Son şarj ortalama güç (W)"],["lastChWh","Son şarj enerjisi (Wh)"],["gridV","AC şebeke gerilimi (V)"],
@@ -4621,6 +4664,7 @@ for (const [w,d] of [["fl","2B06"],["fr","2B07"],["rl","2B08"],["rr","2B09"]]) D
 // 24.11 kaydı: E308 ×0,1 rejende eksiye inen tork (E304 ile r 0,90); E312/E341/E363 hızla orantılı; E314+E315 ≈ 16384
 // Arka motor taraması (15.11): E300 ≈ DC bara gerilimi ×0,25 (batarya voltajıyla örtüşüyor); diğerleri adaylar, logdan doğrulanacak
 const M=(did,len,scale,offset,every)=>({tx:"1DD01637", rx:"1EC6EE80", did, start:"0", len:String(len), scale:String(scale), offset:String(offset), every:String(every)});
+  // E348/E349/E350 ilk bayt −40 varsayımı doğrulanmadı. Yalnız teşhis için.
 Object.assign(DEFAULT_SOURCES, {mdcv:M("E300",2,0.25,0,3), minv:M("E305",1,1,-50,6), mtq2:M("E301",2,0.1,-818,2), mtq3:M("E308",2,0.1,-819.2,2), mrpm2:M("E312",2,0.1,-1638.4,4), mlim:M("E353",2,0.1,0,4), mx363:M("E363",1,1,0,4), mx314:M("E314",2,1,0,6), mx315:M("E315",2,1,0,6), mx341:M("E341",2,1,-13107,6), mt1:M("E348",1,1,-40,10), mt2:M("E349",1,1,-40,10), mt3:M("E350",1,1,-40,10)});
 // VCU ısı yönetimi (15.11 tarama): 4 bayt, son iki bayt ×0,1 − 40 °C; yavaş değişir
 for (const [k,d] of [["h28","4A28"],["h29","413A"],["h30","4A30"],["h31","4A31"],["h32","4A32"],["h33","4A33"]]) DEFAULT_SOURCES[k] = {tx:"1DD01601", rx:"1EC02E80", did:d, start:"2", len:"2", scale:"0.1", offset:"-40", every:"10"};
@@ -4714,7 +4758,14 @@ window.ex30ReloadExtras = () => { loadExtras(); lastR=0; render(); };
 let dev=null, chW=null, chN=null, buf="", waiter=null, busy=Promise.resolve(), manual=false, wake=null, suffix="";
 const enc=new TextEncoder(), dec=new TextDecoder();
 function onNotify(e){ buf += dec.decode(e.target.value); if (buf.includes(">") && waiter){ const r=buf.replace(/>/g,"").trim(); buf=""; const w=waiter; waiter=null; w(r); } }
+// İstek, başarılı DID ve ekran örneği ayrı sayaçlar. Çoklu istek birden fazla değer taşır.
+const traffic={requests:[],values:[]};
+function rate10(events,now){
+  while (events.length && events[0]<=now-10000) events.shift();
+  return events.length/10;
+}
 function send(cmd, timeout=2500){
+  if (/^22/i.test(cmd)){ const now=Date.now(); traffic.requests.push(now); rate10(traffic.requests,now); }
   if (HOST) return HOST.send(cmd, timeout);
   const p = busy.then(()=>new Promise(async res=>{
     if (!chW){ res("NOT CONNECTED"); return; }
@@ -4873,7 +4924,7 @@ function parseMulti(resp, rxA, dids, lens){
   return pos===p.length ? out : null;
 }
 const avgReq = () => speed.req.length ? speed.req.reduce((a,b)=>a+b,0)/speed.req.length : 60;
-async function readEcu(txA, rxA, dids){   // → {did: bayt dizisi | null}
+async function readEcu(txA, rxA, dids, stamps={}){   // → {did: bayt dizisi | null}
   const out = {}, ek = txA+rxA, st = multiSt[ek] || (multiSt[ek] = {fails:0, ok:0, slow:0, mode:0, maxPack:6, off:false});
   const nextMode = why => { st.fails=0; st.slow=0; if (st.maxPack>4){ st.maxPack=4; log(`Çoklu okuma ${UNIT_NAMES[txA]||txA.slice(4)}: 6→4 DID'e düşürüldü (${why})`); } else if (st.mode===0 && suffix){ st.mode=1; } else { st.off=true; log(`Çoklu okuma ${UNIT_NAMES[txA]||txA.slice(4)}: ${why}; tek tek okunuyor`); } };
   await useEcu(txA, rxA);
@@ -4892,7 +4943,7 @@ async function readEcu(txA, rxA, dids){   // → {did: bayt dizisi | null}
       const base = avgReq(), t0 = performance.now();
       const pr = parseMulti(await send("22"+pack.join("")+sfx), rxA, pack, lens), el = performance.now()-t0;
       if (pr){
-        pack.forEach((d,i)=>{ out[d]=pr[i]; }); st.ok++; st.fails=0;
+        pack.forEach((d,i)=>{ out[d]=pr[i]; stamps[d]=Date.now(); }); st.ok++; st.fails=0;
         if (el > base*pack.length*1.05) { if (++st.slow>=5) nextMode("tek tek okumaktan yavaş"); } else st.slow=0;
         continue;
       }
@@ -4900,12 +4951,15 @@ async function readEcu(txA, rxA, dids){   // → {did: bayt dizisi | null}
       todo.unshift(...pack.slice(1));
     }
     const b = parseDid(await readDid(d1, rxA, txA), d1, rxA);
-    out[d1] = b; if (b && b.length<=4) didLen[ek+d1] = b.length;
+    out[d1] = b; if (b) stamps[d1]=Date.now(); if (b && b.length<=4) didLen[ek+d1] = b.length;
     if (!b) misses.push(d1); else if (missMap[ek+d1]) missMap[ek+d1].n=0;
   }
   // Yalnızca ünitenin diğer kodları cevap verirken susan kodlar sayılır (araç uykudaysa hiçbiri atlanmaz)
   if (misses.length && Object.values(out).some(Boolean)) for (const d of misses){ const m = missMap[ek+d] || (missMap[ek+d]={n:0, skipUntil:0});
     if (++m.n>=3){ m.skipUntil = cycle+60; m.n=0; log(`${UNIT_NAMES[txA]||txA.slice(4)} ${d} cevap vermiyor, bir süre atlanacak`); } }
+  const now=Date.now();
+  for (const b of Object.values(out)) if (b) traffic.values.push(now);
+  rate10(traffic.values,now);
   maskCheck(out);
   for (const d of new Set(dids)){ const key=(UNIT_NAMES[txA]||txA.slice(4))+" "+d; const x=didStat[key]||(didStat[key]={n:0,ok:0,bos:0,atla:0,bayt:null}); x.n++;
     if (out[d]){ x.ok++; x.bayt=out[d].length; } else if (!todoHad(ek,d)) x.atla++; else x.bos++; }
@@ -4918,7 +4972,12 @@ const srcVal = (s, b, signed) => { const st=+s.start||0, ln=Math.min(4, Math.max
   // İşaretsiz 2+ baytta tüm bitler 1 (0xFFFF…) = ECU'nun "değer yok" işareti: ör. fren diski 6553,5 °C, şebeke 65535 V (10.12 kaydı)
   if (!signed && ln>=2 && v===2**(8*ln)-1) return null;
   if (signed && v >= 2**(8*ln-1)) v -= 2**(8*ln); return v*(+s.scale||1) + (+s.offset||0); };
-function brakeAvg(){ const bk=[vals.brk0,vals.brk1,vals.brk2,vals.brk3].filter(x=>x!=null && isFinite(x)); vals.brake = bk.length ? bk.reduce((a,b)=>a+b,0)/bk.length : null; }
+const BRAKES=["brk0","brk1","brk2","brk3"];
+function brakeAvg(){
+  const now=Date.now(), keys=BRAKES.filter(k=>vals[k]!=null && fresh(valT[k],now,2500));
+  vals.brake=keys.length ? keys.reduce((s,k)=>s+vals[k],0)/keys.length : null;
+  valT.brake=keys.length ? Math.min(...keys.map(k=>valT[k])) : 0;
+}
 const slowQ = new Map();   // Sürüş/Performans modunda sırayla okunan yavaş ünite grupları
 async function loopBody(){
   while (running && chW){
@@ -4927,8 +4986,9 @@ async function loopBody(){
     const groups = new Map();   // "tx/rx" → {tx, rx, items:[{did, apply}]}
     const FS = driveMode ? DRIVE_FAST : perfMode ? PERF_FAST : null;
     // Sıcak: ekranın gaz/fren üniteleri (VCU, şasi); ılık: ekranın diğer hızlı değerleri; yavaş: geri kalanı
-    const tier = id => !FS || !FS.has(id) ? "s" : (HOT_UNITS.has(curTx(id)) ? "h" : "w");
-    const add = (txA, rxA, did, apply, id) => { const t = tier(id), k=txA+"/"+rxA+"/"+t; let g=groups.get(k); if (!g) groups.set(k, g={tx:txA, rx:rxA, t, items:[]}); g.items.push({did, apply}); };
+    // Sürüşte tekerler turda bir. Tekli okumada gaz/frenin her tekrarına dört istek ekleme.
+    const tier = id => !FS || !FS.has(id) ? "s" : driveMode && id.startsWith("w_") ? "w" : HOT_UNITS.has(curTx(id)) ? "h" : "w";
+    const add = (txA, rxA, did, apply, id) => { const t = tier(id), k=txA+"/"+rxA+"/"+t; let g=groups.get(k); if (!g) groups.set(k, g={tx:txA, rx:rxA, t, items:[]}); g.items.push({did, apply, id}); };
     for (const p of BMS_PIDS){
       const ev = effEvery(p.id, p.every);
       if (ev===0 || ((fast || p.slow || perfMode || driveMode) && cycle % ev !== 0 && vals[p.id]!=null)) continue;
@@ -4939,7 +4999,7 @@ async function loopBody(){
     for (const [k,s] of defs){
       const ev = effEvery(k, Math.max(1, +s.every||5));
       if (ev===0 || (cycle % ev !== 0 && vals[k]!=null)) continue;
-      add(s.tx.toUpperCase(), s.rx.toUpperCase(), s.did.toUpperCase(), b => { vals[k]=srcVal(s,b,!!s.signed); raw[k]=b; valT[k]=Date.now(); }, k);
+      add(s.tx.toUpperCase(), s.rx.toUpperCase(), s.did.toUpperCase(), b => { vals[k]=srcVal(s,b,!!s.signed); raw[k]=b; }, k);
     }
     for (const e of extras){
       const ev = effEvery(e.id, Math.max(1, +e.every||3));
@@ -4947,7 +5007,18 @@ async function loopBody(){
       add(e.tx.toUpperCase(), e.rx.toUpperCase(), e.did.toUpperCase(), b => { vals[e.id]=srcVal(e,b,e.signed); raw[e.id]=b; }, e.id);
     }
     // 2) Oku ve uygula
-    const readG = async g => { const res = await readEcu(g.tx, g.rx, g.items.map(i=>i.did)); for (const it of g.items){ const b=res[it.did]; if (b) it.apply(b); } };
+    const readG = async g => {
+      const stamps={}, res=await readEcu(g.tx,g.rx,g.items.map(i=>i.did),stamps);
+      for (const it of g.items){
+        const b=res[it.did]; if (!b) continue;
+        it.apply(b);
+        const k=it.id, t=stamps[it.did];
+        valT[k]=t;
+        const child={soc:"socRaw",max:"maxNo",cmin:"cminNo",cmax:"cmaxNo"}[k];
+        if (child){ if (vals[k]==null || (k==="max" && b.length<3)) vals[child]=null; valT[child]=t; }
+        captureDid(g.tx,it.did,b,t);
+      }
+    };
     const all=[...groups.values()], hot=all.filter(g=>g.t==="h"), warm=all.filter(g=>g.t==="w");
     let rest;
     if (FS){
@@ -4968,7 +5039,7 @@ async function loopBody(){
     }
     for (const h of hot){ if (running) await readG(h); }
     // 3) 12 V akü: adaptörün kendi ölçümü
-    if (running && (cycle % (perfMode?60:20) === 0 || vals.v12==null)){ const m=/(\d+\.\d+)\s*V?/i.exec(await send("ATRV")); const v=m?parseFloat(m[1]):NaN; if (v>=6 && v<=16.5) vals.v12=v; }
+    if (running && (cycle % (perfMode?60:20) === 0 || vals.v12==null)){ const m=/(\d+\.\d+)\s*V?/i.exec(await send("ATRV")); const v=m?parseFloat(m[1]):NaN; if (v>=6 && v<=16.5) { vals.v12=v; valT.v12=Date.now(); } }
     brakeAvg();
     sample(true);
     if (pcfg.interval && !perfMode && !driveMode) await sleep(pcfg.interval); else await sleep(0);
@@ -5196,7 +5267,7 @@ function brakeEst(now, vs, P){
   if (a==null) return;
   const v=vs/3.6;
   vals.acc_g = a/9.81;
-  const brkFresh = ["brk0","brk1","brk2","brk3"].some(k=>valT[k] && now-valT[k]<2500) && vals.brake!=null;
+  const brkFresh = fresh(valT.brake,now,2500) && vals.brake!=null;
   const brkOn = brkFresh && vals.brake > 0.5;
   const regen = P!=null && P<0 ? -P*1000/0.88 : 0;
   if ((a<0 || brkOn) && v>1){
@@ -5247,13 +5318,12 @@ function sample(fromLoop){
   if (REMOTE.on) return;   // veriler orta ekrandan geliyor: yolculuk, kayıt ve şarj hesabı orada yapılıyor
   const now=Date.now();
   if (fromLoop){ lastSampleT=now; speed.cyc.push(now); while (speed.cyc.length && now-speed.cyc[0]>10000) speed.cyc.shift(); }
-  if (fromLoop){ pedLat(now); try{ HOST && window.parent.ex30OnSample && window.parent.ex30OnSample(); }catch{} }
-  // OBD bağlıyken batarya gücü BMS'den (daha hassas); bağlı değilken eski OBD değerleri değil aracın kendi verisi kullanılır
-  const obdP = running && vals.volt!=null && vals.cur!=null;
-  // Güç: aracın kendi değeri taze (<2,5 sn) ise o (saniyede onlarca ölçüm, zaman damgalı); değilse BMS (V×I, ~1,6 sn'de bir). İki kaynağın enerji toplamı kayıtlarda %1 içinde aynı.
-  const aP = aaosPower(), aFresh = aP!=null && Date.now()-(carT["EV_BATTERY_INSTANTANEOUS_CHARGE_RATE"]||0) < 2500;
-  const P = aFresh ? aP : obdP ? vals.volt*vals.cur/1000*sign : aP;
-  vals.kw = running && (aFresh || obdP) ? P : running ? vals.kw : null;
+  if (fromLoop) pedLat(now);
+  const power=powerAt(now), P=power.selected;
+  vals.kw=P;
+  valT.kw=power.time;
+  vals.torqueCalc=torqueCalc(now);
+  valT.torqueCalc=vals.torqueCalc==null ? 0 : Math.min(valT.kw,valT.rpm);
   const vs = carSpeed().v;
   if (lastS){
     const dth = Math.min(now-lastS.t, 15000)/3600e3;
@@ -5277,17 +5347,20 @@ function sample(fromLoop){
       if (vm>5){ const b=Math.min(16, Math.floor(vm/10)), sb=spdBins(); sb[b]=sb[b]||[0,0]; sb[b][0]+=vm*dth; sb[b][1]+=(P+lastS.P)/2*dth; spdBinsDirty=true; } }
   }
   brakeEst(now, vs, P); gradeTick(now, P, vs);
+  valT.acc_g=vals.acc_g==null ? 0 : fresh(valT.lacc,now,2500) && vals.lacc!=null && Math.abs(vals.lacc)<1.8 ? valT.lacc : sensorTime("vspd",power);
+  valT.brk_kw=vals.brk_kw==null ? 0 : valT.brake;
   // Önerili özet: sürtünmeli frende en çok enerji kaybedilen anlar (en büyük üçü)
   if (lastS && !CHG.on) for (const a of accs()){ const bk=vals.brk_kw, ev=a.evBrk, dth=Math.min(now-lastS.t,15000)/3600e3;
     if (bk!=null && bk>15){ if (!ev) a.evBrk={t:now, v0:lastS.vs??vs, pk:bk, e:0}; else { ev.pk=Math.max(ev.pk,bk); ev.e+=bk*dth; } }
     else if (ev && (bk==null || bk<3)){ ev.v1=vs; (a.evB=a.evB||[]).push({t:ev.t, v0:r0(ev.v0), v1:r0(ev.v1), pk:r0(ev.pk), kWh:r2(ev.e)}); a.evB.sort((x,y)=>y.kWh-x.kWh); a.evB.length=Math.min(a.evB.length,3); a.evBrk=null; } }
   lastS={t:now, P, vs};
   tripTick(now, vs);
-  if (HOST && fromLoop && now-lastFeed>=500){ lastFeed=now; try{ HOST.feed({avg:vals.avg, max:vals.max, cool:vals.cin, soc:vals.soc, volt:vals.volt, cur:vals.cur, Pd:null, out:aaos("ENV_OUTSIDE_TEMPERATURE"), spd:vs, aa:autoSnap(now, vs)}); }catch{} }
+  if (HOST && fromLoop && now-lastFeed>=500){ lastFeed=now; try{ HOST.feed({avg:vals.avg, max:vals.max, cool:vals.cin, soc:vals.soc, volt:power.obd==null?null:vals.volt, cur:power.obd==null?null:vals.cur, Pd:null, out:aaos("ENV_OUTSIDE_TEMPERATURE"), spd:vs, aa:autoSnap(now, vs)}); }catch{} }
   // OBD yokken aracın kendi verileri (orta ekran ya da köprüyle telefon): şarj kaydı ve günlüğü yine dolsun
-  else if (HOST && !running && !fromLoop && now-lastFeed>=2000 && Date.now()-lastCarT<15000 && aaosPower()!=null){ lastFeed=now;
-    try{ HOST.feed({avg:batTemp(), max:null, cool:null, soc:aaosSoc(), volt:null, cur:null, Pd:aaosPower(), out:aaos("ENV_OUTSIDE_TEMPERATURE"), spd:vs, src:"arac"}); }catch{} }
-  if (fromLoop) logRow(now);   // okuma duraklatıldığında (Tarayıcı/terminal) eski değerleri tekrar tekrar yazma
+  else if (HOST && !running && !fromLoop && now-lastFeed>=2000 && Date.now()-lastCarT<15000 && power.aa!=null){ lastFeed=now;
+    try{ HOST.feed({avg:batTemp(), max:null, cool:null, soc:aaosSoc(), volt:null, cur:null, Pd:power.aa, out:aaos("ENV_OUTSIDE_TEMPERATURE"), spd:vs, src:"arac"}); }catch{} }
+  if (fromLoop){ try{ HOST && window.parent.ex30OnSample && window.parent.ex30OnSample(); }catch{} }
+  if (fromLoop) logRow(now,power);   // okuma duraklatıldığında (Tarayıcı/terminal) eski değerleri tekrar tekrar yazma
   render();
 }
 // ---- Yol eğimi: güç, hız ve ivmeden kuvvet dengesi; son ~600 m'deki GPS irtifa değişimiyle sapması düzeltilir ----
@@ -5335,8 +5408,7 @@ function onGeo(p){
     let v = c.speed!=null && c.speed>=0 ? c.speed*3.6 : null;
     // Rota karşılaştırması için başlangıç/bitiş noktası (~100 m'ye yuvarlı; yalnızca telefonda kalır, Telegram'a gitmez)
     if (c.accuracy<=60) for (const a of accs()){ const q=[+c.latitude.toFixed(3), +c.longitude.toFixed(3)]; if (!a.p0) a.p0=q; a.p1=q; }
-    // Rota izi (yolculuk haritası): ~150 m'de bir nokta + o aralığın tüketimi (kWh/100 km). Yalnızca cihazda; Telegram'a
-    // yalnızca kullanıcı Ayarlar'da açarsa görsel olarak gider. 600 noktayı geçince seyreltilir.
+    // Rota izi (yolculuk haritası): ~150 m'de bir nokta + o aralığın tüketimi (kWh/100 km). Telegram'a gönderilmez. 600 noktayı geçince seyreltilir.
     if (c.accuracy<=60 && !CHG.on) for (const a of accs()){ if (a.kind!=="auto") continue; const P=a.path||(a.path=[]), L=a._pl, e=(a.eOut||0)-(a.eIn||0);
       const d = L ? hav(L,pt) : 1e9;
       if (d>=150){ let cons=null; if (L && d<5000) cons=Math.round((e-L.e)/(d/1000)*1000)/10;
@@ -5374,10 +5446,10 @@ const fmt=(v,d=1)=>v==null||!isFinite(v)?"–":v.toFixed(d).replace(".",",");
 // Anlık tüketim (10 sn, ekonomi LED'i) ve son 60 sn tüketimi (dinamik menzil): enerji / yol (kWh/100 km)
 const icBuf=[];
 function instCons(){
-  const now=Date.now(), kw = vals.kw ?? aaosPower(), sp = carSpeed().v ?? geo.spd;
+  const now=Date.now(), kw = powerAt(now).selected, sp = carSpeed().v ?? geo.spd;
   if (kw!=null && sp!=null && (!icBuf.length || now-icBuf.at(-1).t>=200)) icBuf.push({t:now, kw, sp});
   while (icBuf.length && now-icBuf[0].t>60000) icBuf.shift();
-  if (icBuf.length<3 || sp==null || sp<5) return null;
+  if (kw==null || icBuf.length<3 || sp==null || sp<5) return null;
   const cut = now - 10000;
   let e=0, d=0;
   for (let i=1;i<icBuf.length;i++){
@@ -5402,23 +5474,23 @@ let lastR=0;
 // Performans ekranı (ana sayfa) buradan okur
 // Canlı sekmesindeki okuma durumu: her ünitenin son cevaptan bu yana geçen süresi
 window.ex30Health = () => { const now=Date.now(), age=k=> valT[k] ? now-valT[k] : null;
-  return {running, hz: speed.cyc.length>2 ? (speed.cyc.length-1)*1000/(speed.cyc.at(-1)-speed.cyc[0]) : null, multi: window.ex30Multi ? window.ex30Multi() : {},
+  return {running, reqHz:rate10(traffic.requests,now), didHz:rate10(traffic.values,now), hz: speed.cyc.length>2 ? (speed.cyc.length-1)*1000/(speed.cyc.at(-1)-speed.cyc[0]) : null, multi: window.ex30Multi ? window.ex30Multi() : {},
     units: [["Batarya (BMS)", age("avg") ?? age("volt")], ["Isı yönetimi (VCU)", age("cout")], ["Arka motor", age("rpm") ?? age("motor")], ["Şasi (hız, fren)", age("vspd") ?? age("brake")], ["12 V akü (adaptör)", age("v12")]],
     car: Object.keys(carv).length };
 };
 window.ex30Snap = () => { const n=v=>(v==null||!isFinite(v))?null:+v;
   // Bayat OBD değeri gösterilmez/kaydedilmez: bağlantı koparsa son okunan değerler donup "canlı" gibi kayda geçiyordu
-  // (10.12 şarj kaydı: 18:24–18:27 arası aynı değerler). 90 sn'den eski değer boş sayılır (yavaş gruplar da bu sürede okunur).
-  const tNow=Date.now(), o=k=>{ const v=vals[k]; if (v==null||!isFinite(v)) return null; return !REPLAY.on && !MIRROR && valT[k] && tNow-valT[k]>90000 ? null : +v; };
-  const tq = (vals.torque===0 && vals.torqueCalc!=null && vals.torqueCalc<0) ? vals.torqueCalc : vals.torque;
+  // Hızlı ve yavaş grupların süreleri sensorFresh içinde tanımlı.
+  const tNow=Date.now(), o=k=>{ const v=vals[k]; if (v==null||!isFinite(v)) return null; return !REPLAY.on && !MIRROR && !sensorFresh(k,tNow) ? null : +v; };
+  const tq = (o("torque")===0 && o("torqueCalc")!=null && o("torqueCalc")<0) ? o("torqueCalc") : o("torque");
   const tc = w => { const s=pcfg.sources["t_"+w]; return s && s.did ? n(vals["t_"+w]) : null; };
   // OBD yokken orta ekranda: aracın kendi verileri geldikçe Sürüş/Performans ekranları canlı sayılır
   const tLive = running ? lastSampleT : (CARAPI || Object.keys(carv).length) && Date.now()-lastCarT<60000 ? Date.now() : lastSampleT;
-  return {t:tLive, running, kw:o("kw"), volt:o("volt"), cur:n(vals.cur!=null?vals.cur*sign:null), rpm:o("rpm"), tq:n(tq), tqRaw:o("torque"),
+  return {t:tLive, running, kw:o("kw"), volt:o("volt"), cur:n(o("cur")!=null?o("cur")*sign:null), rpm:o("rpm"), tq:n(tq), tqRaw:o("torque"),
     spd:n(carSpeed().v ?? geo.spd), spdT: carT.PERF_VEHICLE_SPEED || null, minv:o("minv"), mdcv:o("mdcv"), cmax:o("cmax"), cmin:o("cmin"), tmin:o("tmin"), erem:o("erem"), soh2:o("soh2"), soh:o("soh"), soc:o("soc"), avg:o("avg"), max:o("max"), cin:o("cin"), cout:o("cout"), motor:o("motor"),
     brake:o("brake"), v12:o("v12"), socd:o("socd"), ws:{fl:o("w_fl"),fr:o("w_fr"),rl:o("w_rl"),rr:o("w_rr")}, multi:window.ex30Multi(),
     out:n(aaos("ENV_OUTSIDE_TEMPERATURE")), tp:{fl:n(tirePsi("fl")),fr:n(tirePsi("fr")),rl:n(tirePsi("rl")),rr:n(tirePsi("rr"))}, tt:{fl:tc("fl"),fr:tc("fr"),rl:tc("rl"),rr:tc("rr")}, hz:speed.cyc.length>2?(speed.cyc.length-1)*1000/(speed.cyc.at(-1)-speed.cyc[0]):null, perf:perfMode,
-    kwAny: n(vals.kw ?? aaosPower()), trip:(()=>{ try{ return autoSnap(Date.now(), carSpeed().v ?? geo.spd).trip; }catch{ return null; } })(),
+    kwAny: o("kw"), trip:(()=>{ try{ return autoSnap(Date.now(), carSpeed().v ?? geo.spd).trip; }catch{ return null; } })(),
     rng: aaos("RANGE_REMAINING")!=null ? n(aaos("RANGE_REMAINING")/1000) : null,
     kwhLeft: aaos("EV_BATTERY_LEVEL")!=null ? n(aaos("EV_BATTERY_LEVEL")/1000) : o("erem"),
     kwhCap: aaos("EV_CURRENT_BATTERY_CAPACITY")!=null ? n(aaos("EV_CURRENT_BATTERY_CAPACITY")/1000) : null,
@@ -5428,7 +5500,7 @@ window.ex30Snap = () => { const n=v=>(v==null||!isFinite(v))?null:+v;
     yaw: geo.yaw!=null && Date.now()-geo.yawT<2500 ? geo.yaw : null,
     ex: extras.length ? extras.map(e=>({name:e.name, unit:e.unit||"", v:n(vals[e.id])})) : null,
     efull: o("eused"), mods: modT.length ? modT.slice() : null, v12b: o("v12b"),
-    x: (()=>{ const o={}; for (const k of ["h28","h30","h31","h32","h33","ped","lacc","d_fl","d_fr","d_rl","d_rr","acp","pump","pump2","fan","vlvA","vlvR","mcool","mt1","mt2","mt3","lvV","lvA","dcdcT","dcW","dcSet","acT1","acT2","igm","csum","pdis","pchg","odo","soh","soh2","socd","socRaw","cmaxNo","cminNo","maxNo","bout","bsup","csocMax","csocMin","lifeDis","lifeChg","obcT","obcTb","obcTc","obcInV","obcInA","obcOutV","obcOutKw","acV","acA","acLife","lastChW","lastChWh","gridV"]) if (vals[k]!=null && isFinite(vals[k])) { if (REPLAY.on || MIRROR || !valT[k] || tNow-valT[k]<=90000) o[k]=+vals[k]; } return o; })(),
+    x: (()=>{ const o={}; for (const k of ["h28","h30","h31","h32","h33","ped","lacc","d_fl","d_fr","d_rl","d_rr","acp","pump","pump2","fan","vlvA","vlvR","mcool","mt1","mt2","mt3","lvV","lvA","dcdcT","dcW","dcSet","acT1","acT2","igm","csum","pdis","pchg","odo","soh","soh2","socd","socRaw","cmaxNo","cminNo","maxNo","bout","bsup","csocMax","csocMin","lifeDis","lifeChg","obcT","obcTb","obcTc","obcInV","obcInA","obcOutV","obcOutKw","acV","acA","acLife","lastChW","lastChWh","gridV"]) if (vals[k]!=null && isFinite(vals[k])) { if (REPLAY.on || MIRROR || sensorFresh(k,tNow)) o[k]=+vals[k]; } return o; })(),
     ped: o("ped"), lacc: o("lacc"), laccT: valT.lacc || null,
     dsp: aaos("PERF_VEHICLE_SPEED_DISPLAY")!=null ? n(aaos("PERF_VEHICLE_SPEED_DISPLAY")*3.6) : null};
 };
@@ -5564,7 +5636,6 @@ function render(){
   tile("kw", vals.kw, "kW", 1, vals.kw==null?"":vals.kw<-0.3?"Şarj / rejen":vals.kw>0.3?"Çekiş":"Bekleme", vals.kw>0.3?"pos":vals.kw<-0.3?"neg":"");
   for (const e of extras){ const v=vals[e.id]; const dg = v==null ? 1 : Math.abs(v)>=100 ? 0 : Math.abs(v)>=10 ? 1 : 2;
     tile(e.id, v, e.unit||"", dg, raw[e.id] ? "ham "+hex(raw[e.id]) : (chW ? "bekleniyor" : "")); }
-  vals.torqueCalc = torqueCalc();
   for (const [id,k,unit,d] of [["motor","motor","°C",0],["cout","cout","°C",1],["rpm","rpm","d/dk",0],["torque","torque","Nm",0]]){
     if (id==="torque" && defined(k) && vals.torqueCalc!=null && vals.torqueCalc<-5 && (vals.torque==null || vals.torque<=1)){
       tile("torque", vals.torqueCalc, "Nm", 0, "Rejen · güç ve devirden hesaplanan (ünite rejende 0 veriyor)", "neg");
@@ -5572,9 +5643,7 @@ function render(){
     }
     const def=defined(k); $("t-"+id).classList.toggle("na", !def);
     let sub = def ? (raw[k]?"ham "+hex(raw[k]):"bekleniyor") : "Kaynak tanımlı değil (Ayarlar)";
-    if (id==="motor"){ const mi=[vals.mt1,vals.mt2,vals.mt3].filter(x=>x!=null&&isFinite(x));
-      const ms=[mi.length?"iç "+mi.map(x=>fmt(x,0)).join("/")+"°":null, vals.mcool!=null?"sıvı "+fmt(vals.mcool,0)+"°":null].filter(Boolean);
-      if (ms.length) sub = ms.join(" · "); }
+    if (id==="motor" && vals.mcool!=null) sub="sıvı "+fmt(vals.mcool,0)+"°";
     tile(id, vals[k], unit, d, sub, id==="rpm"||id==="torque" ? (vals[k]<0?"neg":vals[k]>0?"pos":"") : "");
     $("t-"+id).querySelector(".src").textContent = def ? (UNIT_NAMES[pcfg.sources[k].tx.toUpperCase()]||"tanımlı") : "tanımsız";
   }
@@ -5603,8 +5672,8 @@ function render(){
   const fresh = geo.t && now-geo.t<5000, gps = fresh ? geo.spd : null;
   const cs = carSpeed(), car = cs.v;
   if (vals.avg==null && aaos("EV_BATTERY_AVERAGE_TEMPERATURE")!=null) tile("avg", aaos("EV_BATTERY_AVERAGE_TEMPERATURE"), "°C", 1, "Kaynak: araç (Android Automotive)");
-  if (vals.kw==null && aaos("EV_BATTERY_INSTANTANEOUS_CHARGE_RATE")!=null){ const k=aaosPower(); tile("kw", k, "kW", 1, "Kaynak: araç (Android Automotive)", k>0.3?"pos":k<-0.3?"neg":""); }
-  { const ic=instCons(); vals.inst=ic; vals.cons60=cons60(); const s=$("t-kw").querySelector(".s"); if (ic!=null) s.textContent = (s.textContent.split(" · anlık")[0]) + " · anlık " + fmt(ic,1) + " kWh/100 km"; }
+  if (vals.kw==null && powerAt(now).aa!=null){ const k=aaosPower(); tile("kw", k, "kW", 1, "Kaynak: araç (Android Automotive)", k>0.3?"pos":k<-0.3?"neg":""); }
+  { const ic=instCons(); vals.inst=ic; vals.cons60=cons60(); valT.inst=valT.cons60=valT.kw; const s=$("t-kw").querySelector(".s"); if (ic!=null) s.textContent = (s.textContent.split(" · anlık")[0]) + " · anlık " + fmt(ic,1) + " kWh/100 km"; }
   { const out=aaos("ENV_OUTSIDE_TEMPERATURE"), rng=aaos("RANGE_REMAINING"); const el=$("t-soc").querySelector(".s");
     const extra=[out!=null?`Dış ${fmt(out,1)} °C`:null, rng!=null?`Menzil ${fmt(rng/1000,0)} km`:null].filter(Boolean);
     if (extra.length) el.textContent = [el.textContent, ...extra].filter(Boolean).join(" · "); }
@@ -5627,7 +5696,7 @@ function render(){
   $("t-tires").classList.toggle("empty", !anyTire && !fromCar);
   $("tireNote").textContent = fromCar ? "Kaynak: aracın kendi lastik basıncı verisi." : !anyTire ? "OBD'de lastik basıncı kodu henüz bulunamadı. Orta ekranda araç bu veriyi verirse burada görünür." : cand ? "Kaynak doğrulanmadı: araç ekranındaki basınçla karşılaştırın." : "";
   if (speed.cyc.length>1){ const hz=(speed.cyc.length-1)/((speed.cyc.at(-1)-speed.cyc[0])/1000||1), ms=speed.req.reduce((a,b)=>a+b,0)/(speed.req.length||1);
-    $("rateInfo").textContent=`${fmt(hz,1)} tur/sn · istek ${fmt(ms,0)} ms · tek-cevap ${suffix?"açık":"kapalı"} · çoklu okuma ${Object.entries(window.ex30Multi()).map(([k,v])=>k+" "+v).join(", ")||"–"}`; }
+    $("rateInfo").textContent=`${fmt(hz,1)} örnek/sn · istek ${fmt(ms,0)} ms · tek-cevap ${suffix?"açık":"kapalı"} · çoklu okuma ${Object.entries(window.ex30Multi()).map(([k,v])=>k+" "+v).join(", ")||"–"}`; }
 }
 function renderTrip(now, pct){
   const keys=[...tripKeys(),"auto"], sig=keys.map(k=>k+":"+(k==="auto"?"":tripName(trips[k])+(trips[k].paused?"⏸":""))).join("|");
@@ -5681,11 +5750,24 @@ function renderTripHist(){
 }
 // Motor torku tahmini: batarya gücü / açısal hız. Rejende negatif.
 // (Ünitenin E304 değeri yalnızca çekiş torkunu veriyor, rejende 0'da kalıyor.)
-function torqueCalc(){
+function fresh(t,now,limit){ return !!t && now>=t && now-t<=limit; }
+function sensorFresh(k,now){
+  const limit=/^(w_|brk|brake$|inst$|cons60$|lacc$|volt$|cur$|kw$|rpm$|torque|ped$|acc_g$)/.test(k) ? 2500 : k==="vspd" ? 5000 : 90000;
+  return fresh(valT[k],now,limit) && !(OBC_ONLY.has(k) && isMovingNow() && !CHG.on);
+}
+function powerAt(now){
+  const at=carT.EV_BATTERY_INSTANTANEOUS_CHARGE_RATE, ot=Math.min(valT.volt,valT.cur);
+  const aa=fresh(at,now,2500) ? aaosPower() : null;
+  const obd=running && vals.volt!=null && vals.cur!=null && fresh(ot,now,2500) &&
+    Math.abs(valT.volt-valT.cur)<=1000 ? vals.volt*vals.cur*sign/1000 : null;
+  return {aa,obd,at,ot,selected:aa??obd,source:aa!=null?"AAOS":obd!=null?"OBD":"",time:aa!=null?at:obd!=null?ot:0};
+}
+function torqueCalc(now){
+  if (!fresh(valT.kw,now,2500) || !fresh(valT.rpm,now,2500) || Math.abs(valT.kw-valT.rpm)>500) return null;
   const P=vals.kw, rpm=vals.rpm; if (P==null || rpm==null || Math.abs(rpm)<500) return null;
   const w=Math.abs(rpm)*2*Math.PI/60; return P>0 ? P*1000*0.9/w : P*1000/0.9/w;
 }
-const hex=b=>b.map(x=>x.toString(16).padStart(2,"0")).join(" ").toUpperCase();
+const hex=b=>Array.from(b).map(x=>x.toString(16).padStart(2,"0")).join(" ").toUpperCase();
 
 // ============ Oturum kaydı (IndexedDB, CSV) ============
 const LOG_COLS = [["avg","bat_ort_C"],["cin","sogutma_giris_C"],["cout","guc_aktarma_sogutma_C"],["motor","motor_C"],["soc","sarj_yuzde"],
@@ -5703,7 +5785,67 @@ const LOG_COLS = [["avg","bat_ort_C"],["cin","sogutma_giris_C"],["cout","guc_akt
   ["socRaw","bms_ham_sarj_yuzde"],["cmaxNo","hucre_maks_no"],["cminNo","hucre_min_no"],["obcInV","obc_sebeke_EE1C_V"],["obcInA","obc_akim_EE19_A"],["obcOutV","obc_cikis_EE1A_V"],["obcOutKw","obc_cikis_EE1B_kW"]];
 const p2=n=>String(n).padStart(2,"0");
 const localStamp = t => { const d=new Date(t); return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3,"0")}`; };
-const LOG_HEADER = "zaman," + LOG_COLS.map(c=>c[1]).join(",");
+// Eski oturumlarda bu sabit sütunların hemen arkasından kullanıcı alanları gelir.
+const POWER_COLS=[["obd_kw","obd_guc_kW"],["powerSrc","guc_kaynagi"],["obdAge","obd_guc_yasi_ms"],["aaAge","aaos_guc_yasi_ms"]];
+const AGE_COLS=LOG_COLS.filter(([k])=>!["lat","lon","odo","auto","a_kw"].includes(k)).map(([k,n])=>["age_"+k,n+"_yasi_ms"]);
+const experimental={pdis:"489E",pchg:"489C",mt1:"E348",mt2:"E349",mt3:"E350"};
+const v2Name=(k,n)=>experimental[k] ? n+"_"+experimental[k]+"_deneysel" : n;
+const LOG_V2=LOG_COLS.map(([k,n])=>[k,v2Name(k,n)]).concat(POWER_COLS,AGE_COLS);
+const logColumns=s=>s.schema===2 ? LOG_V2 : LOG_COLS;
+const AA_KEYS={
+  a_gear:"GEAR_SELECTION",a_port:"EV_CHARGE_PORT_CONNECTED",a_tRem:"EV_CHARGE_TIME_REMAINING",
+  a_lim:"EV_CHARGE_PERCENT_LIMIT",a_stop:"EV_STOPPING_MODE",a_pb:"PARKING_BRAKE_ON",
+  a_ign:"IGNITION_STATE",a_eff:"INSTANTANEOUS_EV_EFFICIENCY"
+};
+function sensorTime(k,power){
+  if (k==="kw") return power.time;
+  if (k==="gps") return geo.t;
+  if (k==="alt") return geo.altT;
+  if (k==="grade") return GR.t;
+  if (k==="slip") return Math.min(...["w_fl","w_fr","w_rl","w_rr"].map(w=>valT[w]));
+  if (k==="a_soc") return Math.min(carT.EV_BATTERY_LEVEL,carT.EV_CURRENT_BATTERY_CAPACITY);
+  if (k==="a_gear" && aaos("GEAR_SELECTION")==null) return carT.CURRENT_GEAR;
+  if (k.startsWith("a_")) return carT[AA_KEYS[k] || RP_CAR[k]?.[0]];
+  if (k==="vspd" && aaosSpeed()!=null) return carT[aaos("PERF_VEHICLE_SPEED")!=null?"PERF_VEHICLE_SPEED":"PERF_VEHICLE_SPEED_DISPLAY"];
+  if (k.startsWith("p_") && aaosTire(k.slice(2))!=null) return carT["TIRE_PRESSURE@"+WHEEL_AREA[k.slice(2)]];
+  return valT[k];
+}
+function stampLog(v,now,power){
+  const age=t=>t && t<=now ? now-t : null;
+  Object.assign(v,{obd_kw:power.obd,powerSrc:power.source,obdAge:age(power.ot),aaAge:age(power.at)});
+  for (const [id] of AGE_COLS){
+    const k=id.slice(4), t=sensorTime(k,power);
+    v[id]=age(t);
+    // AAOS durum özellikleri yalnız değişince gelir. Akış verileri daha hızlı eskir.
+    if (k.startsWith("a_") || k==="vspd" || k.startsWith("p_")){
+      const ms=["a_spd","a_dsp","vspd"].includes(k) ? 5000 : k.startsWith("p_") && aaosTire(k.slice(2))==null ? 90000 : 1800000;
+      if (!fresh(t,now,ms)) v[k]=null;
+    } else if (!["alt","gps","kw","grade","slip"].includes(k) && !sensorFresh(k,now)) v[k]=null;
+  }
+  for (const e of logSess.extra||[]){
+    v["age_"+e.id]=age(valT[e.id]);
+    if (!sensorFresh(e.id,now)) v[e.id]=null;
+  }
+  if (v.kw==null || v.rpm==null || v.kw!==vals.kw) v.torqueCalc=null;
+}
+// Ham cevaplar yalnız yerel parçada. Eşitleme ve Telegram sadece c.text okur.
+let diagPending=[], diagRows=[];
+function captureDid(tx,did,b,t){
+  if (!pcfg.logRaw || logSess?.src!=="obd" || diagPending.length>=512) return;
+  const allowed=tx===BMS.tx ? /^(4802|4803|489C|489E)$/ : tx==="1DD01637" ? /^(E303|E304|E348|E349|E350)$/ : tx==="1DD01701" ? /^2B(06|07|08|09|11)$/ : null;
+  if (allowed?.test(did)) diagPending.push([t,tx,did,hex(b)].join(":"));
+}
+function extraColumns(s){
+  const extras=s.extra||[];
+  return s.schema===2 ? extras.concat(extras.map(e=>({id:"age_"+e.id,name:e.name+"_yasi_ms"}))) : extras;
+}
+function localCsv(s,chunks){
+  const diag=chunks.some(c=>c.diag?.some(Boolean));
+  const headers=["zaman",...logColumns(s).map(c=>c[1]),...extraColumns(s).map(e=>String(e.name).replace(/[,\r\n]/g," "))];
+  if (diag) headers.push("ham_obd");
+  const body=chunks.map(c=>diag ? c.text.trimEnd().split("\n").map((line,i)=>line+","+(c.diag?.[i]||"")).join("\n")+"\n" : c.text).join("");
+  return headers.join(",")+"\n"+body;
+}
 let db=null, logSess=null, logBuf=[], lastLogRow=0, logFlushTimer=null;
 function openDb(){ return new Promise(res=>{ try{ const r=indexedDB.open("ex30log",1);
   r.onupgradeneeded=()=>{ const d=r.result; d.createObjectStore("sessions",{keyPath:"id"}); const c=d.createObjectStore("chunks",{autoIncrement:true}); c.createIndex("sid","sid"); };
@@ -5721,32 +5863,36 @@ async function logStart(src="obd"){
   if (!db) db = await openDb(); if (!db){ log("Kayıt veritabanı açılamadı"); return; }
   // Bağlantı koptu ve 5 dk içinde geri geldiyse aynı oturuma devam: kayıt bölünmez, kaybolmaz
   const prev = logLast && logLast.src===src && Date.now()-logLast.t < 300000 ? await idb(tx("sessions","readonly").get(logLast.id)) : null;
-  if (prev){ logSess = prev; log("Bağlantı geri geldi: önceki kayda devam ediliyor"); }
-  else logSess = {id:String(Date.now()), start:Date.now(), end:Date.now(), rows:0, bytes:0, mode:pcfg.logMode, src, extra:src==="obd"?extras.map(e=>({id:e.id, name:e.name})):[]};
-  await idb(tx("sessions","readwrite").put(logSess)); logBuf=[]; lastLogRow=0;
+  if (prev?.schema===2){ logSess = prev; log("Bağlantı geri geldi: önceki kayda devam ediliyor"); }
+  else logSess = {schema:2,id:String(Date.now()), start:Date.now(), end:Date.now(), rows:0, bytes:0, mode:pcfg.logMode, src, extra:src==="obd"?extras.map(e=>({id:e.id, name:e.name})):[]};
+  await idb(tx("sessions","readwrite").put(logSess)); logBuf=[]; diagPending=[]; diagRows=[]; lastLogRow=0;
   $("recPill").style.display=""; logFlushTimer=setInterval(logFlush, 5000); if (!prev) log(src==="arac" ? "Araç verisi kaydı başladı (OBD yok)" : "Oturum kaydı başladı");
   } finally { logStarting=false; }
 }
-function logRow(now){
+function logRow(now,power=powerAt(now)){
   if (!logSess) return; if (+pcfg.logMode && now-lastLogRow < +pcfg.logMode) return; lastLogRow=now;
-  const v = Object.assign({}, vals, {vspd: carSpeed().v, p_fl: aaosTire("fl") ?? vals.p_fl, p_fr: aaosTire("fr") ?? vals.p_fr, p_rl: aaosTire("rl") ?? vals.p_rl, p_rr: aaosTire("rr") ?? vals.p_rr, gps: (geo.t && now-geo.t<5000) ? geo.spd : null, lat: geo.t && now-geo.t<10000 ? geo.last?.lat : null, lon: geo.t && now-geo.t<10000 ? geo.last?.lon : null, alt: (geo.alt!=null && now-geo.altT<15000) ? geo.alt : null, auto: trips.auto ? 1 : 0});
-  for (const w of ["w_fl","w_fr","w_rl","w_rr"]) if (!valT[w] || now-valT[w] > 2500) v[w]=null;
-  if (logSess.src==="arac") for (const k in valT) if (now-valT[k] > 10000) v[k]=null;   // OBD koptuysa eski OBD değerlerini yazma
-  Object.assign(v, {a_kw: aaosPower(), a_kwh: aaos("EV_BATTERY_LEVEL")!=null ? aaos("EV_BATTERY_LEVEL")/1000 : null, a_cap: aaos("EV_CURRENT_BATTERY_CAPACITY")!=null ? aaos("EV_CURRENT_BATTERY_CAPACITY")/1000 : null,
+  const v = Object.assign({}, vals, {vspd: carSpeed().v, p_fl: aaosTire("fl") ?? vals.p_fl, p_fr: aaosTire("fr") ?? vals.p_fr, p_rl: aaosTire("rl") ?? vals.p_rl, p_rr: aaosTire("rr") ?? vals.p_rr, gps: (geo.t && now-geo.t<5000) ? geo.spd : null, lat:null, lon:null, alt: (geo.alt!=null && now-geo.altT<15000) ? geo.alt : null, auto: trips.auto ? 1 : 0});
+  Object.assign(v, {kw:power.selected, a_kw:power.aa, a_kwh: aaos("EV_BATTERY_LEVEL")!=null ? aaos("EV_BATTERY_LEVEL")/1000 : null, a_cap: aaos("EV_CURRENT_BATTERY_CAPACITY")!=null ? aaos("EV_CURRENT_BATTERY_CAPACITY")/1000 : null,
     a_rng: aaos("RANGE_REMAINING")!=null ? aaos("RANGE_REMAINING")/1000 : null, a_dsp: aaos("PERF_VEHICLE_SPEED_DISPLAY")!=null ? aaos("PERF_VEHICLE_SPEED_DISPLAY")*3.6 : null,
     a_spd: aaos("PERF_VEHICLE_SPEED")!=null ? aaos("PERF_VEHICLE_SPEED")*3.6 : null, a_out: aaos("ENV_OUTSIDE_TEMPERATURE"), a_rgn: aaos("EV_REGENERATIVE_BRAKING_STATE"), a_chg: aaos("EV_CHARGE_STATE"),
     a_soc: aaosSoc(), a_batT: aaos("EV_BATTERY_AVERAGE_TEMPERATURE"), a_gear: aaos("GEAR_SELECTION") ?? aaos("CURRENT_GEAR"),
     a_port: aaosBool("EV_CHARGE_PORT_CONNECTED"), a_tRem: aaos("EV_CHARGE_TIME_REMAINING")!=null && aaos("EV_CHARGE_TIME_REMAINING")>=0 ? Math.round(aaos("EV_CHARGE_TIME_REMAINING")/60) : null,
     a_lim: aaos("EV_CHARGE_PERCENT_LIMIT"), a_stop: aaos("EV_STOPPING_MODE"), a_pb: aaosBool("PARKING_BRAKE_ON"), a_ign: aaos("IGNITION_STATE"), a_eff: aaos("INSTANTANEOUS_EV_EFFICIENCY"), grade: gradeNow()!=null ? Math.round(gradeNow()*10)/10 : null});
+  stampLog(v,now,power);
   v.slip = [v.w_fl,v.w_fr,v.w_rl,v.w_rr].every(x=>x!=null) ? (v.w_rl+v.w_rr-v.w_fl-v.w_fr)/2 : null;
-  const cols = LOG_COLS.map(c=>c[0]).concat((logSess.extra||[]).map(e=>e.id));
-  const line = localStamp(now) + "," + cols.map(k=>{ const x=v[k]; return x==null||!isFinite(x) ? "" : (k==="lat"||k==="lon" ? (+x).toFixed(6) : +(+x).toFixed(3)); }).join(",");
+  const cols = LOG_V2.map(c=>c[0]).concat(extraColumns(logSess).map(e=>e.id));
+  const line=localStamp(now)+","+cols.map(k=>{
+    const x=v[k];
+    if (k==="powerSrc") return x;
+    return x==null||!isFinite(x) ? "" : +(+x).toFixed(3);
+  }).join(",");
+  diagRows.push(pcfg.logRaw ? diagPending.join("|") : ""); diagPending=[];
   logBuf.push(line); logSess.rows++; logSess.bytes += line.length+1; logSess.end=now;
 }
 async function logFlush(){
   if (!logSess || !db || !logBuf.length) return;
-  const text = logBuf.join("\n")+"\n"; logBuf=[];
-  try{ await idb(tx("chunks","readwrite").add({sid:logSess.id, text})); await idb(tx("sessions","readwrite").put(logSess)); }catch(e){ log("Kayıt yazılamadı: "+e.message); }
+  const text = logBuf.join("\n")+"\n"; logBuf=[]; const diag=diagRows; diagRows=[];
+  try{ await idb(tx("chunks","readwrite").add({sid:logSess.id, text, diag})); await idb(tx("sessions","readwrite").put(logSess)); }catch(e){ log("Kayıt yazılamadı: "+e.message); }
 }
 let logLast = null;   // son kapanan oturum: kısa kopmada devam için
 window.ex30Rec = () => logSess ? logSess.src : null;
@@ -5770,7 +5916,7 @@ async function logExport(id){
   if (logSess && logSess.id===id) await logFlush();
   const s = await idb(tx("sessions","readonly").get(id)); if (!s) return;
   const chunks = await idb(tx("chunks","readonly").index("sid").getAll(id));
-  const text = LOG_HEADER + (s.extra||[]).map(e=>","+String(e.name).replace(/[,\n]/g," ")).join("") + "\n" + chunks.map(c=>c.text).join("");
+  const text=localCsv(s,chunks);
   const name = "EX30_" + localStamp(s.start).slice(0,19).replace(/[: ]/g,"-") + ".csv";
   saveText(name, text);
 }
@@ -5780,9 +5926,8 @@ async function logToTg(id, btn){
   if (logSess && logSess.id===id) await logFlush();
   const s = await idb(tx("sessions","readonly").get(id)); if (!s) return;
   const chunks = await idb(tx("chunks","readonly").index("sid").getAll(id));
-  const names=["zaman", ...LOG_COLS.map(c=>c[1])], keep=names.map(n=>!TG_PRIVATE.test(n));
-  const out=[names.filter((n,i)=>keep[i]).join(",")];
-  for (const c of chunks) for (const line of c.text.split("\n")){ if (!line) continue; const v=line.split(","); out.push(names.map((n,i)=>keep[i]?(v[i]??""):null).filter(x=>x!==null).join(",")); }
+  const names=tgColumns(), out=[names.join(",")];
+  for (const c of chunks) for (const line of c.text.split("\n")) if (line) out.push(tgRow(s,line));
   const name="EX30_"+localStamp(s.start).slice(0,19).replace(/[: ]/g,"-")+".csv";
   btn.disabled=true; btn.textContent="Gönderiliyor…";
   const r = await tgCall("sendDocument", {chat_id:TG.chat, caption:`${localStamp(s.start).slice(0,16)} kaydı · ${out.length-1} satır (${tgDevice()})`}, {name, text:out.join("\n")+"\n"});
@@ -5822,6 +5967,23 @@ function defined(k){ const s=pcfg.sources[k]; return !!(s && s.tx && s.rx && s.d
 function log(s){ try{ window.ex30Ev && window.ex30Ev(s,"panel"); }catch{} const el=$("log"); el.textContent += new Date().toLocaleTimeString("tr-TR")+"  "+s+"\n"; el.scrollTop=el.scrollHeight; }
 function setPill(c,t){ const p=$("pill"); p.className="pill "+c; p.textContent=t; }
 
+function applyTheme(mode){
+  document.documentElement.dataset.theme=mode;
+  document.querySelector('meta[name="theme-color"]').content=mode==="light"?"#eef2f4":"#0b0d11";
+  for (const b of document.querySelectorAll(".theme-row button")){
+    const selected=b.dataset.mode===mode;
+    b.classList.toggle("act",selected);
+    b.setAttribute("aria-pressed",String(selected));
+  }
+  if (HOST) window.parent.ex30Theme?.(mode);
+}
+for (const b of document.querySelectorAll(".theme-row button")) b.onclick=()=>{
+  applyTheme(b.dataset.mode);
+  try{ localStorage.setItem("ex30.theme",b.dataset.mode); }catch{}
+};
+applyTheme(document.documentElement.dataset.theme||"dark");
+$("routeTiles").checked=store.get("routeTiles",false)===true;
+$("routeTiles").onchange=()=>store.set("routeTiles",$("routeTiles").checked);
 // Ayarlar: kaynak tablosu
 const FIELDS=["tx","rx","did","start","len","scale","offset","every"];
 function buildSrcTable(){
@@ -5838,8 +6000,9 @@ $("btnDefaults").onclick=async ()=>{ if (!await ASK("Kaynak tanımları varsayı
 $("btnCopy").onclick=async()=>{ try{ await CLIP().writeText($("srcJson").value); log("Kopyalandı"); }catch{ log("Kopyalanamadı"); } };
 $("btnAaosCopy").onclick=async()=>{ try{ await CLIP().writeText($("aaosStatus").textContent+"\n"+$("aaosList").textContent); log("Kopyalandı"); }catch{} };
 $("btnAaosRetry").onclick=()=>{ try{ AndroidCar.start(); }catch{} };
-$("btnSet").onclick=()=>{ renderAaos(); buildSrcTable(); $("interval").value=String(pcfg.interval); $("logOn").checked=!!pcfg.logOn; $("logMode").value=String(pcfg.logMode); $("keepDays").value=String(pcfg.keepDays??30); storeInfo(); renderLogs(); $("dlg").showModal(); };
+$("btnSet").onclick=()=>{ renderAaos(); buildSrcTable(); $("interval").value=String(pcfg.interval); $("logRaw").checked=!!pcfg.logRaw; $("logOn").checked=!!pcfg.logOn; $("logMode").value=String(pcfg.logMode); $("keepDays").value=String(pcfg.keepDays??30); storeInfo(); renderLogs(); $("dlg").showModal(); };
 $("logOn").onchange=()=>{ pcfg.logOn=$("logOn").checked; savePcfg(); if (!pcfg.logOn) logStop(); else if (chW && !logSess) logStart("obd"); };
+$("logRaw").onchange=()=>{ pcfg.logRaw=$("logRaw").checked; if (!pcfg.logRaw) diagPending=[]; savePcfg(); };
 $("logMode").onchange=()=>{ pcfg.logMode=$("logMode").value; savePcfg(); };
 $("keepDays").onchange=()=>{ pcfg.keepDays=+$("keepDays").value; savePcfg(); store.set("pruneT", 0); pruneOld(true); };
 // Eski kayıtları temizleme (günde bir): ham oturum kayıtları (CSV verisi) silinir; şarj kayıtlarının ölçüm noktaları
@@ -5877,7 +6040,7 @@ function evRender(){ const bad=Object.values(didStat).filter(x=>x.bos>0).length;
 $("evDl").onclick=()=>saveText(evName(), evDoc(), "application/json");
 $("evTg").onclick=async()=>{ const b=$("evTg"); b.disabled=true; b.textContent="Gönderiliyor…"; const ok = window.ex30TgDoc ? await window.ex30TgDoc(evName(), evDoc(), "EX30 olay kaydı") : false; b.disabled=false; b.textContent = ok ? "Gönderildi ✓" : "Gönderilemedi (Telegram bağlı mı?)"; setTimeout(()=>b.textContent="Telegram'a gönder", 4000); };
 $("evClear").onclick=async ()=>{ if (!await ASK("Olay kaydı temizlensin mi?", "Temizle")) return; EV=[]; for (const k in didStat) delete didStat[k]; evDirty=true; evRender(); };
-window.ex30OpenSessions = () => { $("logOn").checked=!!pcfg.logOn; $("logMode").value=String(pcfg.logMode); $("keepDays").value=String(pcfg.keepDays??30); storeInfo(); renderLogs(); if (typeof tgRender==="function") tgRender(); evRender(); $("dlgSess").showModal(); };
+window.ex30OpenSessions = () => { $("logRaw").checked=!!pcfg.logRaw; $("logOn").checked=!!pcfg.logOn; $("logMode").value=String(pcfg.logMode); $("keepDays").value=String(pcfg.keepDays??30); storeInfo(); renderLogs(); if (typeof tgRender==="function") tgRender(); evRender(); $("dlgSess").showModal(); };
 $("btnSessClose").onclick=()=>$("dlgSess").close();
 $("btnClose").onclick=()=>$("dlg").close();
 $("interval").onchange=()=>{ pcfg.interval=+$("interval").value; savePcfg(); };
@@ -5927,14 +6090,27 @@ if (!MIRROR) bgEvery(()=>{
 //  Telegram: yolculuk bitince özet + konumsuz CSV (telefon, Android Auto ve orta ekran)
 // =====================================================================
 const TG = Object.assign({token:"", chat:null, chatName:"", bot:"", sum:true, csv:true}, store.get("tg", {}));
-// Dışarı gitmeyecek sütunlar: konum, irtifa, km sayacı ve kimlik sayılabilecek her şey. Yeni sütun bu adlardan birini taşıyorsa o da gitmez.
-const TG_PRIVATE = /enlem|boylam|irtifa|konum|^lat|^lon|km_sayac|odo|vin|sasi|şasi|plaka|mac|adres/i;
-let tgQ = store.get("tgQueue", []), tgBusy=false, tgSeq=0; const tgWait={};
+// Telemetri dışında özel sütunları ve ham teşhisi Telegram CSV dosyasına alma.
+const TG_PRIVATE = /^(?:enlem|boylam|lat|lon|lng|latitude|longitude)(?:_|$)|konum|km_sayac|odo|vin|sasi|şasi|plaka|mac|adres|rota_(?:iz|bas|bit)|ham_obd/i;
+const TG_COLS=LOG_V2.map(([,name],i)=>({name,i})).filter(c=>!TG_PRIVATE.test(c.name));
+function tgColumns(){ return ["zaman",...TG_COLS.map(c=>c.name)]; }
+function tgRow(s,line){
+  const v=line.split(","), n=logColumns(s).length;
+  return [v[0],...TG_COLS.map(c=>c.i<n ? v[c.i+1]??"" : "")].join(",");
+}
+let tgQ = store.get("tgQueue", []).filter(it=>it.kind!=="map"), tgBusy=false, tgSeq=0; const tgWait={};
 window.__tgDone = (id, ok, body) => { const w=tgWait[id]; if (w){ delete tgWait[id]; w(body); } };
 // Şarj oturumu gibi hazır metin/dosya: sıraya alınır (internet yoksa sonra gider)
 window.ex30TgQueue = (text, doc) => { if (!TG.token || !TG.chat) return false; tgEnqueue({kind:"sum", text}); if (doc) tgEnqueue({kind:"doc", name:doc.name, text:doc.text, caption:doc.caption}); return true; };
 window.ex30TgDoc = async (name, text, caption) => { if (!TG.token || !TG.chat) return false; const r = await tgCall("sendDocument", {chat_id:TG.chat, caption}, {name, text}); return !!(r && r.ok); };
 function tgCall(method, params, file){
+  if (!["getMe","getUpdates","sendMessage","sendDocument"].includes(method) || file?.text?.startsWith("base64:"))
+    return Promise.resolve({ok:false,error_code:400,description:"İzin verilmeyen aktarım"});
+  // Önceki sürümde sıraya alınmış şarj özetinde istasyon adı bulunabilir.
+  if (params.text) params.text=params.text.split("\n").filter(line=>!/^İstasyon:/.test(line)).join("\n");
+  const payload=[file?.text,params.text,params.caption].join("\n");
+  if (/(?:^|[,;"\s])(?:lat(?:itude)?|lon(?:gitude)?|lng|enlem|boylam|rota_(?:iz|bas|bit)|ham_obd)["\s]*(?:[:,=]|$)/im.test(payload) || /(?:maps\.google|google\.com\/maps|geo:|[-+]?\d{1,2}\.\d{5,}\s*,\s*[-+]?\d{1,3}\.\d{5,})/i.test(payload) )
+    return Promise.resolve({ok:false,error_code:400,description:"Konum veya ham veri içeren dosya engellendi"});
   const AB = window.AndroidBle || (HOST && window.parent.AndroidBle);
   if (AB && AB.tg) return new Promise(res=>{
     const id="t"+(++tgSeq);
@@ -5945,8 +6121,7 @@ function tgCall(method, params, file){
   const url = `https://api.telegram.org/bot${TG.token}/${method}`;
   let opt;
   if (file){ const fd=new FormData(); for (const k in params) fd.append(k, params[k]);
-    if (file.text.startsWith("base64:")){ const bin=atob(file.text.slice(7)), u=new Uint8Array(bin.length); for (let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); fd.append("photo", new Blob([u],{type:"image/png"}), file.name); }
-    else fd.append("document", new Blob([file.text],{type:"text/csv"}), file.name);
+    fd.append("document", new Blob([file.text],{type:"text/csv"}), file.name);
     opt={method:"POST", body:fd}; }
   else opt={method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(params||{})};
   return fetch(url, opt).then(r=>r.json()).catch(e=>({ok:false, description:"Bağlantı yok"}));
@@ -5979,13 +6154,12 @@ async function tgTripCsv(start, end){
   const a=localStamp(start), b=localStamp(end+1000);
   const list=(await idb(tx("sessions","readonly").getAll())).filter(s=>s.start<=end+1000 && ((logSess && s.id===logSess.id) || (s.end ?? Infinity)>=start)).sort((x,y)=>x.start-y.start);
   if (!list.length) return null;
-  const names=["zaman", ...LOG_COLS.map(c=>c[1])], keep=names.map((n,i)=>!TG_PRIVATE.test(n));
-  const out=[names.filter((n,i)=>keep[i]).join(",")];
+  const names=tgColumns(), out=[names.join(",")];
   for (const s of list){
     const chunks = await idb(tx("chunks","readonly").index("sid").getAll(s.id));
     for (const c of chunks) for (const line of c.text.split("\n")){
       if (!line || line<a || line>b) continue;
-      const v=line.split(","); out.push(names.map((n,i)=>keep[i]?(v[i]??""):null).filter(x=>x!==null).join(","));
+      out.push(tgRow(s,line));
     }
   }
   if (out.length<2) return null;
@@ -5999,10 +6173,7 @@ async function tgFlush(){
       const it=tgQ[0]; let r;
       if (it.kind==="sum") r = await tgCall("sendMessage", {chat_id:TG.chat, text:it.text});
       else if (it.kind==="doc") r = await tgCall("sendDocument", {chat_id:TG.chat, caption:it.caption||""}, {name:it.name, text:it.text});
-      else if (it.kind==="map"){ const h=tripHist.find(x=>x.baslangic===it.start); let b64=null;
-        try{ b64 = h && HOST && window.parent.ex30RoutePng ? await window.parent.ex30RoutePng(h, it.caption) : null; }catch{}
-        if (!b64){ tgQ.shift(); log("Yolculuk haritası çizilemedi (iz yok ya da harita karoları yüklenemedi)"); continue; }
-        r = await tgCall("sendPhoto", {chat_id:TG.chat, caption:it.caption||""}, {name:"yolculuk-haritasi.png", text:"base64:"+b64}); }
+      else if (it.kind==="map"){ tgQ.shift(); continue; }
       else { const f = await tgTripCsv(it.start, it.end);
         if (!f){ it.tries=(it.tries||0)+1;   // kayıt henüz diske yazılmamış olabilir: 5 kez (≈5 dk) dene, sonra haber ver
           if (it.tries<5){ TG.err="CSV için kayıt bekleniyor"; break; }
@@ -6025,8 +6196,6 @@ function tgOnTrip(h, a, endT){
   if (!TG.token || !TG.chat) return;
   if (TG.sum) tgEnqueue({kind:"sum", text:tgTripText(h)});
   if (TG.csv) tgEnqueue({kind:"csv", start:a.start, end:endT, caption:`${h.baslangic.slice(0,16)} yolculuk kaydı (${tgDevice()})`});
-  // Harita görseli konum içerir: yalnızca kullanıcı açıkça açtıysa (varsayılan kapalı)
-  if (TG.map && h.rota_iz) tgEnqueue({kind:"map", start:h.baslangic, caption:`${h.baslangic.slice(0,16)} yolculuk haritası · ${(h.km_arac>0.5?h.km_arac:h.km_gps||0).toFixed(1)} km · ${h.tuketim_kWh100??"–"} kWh/100 km`});
 }
 // Ayarlar > İzinler (yalnız Android uygulamasında)
 const AB = () => { try{ return window.AndroidBle || (window.parent!==window && window.parent.AndroidBle) || null; }catch{ return window.AndroidBle||null; } };
@@ -6040,7 +6209,7 @@ setInterval(() => { if ($("dlg").open) permDraw(); }, 1500); setTimeout(permDraw
 window.ex30TgState = () => ({token:!!TG.token, chat:!!TG.chat, bot:TG.bot||"", chatName:TG.chatName||"", q:tgQ.length, last:TG.last||null, err:TG.err||""});
 function tgRender(){
   const el=$("tgInfo"); if (!el) return;
-  $("tgSum").checked=!!TG.sum; $("tgCsv").checked=!!TG.csv; $("tgMap").checked=!!TG.map;
+  $("tgSum").checked=!!TG.sum; $("tgCsv").checked=!!TG.csv;
   el.textContent = !TG.token ? "Bağlı değil. Telegram'da @BotFather → /newbot ile bot oluşturun, botunuza bir mesaj yazın, anahtarı buraya girip Bağla'ya basın."
     : !TG.chat ? "Anahtar kayıtlı ama sohbet bulunamadı: botunuza Telegram'dan bir mesaj yazıp yeniden Bağla'ya basın."
     : `Bağlı: @${TG.bot} → ${TG.chatName}. ` + (tgQ.length ? `Gönderilmeyi bekleyen: ${tgQ.length}. ` : "") + (TG.last ? "Son gönderim "+new Date(TG.last).toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+". " : "") + (TG.err ? "Son sorun: "+TG.err : "");
@@ -6061,7 +6230,6 @@ $("tgLink").onclick = async () => {
 };
 $("tgSum").onchange=()=>{ TG.sum=$("tgSum").checked; store.set("tg", TG); };
 $("tgCsv").onchange=()=>{ TG.csv=$("tgCsv").checked; store.set("tg", TG); };
-$("tgMap").onchange=()=>{ TG.map=$("tgMap").checked; store.set("tg", TG); };
 const PAR = () => { try{ return HOST ? window.parent : null; }catch{ return null; } };
 $("bkSave").onclick=()=>{ const P=PAR(); if (!P || !P.ex30BackupSave) return; P.ex30BackupSave(); $("bkMsg").textContent="Yedek dosyası kaydedildi (İndirilenler)."; };
 const bkDo = txt => { const P=PAR(); if (!P || !P.ex30Restore) return; const e=P.ex30Restore(txt); $("bkMsg").textContent = e || "Geri yüklendi, uygulama yenileniyor…"; };
@@ -6081,7 +6249,7 @@ const RP_CAR = {a_kw:["EV_BATTERY_INSTANTANEOUS_CHARGE_RATE",1e6], a_kwh:["EV_BA
   a_rng:["RANGE_REMAINING",1000], a_spd:["PERF_VEHICLE_SPEED",1/3.6], a_dsp:["PERF_VEHICLE_SPEED_DISPLAY",1/3.6], a_out:["ENV_OUTSIDE_TEMPERATURE",1],
   a_rgn:["EV_REGENERATIVE_BRAKING_STATE",1], a_chg:["EV_CHARGE_STATE",1], a_batT:["EV_BATTERY_AVERAGE_TEMPERATURE",1]};
 const RP_SKIP = new Set(["kw","gps","lat","lon","alt","auto","torqueCalc","slip","acc_g","brk_kw","inst"]);   // panelin kendi hesapladıkları
-window.ex30ReplayCols = () => LOG_COLS.map(c=>c.slice());
+window.ex30ReplayCols = () => LOG_COLS.concat(LOG_V2.filter(([k])=>experimental[k])).map(c=>c.slice());
 window.ex30ReplayBegin = () => {
   REPLAY.on = true; running = true; Object.assign(CHG, {on:false, since:0, cand:0, idle:0});
   // gerçek saatle tutulmuş kısıtlayıcılar sanal saatte kilitlenmesin
@@ -6098,11 +6266,12 @@ window.ex30ReplayApply = row => {
   const t=row.t, v=row.v;
   for (const id in v){
     if (RP_SKIP.has(id)) continue;
-    if (RP_CAR[id]){ const [name,k]=RP_CAR[id]; carv[name]=v[id]*k; continue; }
+    if (RP_CAR[id]){ const [name,k]=RP_CAR[id]; carv[name]=v[id]*k; carT[name]=t; continue; }
     if (id.startsWith("a_")) continue;
     vals[id]=v[id]; valT[id]=t;
   }
   if (v.lat!=null && v.lon!=null) onGeo({timestamp:t, coords:{latitude:v.lat, longitude:v.lon, speed:v.gps!=null?v.gps/3.6:null, accuracy:5, altitude:v.alt??null, altitudeAccuracy:v.alt!=null?5:null, heading:null}});
+  else { if (v.alt!=null){ geo.alt=v.alt; geo.altT=t; } if (v.gps!=null){ geo.spd=v.gps; geo.t=t; } }
   sample(true);
 };
 window.ex30ReplayQuiet = q => { REPLAY.quiet = q; if (!q) render(); };

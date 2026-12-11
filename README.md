@@ -79,8 +79,19 @@ uygulamasında desteklenir. Arka planda kayıt, orta ekran ve Android Auto yaln�
 
 - OBD erişimi yalnızca okumadır (standart okuma komutları); araca yazma, ayar değiştirme yoktur.
 - Tüm kayıtlar cihazda tutulur; sunucuya gönderilmez.
-- Telegram isteğe bağlıdır ve bot anahtarı yalnızca cihazda durur. Telegram'a konum, irtifa, kilometre sayacı, şasi numarası (VIN) ve cihaz adresleri gönderilmez.
+- Telegram isteğe bağlıdır ve bot anahtarı yalnızca cihazda durur. Telegram'a koordinatlar, rota resmi, istasyon adı, kilometre sayacı, VIN ve cihaz adresleri gönderilmez. İrtifa ve boylamsal ivme CSV'de kalır. Rota cihazda çizilir. Varsayılan olarak kapalı olan çevrimiçi altlığı açarsanız CARTO görüntülenen bölgeyi görebilir.
 - Eski ham kayıtlar seçilen süreden sonra (varsayılan 30 gün) kendiliğinden silinir; özetler kalır.
+
+## Görünüm
+
+Ayarlar → Tema ile açık veya karanlık görünümü seçebilirsiniz. Seçim cihazda saklanır. Sürüş ekranındaki çubuğun ortası yolculuk ortalamasıdır. Sol taraf ortalama altını, sağ taraf üstünü gösterir. Renk ve işaretli sayı birlikte değişir.
+
+## Kayıtları yorumlama
+
+- CSV aralığı satır sıklığını ayarlar. Bir satırdaki değerler farklı zamanlarda alınabilir. Bağlantı ekranında son 10 saniyedeki OBD istekleri ve başarılı DID yanıtları ayrı gösterilir. İlk 10 saniyede pencere henüz dolmamıştır.
+- `*_yasi_ms` satır anıyla son yanıt arasındaki farktır. Yenilenmeyen hızlı sinyaller 2,5 saniye, diğer OBD ölçümleri genellikle 90 saniye sonra boş kalır. AAOS durum bildirimleri değişime bağlıdır. Cihazın alım saati sensörün dahili ölçüm zamanından farklı olabilir.
+- `guc_kW` seçilen güçtür. `aaos_guc_kW`, `obd_guc_kW` ve `guc_kaynagi` karşılaştırma içindir. Tahmini tork için güç ve devir arasında en fazla 500 ms kabul edilir. 489C/489E güç sınırı olarak kullanılmaz. E348/E349/E350 için ilk bayt eksi 40 dönüşümü doğrulanmamıştır ve motor uyarılarına katılmaz.
+- Oturumlar bölümünde **Ham OBD teşhisi** varsayılan olarak kapalıdır. Açıkken sadece 4802/4803, 489C/489E, E303/E304, E348/E349/E350, 2B06–09 ve 2B11 yanıtları yerel indirmede `ham_obd` sütununa eklenir. Biçim `zaman_ms:ünite:DID:veri_hex`, ayraç `|` ve satır başına en fazla 512 yanıttır. Ek sorgu yapılmaz. Bu sütun Telegram'a ve cihaz eşitlemesine dahil edilmez.
 
 ## Geliştirme
 
