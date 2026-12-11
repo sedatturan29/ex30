@@ -20,7 +20,7 @@
 
 ## Arabada / pistte denenecekler
 
-1. EX30 orta ekran: Play Console'da yeni uygulama (com.ex30.track), Android Automotive OS form faktörü, iç test kanalına imzalı `car` AAB'si. (İmza: CI şimdilik imzasız AAB üretir.)
+1. EX30 orta ekran: PLAY-KURULUM.md adımları (yeni uygulama com.ex30.track, AAOS form faktörü, iç test, imzalı AAB).
    Simgeler: "EX30 Track" (tam, park) ve "EX30 Track Sürüş" (şablon, sürüşte).
 2. Park hâlinde HUD düzeni: `TALL_PORTRAIT` sınıfı seçiliyor mu, yazılar okunuyor mu, sistem çubukları açık mı?
 3. EX30 Track Sürüş: SIM başlat → P → D, HUD yüzeyde akıcı mı, görünür alan (eylem çubuğu) doğru mu, delta çubuğu gecikmesi?

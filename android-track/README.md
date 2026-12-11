@@ -39,7 +39,7 @@ cd android-track
 ./gradlew -Ptrack.jvmOnly=true test
 ```
 
-GitHub'da: **Actions → "EX30 Track derle"** → `EX30-Track` çıktısı: telefon debug APK, orta ekran debug APK ve imzasız orta ekran AAB.
+GitHub'da: **Actions → "EX30 Track derle"** → `EX30-Track` çıktısı: telefon debug APK, orta ekran debug APK ve imzalı Play AAB'si (`EX30-Track-Play-orta-ekran.aab`).
 
 Paketler: `phone` (telefon + park hâlinde orta ekran) ve `car` (orta ekran: EX30 Reader'daki gibi sürüşte açık kalan
 şablon ekranı "EX30 Track Sürüş", HUD yalnızca pist seansında; Play iç test kanalı için).
@@ -62,3 +62,4 @@ pist moduna geçilir; menü ve buton yoktur, **Geri** hareketi çıkar.
 - [ARCHITECTURE.md](ARCHITECTURE.md): mimari
 - [TIMING_ALGORITHMS.md](TIMING_ALGORITHMS.md): tur, sektör ve delta algoritmaları
 - [TASKS.md](TASKS.md): yapılanlar, sıradakiler, arabada denenecekler
+- [PLAY-KURULUM.md](PLAY-KURULUM.md): orta ekrana Play iç testle kurulum

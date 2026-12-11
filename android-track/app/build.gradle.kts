@@ -29,6 +29,26 @@ android {
             minSdk = 29 // app-automotive bunu ister
         }
     }
+    // İmza: anahtar depoda tutulmaz. CI, EX30 Reader ile aynı GitHub Secrets'ı (EX30_KEYSTORE_BASE64 vb.) kullanır.
+    signingConfigs {
+        create("upload") {
+            val ks = file(System.getenv("EX30_KEYSTORE_FILE") ?: "ex30.keystore")
+            val pass = System.getenv("EX30_STORE_PASSWORD")
+            if (ks.exists() && !pass.isNullOrEmpty()) {
+                storeFile = ks
+                storePassword = pass
+                keyAlias = System.getenv("EX30_KEY_ALIAS") ?: "ex30"
+                keyPassword = System.getenv("EX30_KEY_PASSWORD") ?: pass
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            val upload = signingConfigs.getByName("upload")
+            if (upload.storeFile != null) signingConfig = upload
+        }
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

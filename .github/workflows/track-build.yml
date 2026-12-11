@@ -30,14 +30,39 @@ jobs:
       - name: Unit testler (zamanlama, delta, sektör, simülasyon, HUD)
         run: ./gradlew test --no-daemon --stacktrace
 
-      - name: Android derle (telefon APK, orta ekran APK ve AAB)
+      - name: İmza anahtarını hazırla (EX30 Reader ile aynı secret'lar)
+        env:
+          EX30_KEYSTORE_BASE64: ${{ secrets.EX30_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$EX30_KEYSTORE_BASE64" ]; then
+            printf '%s' "$EX30_KEYSTORE_BASE64" | base64 -d > app/ex30.keystore
+          fi
+
+      - name: Android derle (telefon APK, orta ekran APK ve imzalı Play AAB)
+        env:
+          EX30_KEYSTORE_FILE: ex30.keystore
+          EX30_STORE_PASSWORD: ${{ secrets.EX30_STORE_PASSWORD }}
+          EX30_KEY_ALIAS: ${{ secrets.EX30_KEY_ALIAS }}
+          EX30_KEY_PASSWORD: ${{ secrets.EX30_KEY_PASSWORD }}
         run: ./gradlew :app:assemblePhoneDebug :app:assembleCarDebug :app:bundleCarRelease --no-daemon --stacktrace
+
+      - name: İmza anahtarını temizle
+        if: always()
+        run: rm -f app/ex30.keystore
+
+      - name: AAB imzalı mı?
+        run: |
+          if unzip -l app/build/outputs/bundle/carRelease/app-car-release.aab | grep -q 'META-INF/.*\.RSA\|META-INF/.*\.SF'; then
+            echo "AAB imzalı"
+          else
+            echo "::warning::AAB imzasız (secret'lar bu çalışmaya gelmedi)"
+          fi
 
       - name: Çıktıları adlandır
         run: |
           cp app/build/outputs/apk/phone/debug/app-phone-debug.apk ../EX30-Track-telefon-debug.apk
           cp app/build/outputs/apk/car/debug/app-car-debug.apk ../EX30-Track-orta-ekran-debug.apk
-          cp app/build/outputs/bundle/carRelease/app-car-release.aab ../EX30-Track-orta-ekran-imzasiz.aab
+          cp app/build/outputs/bundle/carRelease/app-car-release.aab ../EX30-Track-Play-orta-ekran.aab
 
       - uses: actions/upload-artifact@v4
         with:
@@ -45,7 +70,7 @@ jobs:
           path: |
             EX30-Track-telefon-debug.apk
             EX30-Track-orta-ekran-debug.apk
-            EX30-Track-orta-ekran-imzasiz.aab
+            EX30-Track-Play-orta-ekran.aab
 
       - uses: actions/upload-artifact@v4
         if: always()
