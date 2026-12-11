@@ -192,6 +192,8 @@
   .leds{display:inline-flex;gap:10px;align-items:center;margin:0 4px}
   /* EX30 Sürüş (orta ekran / Android Auto ayna sayfası): bağlantı ışıkları, adlar yerine simge */
   .dv-leds{display:none}
+  .pe-leg{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);margin-top:4px}
+  .pe-leg i{flex:1;height:8px;border-radius:4px;background:linear-gradient(90deg,rgb(38,170,140),rgb(236,226,160))} .pe-leg i.up{background:linear-gradient(90deg,rgb(236,226,160),rgb(255,74,60))}
   .jr-map{margin:10px 0} .rt-leg{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:6px;font-size:12px}
   .rt-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
   .ask-bg{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px}
@@ -2939,10 +2941,13 @@ function jrProfile(h){ const p=h.irtifa_profil; if (!Array.isArray(p) || p.lengt
   // Tüketimi rota izinden km'ye eşle (varsa): iz noktaları arası mesafe birikimi
   let cons=null; const R=h.rota_iz;
   if (Array.isArray(R) && R.length>2){ let d=0; cons=[[0,R[0][2]]]; for (let k=1;k<R.length;k++){ d+=hav2(R[k-1],R[k]); cons.push([d,R[k][2]]); } const sc=(x1-x0)/(d||1); cons=cons.map(c=>[x0+c[0]*sc,c[1]]); }
-  const key=String(h._key||h.baslangic); PROF[key]={p, cons, X, Y, x0, x1, W, H};
+  const key=String(h._key||h.baslangic);
   // Alan dolgusu tüketim renginde (iz varsa), yoksa mavi
   let fill=`<polygon points="0,${H-B} ${line} ${W},${H-B}" fill="rgba(108,180,255,.16)"/>`;
-  if (cons){ fill=""; for (let k=1;k<p.length;k++){ const c=nearCons(cons,(p[k-1][0]+p[k][0])/2); fill+=`<polygon points="${X(p[k-1][0]).toFixed(1)},${H-B} ${X(p[k-1][0]).toFixed(1)},${Y(p[k-1][1]).toFixed(1)} ${X(p[k][0]).toFixed(1)},${Y(p[k][1]).toFixed(1)} ${X(p[k][0]).toFixed(1)},${H-B}" fill="${rtColor(c)}" opacity=".28"/>`; } }
+  // Dolgu: o noktadaki tüketim yolculuk ortalamasına göre sürekli renk ölçeği (altı mavi→yeşil, ortalama açık sarı, üstü turuncu→kırmızı)
+  const avg = h.tuketim_kWh100 ?? (cons ? cons.filter(c=>c[1]!=null).reduce((a,c,_,A)=>a+c[1]/A.length,0) : null);
+  PROF[key]={p, cons, X, Y, x0, x1, W, H, avg};
+  if (cons && avg>0){ fill=""; for (let k=1;k<p.length;k++){ const c=nearCons(cons,(p[k-1][0]+p[k][0])/2); fill+=`<polygon points="${X(p[k-1][0]).toFixed(1)},${H-B} ${X(p[k-1][0]).toFixed(1)},${Y(p[k-1][1]).toFixed(1)} ${X(p[k][0]).toFixed(1)},${Y(p[k][1]).toFixed(1)} ${X(p[k][0]).toFixed(1)},${H-B}" fill="${relColor(c,avg)}" opacity=".55"/>`; } }
   return `<div class="jr-elev" data-pk="${escHtml(key)}"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;touch-action:none;cursor:ew-resize">
     ${fill}<polyline points="${line}" fill="none" stroke="#6CB4FF" stroke-width="2.5"/>
     <text x="4" y="${T-8}" font-size="12" fill="#8E999F">${hi} m</text><text x="4" y="${H-B+16}" font-size="12" fill="#8E999F">${lo} m · 0 km</text><text x="${W-4}" y="${H-B+16}" font-size="12" fill="#8E999F" text-anchor="end">${f1(x1-x0,1)} km</text>
@@ -2952,7 +2957,13 @@ function jrProfile(h){ const p=h.irtifa_profil; if (!Array.isArray(p) || p.lengt
       <path d="M18 7.5 L21 3.5 Q22 2.6 24 2.6 L28 2.6 L28 7.5 Z M29.5 7.5 L29.5 2.6 L32 2.6 Q34 2.6 35.2 4 L38 7.5 Z" fill="#2a323b"/>
       <circle cx="10" cy="15.5" r="3.4" fill="#0b0f13" stroke="#8E999F" stroke-width="1.2"/><circle cx="35" cy="15.5" r="3.4" fill="#0b0f13" stroke="#8E999F" stroke-width="1.2"/></g></g>
     <rect class="pe-hit" x="0" y="0" width="${W}" height="${H}" fill="transparent"/></svg>
+    ${cons && avg>0 ? `<div class="pe-leg"><span>ortalamanın altı</span><i></i><span>ortalama ${f1(avg,1)} kWh/100 km</span><i class="up"></i><span>üstü</span></div>` : ""}
     <p class="note pe-info" style="margin:4px 0 0">Aracı sürükleyin: yükseklik, eğim ve o noktadaki tüketim. ${lo}–${hi} m · ${f1(x1-x0,1)} km (GPS)</p></div>`; }
+// Ortalamaya göre renk: oran 0,5×'te koyu mavi-yeşil, 1× açık sarı, 1,5× ve üstü kırmızı; rejen (eksi) mavi
+function relColor(c, avg){ if (c==null) return "#5b636b"; if (c<0) return "#4EA8FF";
+  const t=Math.max(-1, Math.min(1, (c/avg-1)/0.5)), mix=(a,b,u)=>a.map((x,i)=>Math.round(x+(b[i]-x)*u));
+  const lo=[38,170,140], mid=[236,226,160], hi=[255,74,60];
+  const [r,g,b] = t<0 ? mix(mid, lo, -t) : mix(mid, hi, t); return `rgb(${r},${g},${b})`; }
 function hav2(a,b){ const R=6371000, r=Math.PI/180, dl=(b[0]-a[0])*r, dn=(b[1]-a[1])*r, x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2; return 2*R*Math.asin(Math.sqrt(x))/1000; }
 function nearCons(C, km){ let best=null, bd=1e9; for (const c of C){ const d=Math.abs(c[0]-km); if (d<bd && c[1]!=null){ bd=d; best=c[1]; } } return best; }
 function peAt(el, frac){ const P=PROF[el.dataset.pk]; if (!P) return; P.frac=frac; const {p,X,Y,x0,x1}=P, km=x0+Math.max(0,Math.min(1,frac))*(x1-x0);
@@ -2961,7 +2972,7 @@ function peAt(el, frac){ const P=PROF[el.dataset.pk]; if (!P) return; P.frac=fra
   const x=X(km), y=Y(alt), c=P.cons?nearCons(P.cons,km):null;
   el.querySelector(".pe-car").setAttribute("transform",`translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${ang.toFixed(1)})`);
   const v=el.querySelector(".pe-v"); v.setAttribute("x1",x); v.setAttribute("x2",x);
-  el.querySelector(".pe-info").innerHTML = `<b>${f1(km-x0,1)} km</b> · ${Math.round(alt)} m · eğim ${slope>0?"+":""}${f1(slope,1)} %`+(c!=null?` · <span style="color:${rtColor(c)}">${f1(c,1)} kWh/100 km</span>`:""); }
+  el.querySelector(".pe-info").innerHTML = `<b>${f1(km-x0,1)} km</b> · ${Math.round(alt)} m · eğim ${slope>0?"+":""}${f1(slope,1)} %`+(c!=null?` · <span style="color:${P.avg>0?relColor(c,P.avg):rtColor(c)}">${f1(c,1)} kWh/100 km</span>`+(P.avg>0&&c>=0?` (ortalamanın ${c>=P.avg?"%"+Math.round((c/P.avg-1)*100)+" üstü":"%"+Math.round((1-c/P.avg)*100)+" altı"})`:""):""); }
 // Yeniden çizimden sonra aracı son konumuna (ilk seferde başlangıca) koy
 new MutationObserver(()=>{ document.querySelectorAll(".jr-elev:not([data-init])").forEach(el=>{ el.dataset.init=1; peAt(el, PROF[el.dataset.pk]?.frac ?? 0); }); }).observe(document.body, {childList:true, subtree:true});
 document.addEventListener("pointerdown", e => { const el=e.target.closest(".jr-elev"); if (!el) return; const svg=el.querySelector("svg");
