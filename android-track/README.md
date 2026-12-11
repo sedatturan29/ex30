@@ -22,7 +22,7 @@ Depodaki mevcut **EX30 Reader** (web paneli + `android-app/`) olduğu gibi kalı
 - ayrı klasörde (`android-track/`), ayrı Gradle projesi,
 - ayrı paket adı (`com.ex30.track`): telefona/arabaya EX30 Reader'ın yanına kurulur, onu silmez ya da güncellemez,
 - ayrı CI iş akışı (`.github/workflows/track-build.yml`): yalnızca `android-track/` değişince çalışır,
-  sürüm (Release) yayınlamaz; debug APK'yı iş akışı çıktısı olarak verir.
+  telefon ve orta ekran APK’larını, imzalı AAOS Play paketini [Track ön sürümü](https://github.com/sedatturan29/ex30/releases/tag/track-latest) olarak yayımlar.
 
 ## Modüller
 
