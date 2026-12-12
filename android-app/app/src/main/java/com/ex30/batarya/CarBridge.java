@@ -133,23 +133,6 @@ public class CarBridge {
         if (a instanceof MainActivity) ((MainActivity) a).openDriveScreen();
     }
 
-    /** Arac durup surus kisitlamasi kalkinca: EX30 Surus'e kendiliginden gecildiyse ve o ekran ondeyse tam uygulamaya geri don. */
-    private void backToFull() {
-        if (!MainActivity.autoDrive) return;
-        main.postDelayed(() -> {
-            try {
-                if (!MainActivity.autoDrive || !WebHost.carVisible || moving) return;   // hâlâ duruyorsa dön (vites P olmasa da)
-                android.content.Intent i = new android.content.Intent(ctx, MainActivity.class);
-                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                ctx.startActivity(i);
-                MainActivity.autoDrive = false;   // yalnızca açılış başarılıysa
-            } catch (Throwable t) {
-                android.util.Log.w("EX30Car", "tam uygulamaya dönülemedi", t);
-                jsLog("Tam uygulamaya dönülemedi: " + t);
-            }
-        }, 3000);
-    }
-
     // Sürüş ekranına geçiş hıza göre: duruştan 2 km/s üstüne çıkınca bir kez geçilir (vites D'ye almak yetmez).
     // Durunca kendiliğinden dönülmez; kullanıcı tam uygulamayı açarsa, bir sonraki kalkışta (2 km/s) yine Sürüş'e geçilir.
     private volatile boolean moving = false;

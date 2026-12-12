@@ -68,16 +68,6 @@ public class DashScreen extends Screen {
     static volatile DashScreen cur;   // sayfadaki yazı alanı için klavye ekranı açabilmek
     private boolean ownPush;      // kendi menü/bağlantı ekranımız açıldı: sayfayı ayırma (beyaz parlama olmasın)
 
-    /** Sentetik dokunuş: sanal ekrandaki WebView'a (yüzey pikseli = sanal ekran pikseli). */
-    private static void tap(WebView w, float x, float y) {
-        int[] o = new int[2]; w.getLocationOnScreen(o);
-        float lx = x - o[0], ly = y - o[1];
-        long t = android.os.SystemClock.uptimeMillis();
-        android.view.MotionEvent d = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, lx, ly, 0);
-        android.view.MotionEvent u = android.view.MotionEvent.obtain(t, t + 60, android.view.MotionEvent.ACTION_UP, lx, ly, 0);
-        d.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN); u.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
-        w.dispatchTouchEvent(d); w.dispatchTouchEvent(u); d.recycle(); u.recycle();
-    }
     void pushOwn(Screen s) { ownPush = true; getScreenManager().push(s); }
     private float gx, gy; private long gT; private boolean gSwiped;   // kaydırma hareketi
     private Boolean connOn;   // OBD bağlı mı (düğme rengi)

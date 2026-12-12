@@ -99,15 +99,6 @@
   .dv-temps .tt:nth-child(n+5) b{font-size:min(4.4vmin,4.6cqw,44px)}
   .dv-temps .tt b.cold{color:var(--dv-regen)} .dv-temps .tt b.warn{color:var(--dv-warn)} .dv-temps .tt b.hot{color:var(--dv-hot)}
   .dv-temps span{font-size:min(2vmin,2.1cqw,17px);color:var(--dv-mut);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .dv-g{background:var(--dv-bg);box-shadow:inset 0 0 0 .5px var(--dv-line);padding:min(1vmin,10px) min(1.2vmin,12px);display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;--gc:#6A7780;position:relative}
-  .dv-g svg{width:100%;max-width:96px;height:auto;overflow:visible}
-  .dv-g .bg{fill:none;stroke:rgba(255,255,255,.14);stroke-width:8;stroke-linecap:round}
-  .dv-g .fg{fill:none;stroke:var(--gc);stroke-width:8;stroke-linecap:round;filter:drop-shadow(0 0 4px var(--gc))}
-  .dv-g .nd{stroke:var(--gc);stroke-width:3;stroke-linecap:round;transition:all .6s}
-  .dv-g circle{fill:var(--gc)}
-  .dv-g b{font-weight:700;font-size:min(3.4vmin,3.2cqw,28px);line-height:1;margin-top:-.15em;color:var(--gc);font-variant-numeric:tabular-nums}
-  .dv-g.idle .nd,.dv-g.idle circle{opacity:.45} .dv-g.idle b{color:var(--dv-mut)}
-  @media (prefers-reduced-motion: reduce){ .dv-g .nd{transition:none} }
   /* Gaz / Fren çizgisi: üstteki güç şeridiyle aynı dilde; sol kırmızı fren %, sağ yeşil gaz % */
   .dv-ped{grid-column:1/-1;background:rgba(11,15,19,.62);box-shadow:inset 0 0 0 .5px var(--dv-line);display:flex;align-items:center;gap:min(2.2vmin,20px);padding:min(1.3vmin,12px) min(2.4vmin,24px)}
   .dv-pv{display:flex;align-items:baseline;gap:.35em;line-height:1;flex:none;min-width:5.4em}
@@ -150,7 +141,6 @@
     .dv-temps .tt{padding:10px 12px}
     .dv-temps .tt b,.dv-temps .tt:nth-child(n+5) b{font-size:min(6.4vmin,28px)}
     .dv-temps span{font-size:13px}
-    .dv-g svg{max-width:74px} .dv-g b{font-size:20px}
   }
   /* Orta ekran gibi geniş dikey ekranlar: 4 sütun, 4 satır (16 hücre tam oturur) */
   @media (max-aspect-ratio: 1/1) and (min-width: 700px){
@@ -405,8 +395,6 @@
   .pv-foot .note{margin:0;flex:1}
   body.mirror .pv-foot{display:none}
   @media (prefers-reduced-motion: reduce){ .pm .pmb i{transition:none} }
-  .peaks div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0}
-  .peaks span{color:var(--mut)} .peaks em{font-style:normal;font-weight:600;font-variant-numeric:tabular-nums}
 
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
   .tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
@@ -429,7 +417,6 @@
   .log{font:12px/1.45 ui-monospace,monospace;background:rgba(7,10,13,.88);border-radius:10px;padding:10px;height:180px;overflow:auto;white-space:pre-wrap;color:#b7c0cf}
   details summary{cursor:pointer;color:var(--mut);font-size:14px}
   .note{font-size:14px;color:var(--mut);margin:8px 0 0;line-height:1.45}
-  .banner{display:none;margin:0 0 12px;padding:12px 14px;border-radius:12px;background:#3a1717;color:#ffd0d0;font-size:14px}
   table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
   th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
   th{color:var(--mut);font-weight:500;font-size:12px}
@@ -465,7 +452,6 @@
   .bigbtn{width:100%;padding:16px;font-size:17px;margin-top:4px}
   @media (min-width:900px){.tile.big .v{font-size:56px}}
   body.panelmode main{max-width:none;padding:0}
-  body.panelmode #banner{display:none !important}
   /* telefon yatay: başlık ve sekmeler sıkışık, kutular küçük */
   @media (orientation:landscape) and (max-height:520px){
     .bar{padding:6px 12px 4px} .brand-logo{height:28px} nav{padding:0 12px 6px} nav button{padding:5px 10px;font-size:13px}
@@ -480,7 +466,7 @@
 
   :root[data-theme="light"]{color-scheme:light;--bg:#eef2f4;--card:rgba(255,255,255,.93);--line:#ccd6dd;--fg:#132733;--mut:#496170;--muted:var(--mut);--acc:#095778;--ok:#106750;--warn:#995100;--bad:#b12731;--hot:#b12731;--draw:#855000;--regen:#006b87;background:var(--bg)}
   html[data-theme=light] body *{text-shadow:none!important}
-  [data-theme=light] :is(input,select,textarea,.log,dialog,.ask,.seg,.jr-seg,.rp,.banner,header,.pill,.al-c,.cs-st,.chk .ic,.chk.bad .d,.dv-leds,#aaosList){background-color:#fff!important;color:var(--fg)!important;border-color:var(--line)}
+  [data-theme=light] :is(input,select,textarea,.log,dialog,.ask,.seg,.jr-seg,.rp,header,.pill,.al-c,.cs-st,.chk .ic,.chk.bad .d,.dv-leds,#aaosList){background-color:#fff!important;color:var(--fg)!important;border-color:var(--line)}
   [data-theme=light] button:not(.sec):not(nav button):not(.seg button):not(.jr-seg button),[data-theme=light] :is(.seg,.jr-seg) button.act,[data-theme=light] #btnSet.act{background:#193d51;color:white}
   [data-theme=light] button.sec{background:#e3ebef;color:#183746;box-shadow:inset 0 0 0 1px #c5d3db}
   [data-theme=light] button.stop{background:#ae2a34!important;color:white}
@@ -548,7 +534,6 @@ try{ document.documentElement.dataset.theme=localStorage.getItem("ex30.theme")==
   </div>
 </header>
 <main>
-  <div id="banner" class="banner"></div>
 
   <!-- ============ CANLI ============ -->
   <section id="tab-tests">
@@ -1391,7 +1376,7 @@ const r2 = v => v==null||!isFinite(v) ? null : Math.round(v*100)/100;
 //  Panel sekmesi: bağlantıyı paylaşır. Panel açıldıktan sonra okumayı panel
 //  yürütür (daha çok ünite) ve değerleri buraya da gönderir; sekmeler çalışmaya devam eder.
 // =====================================================================
-let panelWin = null, lastPanelFeed = 0;
+let panelWin = null;
 window.ex30Theme = mode=>{
   document.documentElement.dataset.theme=mode;
   document.querySelector('meta[name="theme-color"]').content=mode==="light"?"#eef2f4":"#0E1215";
@@ -1843,7 +1828,6 @@ const TESTS = [
   {id:"autostart2", t:"Araç açılınca kendiliğinden başlama", why:"Arka planda başlarken hizmet artık konumsuz başlıyor; uygulamaya dokunmadan kayıt başlamalı.", how:["Arabayı çalıştır, uygulamaya dokunmadan 1–2 dk bekle.","Bildirimlerde 'EX30 Reader' ve 'Süren sürüş' var mı bak.","Bağlantı sayfasından hata raporunu gönder: başlatma geçmişinde 'alarm', 'açılış' ya da 'adaptör göründü' satırı olmalı."]},
   {id:"bayat", t:"Araç verisi donması", why:"Telefonda araç hızı/gücü donarsa LED sarıya dönmeli ve değerler boş kalmalı.", how:["Orta ekran ve telefon bağlıyken 10 dk sür; Alper'de hız ve güç değişiyor mu bak.","Header'daki Araç LED'i sarıya döndüyse saatini ve ne yaptığını nota yaz."], read:null},
 ];
-const tsAscii = h => h ? h.split(" ").map(x=>parseInt(x,16)).filter(c=>c>=32&&c<127).map(c=>String.fromCharCode(c)).join("").trim() : "";
 let tsData = store.get("tests", {}), tsRun = null;
 const tsSave = () => store.set("tests", tsData);
 const tsOf = id => tsData[id] || (tsData[id]={done:false, note:"", runs:[]});
@@ -2105,7 +2089,7 @@ const CS_STL = {have:"okunuyor", found:"bulundu", cand:"aday var", miss:"aranıy
 function csRecalc(ids){ for (const it of CS) if ((!ids || ids.includes(it.id)) && it.tx && !it.have && !csMap[it.id]) { try{ csCands[it.id]=csMatch(it); }catch{ csCands[it.id]=[]; } } }
 function renderCs(){
   const cnt={have:0,found:0,cand:0,miss:0,unk:0}; for (const it of CS) cnt[csStatus(it)]++;
-  const tot=CS.length, known=tot-cnt.unk;
+  const tot=CS.length;
   $("csSum").innerHTML = `Car Scanner EX30 profilinde <b>${tot}</b> sensör var (${cnt.unk} tanesinin adı kayıtlarda geçmedi). Bizde okunan <b>${cnt.have}</b>, bu sayfada bulunan <b>${cnt.found}</b>, adayı çıkan <b>${cnt.cand}</b>, henüz bulunamayan <b>${cnt.miss}</b>.`;
   $("csBarHave").style.width=(cnt.have/tot*100)+"%"; $("csBarFound").style.width=(cnt.found/tot*100)+"%"; $("csBarCand").style.width=(cnt.cand/tot*100)+"%";
   const f=$("csFilter").value; let html=`<table><tr><th>Sensör</th><th>Durum</th><th>Car Scanner'da</th><th>Bizde</th><th></th></tr>`, lastU="";
@@ -2446,11 +2430,10 @@ function chgEtaTiles(soc, pin, cap){
   const a=chgEta(Math.max(soc,80),100,pin,cap||64), b=chgEta(soc,Math.max(soc,80),pin,cap||64);
   if (a!=null && soc<80) out.push(batTile("Öneri: şurada kes", "%80", "", `%80'e ${dur(b)}; son %20 için ${dur(a)} daha gerekir`));
   return out.join(""); }
-// Lastik kayması ve fren diski uyarısı (Sürüş ekranı, birkaç saniye görünür)
+// Lastik kayması uyarısı (Sürüş ekranı, birkaç saniye görünür)
 let dvAlertT=0;
-function dvAlertCheck(s){ const X=s?.x||{}, el=$("dvAlert"); if (!el) return; let msg=null;
+function dvAlertCheck(s){ const el=$("dvAlert"); if (!el) return; let msg=null;
   if (s?.slip!=null && Math.abs(s.slip)>=5 && (s.spd??0)>10) msg=`⚠ Tekerlek kayıyor (${s.slip>0?"+":""}${f1(s.slip,0)} km/s fark) — yol kaygan olabilir`;
-  const dk=[X.d_fl,X.d_fr,X.d_rl,X.d_rr].filter(v=>v!=null && v<1000);   // 1000 °C üstü gerçek değil (geçersiz değer işareti) if (!msg && dk.length && Math.max(...dk)>=200) msg=`⚠ Fren diskleri ısınıyor (${f1(Math.max(...dk),0)} °C) — rejeni artır, frene daha az bas`;
   const now=Date.now(); if (msg){ el.textContent=msg; el.classList.add("show"); dvAlertT=now; } else if (now-dvAlertT>4000) el.classList.remove("show"); }
 function batThermTiles(sn){ const X=sn?.x||{}, bT=sn?.avg??sn?.batT, cIn=sn?.cin, vlv=X.vlvA, p=X.pump2??X.pump, fn=X.fan;
   const cool=(vlv!=null&&vlv>0)||(cIn!=null&&bT!=null&&cIn-bT<=-3), heat=!cool&&cIn!=null&&bT!=null&&cIn-bT>=3, any=[vlv,p,fn].some(v=>v!=null);
@@ -3153,7 +3136,6 @@ window.ex30BleLog = m => { try{ log("BLE: "+m); }catch{} };
 let lastLogLine="";
 function log(s){ lastLogLine=s; evFwd(s); const el=$("log"); const t=new Date().toLocaleTimeString("tr-TR"); el.textContent += t+"  "+s+"\n"; if (el.textContent.length>40000) el.textContent=el.textContent.slice(-30000); el.scrollTop=el.scrollHeight; }
 function setPill(cls,txt){ const p=$("pill"); p.className="pill "+cls; p.textContent=txt; }
-function showBanner(t){ const b=$("banner"); b.textContent=t; b.style.display="block"; }
 
 // Bağlıyken "Kes", otomatik bağlanma beklerken "Durdur": ikisi de otomatiği bekletir. "Bağlan" bekletmeyi kaldırır.
 const autoWaiting = () => { try{ return !chW && autoMode() && !obdHold() && !!navigator.bluetooth?.lastDevice?.(); }catch{ return false; } };
@@ -3228,7 +3210,7 @@ function renderLeds0(){
   // Araç verisi (AAOS): son 10 sn içinde değer geldiyse yeşil
   let cT=0, cS=0; try{ const cv = panelWin && panelWin.ex30Car ? panelWin.ex30Car() : null; if (cv) for (const k in cv.t){ if (cv.t[k]>cT) cT=cv.t[k]; if (/^(PERF_VEHICLE_SPEED|EV_BATTERY_INSTANTANEOUS)/.test(k) && cv.t[k]>cS) cS=cv.t[k]; } }catch{}
   const carStale = cS && Date.now()-cS >= 10000 && Date.now()-cT < 10000 || (cS && Date.now()-cS >= 10000 && !car && typeof linkSt!=="undefined" && linkSt.up);
-  const carOn = Date.now()-(cS||cT) < 10000, showCar = car || carOn || (typeof linkSt!=="undefined" && linkSt.up);
+  const carOn = Date.now()-(cS||cT) < 10000;
   $("ledCar").style.display = "";   // telefonda ve orta ekranda aynı ışıklar, aynı sırada
   { const lb=$("ledLink").querySelector("b"); if (lb) lb.textContent = car ? "Telefon" : "Orta ekran"; }
   set("ledCar", carOn ? "on" : (car||carStale ? "wait" : ""), carStale ? "Araç verisi bayat: hız ve güç yenilenmiyor" : carOn ? (car ? "Aracın kendi verileri okunuyor" : "Aracın kendi verileri orta ekrandan geliyor") : car ? "Aracın verileri bekleniyor" : "Araç verisi yok");
@@ -3333,7 +3315,7 @@ async function linkOnHello(m){
 let linkGot = (()=>{ try{ const g=JSON.parse(sessionStorage.getItem("linkGot")); sessionStorage.removeItem("linkGot"); if (g) return g; }catch{} return {trips:0, sess:0, logs:0}; })();
 function linkRecv(m){
   if (!m || !m.k) return;
-  if (m.k==="car"){ if (linkSt.role==="phone"){ window.__car(m.o); linkLastCar=Date.now(); } return; }
+  if (m.k==="car"){ if (linkSt.role==="phone")window.__car(m.o); return; }
   if (m.k==="hello") return linkOnHello(m);
   if (m.k==="trips") return withPanel(pw=>{ const n=pw.ex30Sync.addTrips(m.list); linkGot.trips+=n; if (n) renderAll(); });
   if (m.k==="sess"){ const x=m.s; if (!x || !x.id || sessions.some(y=>y.id===x.id)) return;
@@ -3363,7 +3345,7 @@ function linkApplyCfg(m){
   if (!chW && !moving && !window.ex30Replay){ log("Ayarlar diğer cihazdan alındı, uygulama yenileniyor"); setTimeout(()=>{ try{ sessionStorage.setItem("linkGot", JSON.stringify(linkGot)); }catch{} location.reload(); }, 1500); }
   else { window.__cfgApplied = false; log("Ayarlar diğer cihazdan alındı; uygulama yeniden açılınca geçerli olur"); }
 }
-let linkLastCar=0, liveWanted=0, remoteT=0, linkDogT=0, phoneObdT=0;
+let liveWanted=0, remoteT=0, linkDogT=0, phoneObdT=0;
 // Bağlantı "bağlı" görünüp araç verisi 12 sn'den uzun donarsa (daha önce akıyorduysa) bağlantıyı yenile; en sık dakikada bir
 setInterval(()=>{ if (!LINK || !linkSt.up || linkSt.role!=="phone" || Date.now()-linkDogT<60000) return;
   let cS=0; try{ const cv = panelWin && panelWin.ex30Car ? panelWin.ex30Car() : null; if (cv) for (const k in cv.t) if (/^(PERF_VEHICLE_SPEED|EV_BATTERY_INSTANTANEOUS)/.test(k) && cv.t[k]>cS) cS=cv.t[k]; }catch{}
@@ -3402,9 +3384,8 @@ function ensurePanel(){ const f=$("panelFrame"), src=$("panelSrc"); if (!f.datas
 // =====================================================================
 //  Performans (pist modu tarzı)
 // =====================================================================
-const PS = 1.35962;   // kW → metrik beygir
 let pf = store.get("perfPeaks", null) || {since:Date.now()};
-let pfLast=null, pfZeroT=null, pfPrev=null, pfSeenT=0;
+let pfZeroT=null, pfPrev=null, pfSeenT=0;
 const f1=(v,d=0)=>v==null||!isFinite(v)?"–":v.toFixed(d).replace(".",",");
 function pfMech(s){ return (s.tqRaw!=null && s.rpm!=null && s.tqRaw>0 && s.rpm>0) ? s.tqRaw*s.rpm*2*Math.PI/60/1000 : null; }
 function pfUpdatePeaks(s){
@@ -3503,7 +3484,7 @@ function paintPedalRow(brkId, gasId, ribId, s){
 function pvPedals(s){ paintPedalRow("pvBrkPct", "pvGasPct", "pvPedRib", s); }
 function pfMeters(s){
   const m=(lab,v,u,frac,peakFrac,sub,cls="")=>`<div class="pm"><div class="v ${cls}">${v}<small>${u}</small></div><div class="pmb"><i style="width:${frac==null?0:Math.max(0,Math.min(100,frac*100))}%"></i>${peakFrac!=null?`<b style="left:${Math.max(0,Math.min(99.5,peakFrac*100))}%"></b>`:""}</div><div class="l"><span>${lab}</span><span>${sub||""}</span></div></div>`;
-  const bt=s?.avg ?? s?.batT, mt=s?.motor, X=s?.x||{};
+  const bt=s?.avg ?? s?.batT, mt=s?.motor;
   const mHot=mt, mSub=s?.cout!=null?"devre "+f1(s.cout,0)+"°":"";
   $("pfMeters").innerHTML =
     m("Devir", s?.rpm==null?"–":Math.round(s.rpm).toLocaleString("tr-TR"), "", s?.rpm!=null?Math.abs(s.rpm)/16000:null, pf.rpm!=null?pf.rpm/16000:null, "maks "+(pf.rpm!=null?Math.round(pf.rpm).toLocaleString("tr-TR"):"–"))+
@@ -3635,20 +3616,6 @@ function pfGCircle(s, live){
     const lon=GV.y/100; d.setAttribute("fill", lon>0.05?"#D6C45C":lon<-0.05?"#8DB5D6":"#ECEFEC");
     const t=$("gTot"); if (t) t.innerHTML = GV.on ? `${f1(Math.hypot(GV.x,GV.y)/100,2)}<tspan fill="#8E999F" font-size="12" font-weight="500"> g</tspan>` : ""; }
   requestAnimationFrame(gAnim); })();
-function pf100(s, live){
-  const run = live && pfZeroT && s?.spd>1 && s.spd<100 && (Date.now()-pfZeroT)<30000;
-  const el=$("pf100"); el.classList.toggle("run", !!run);
-  const big = run ? f1((Date.now()-pfZeroT)/1000,1) : pf.best100!=null ? f1(pf.best100,1) : "–";
-  el.innerHTML = `<div class="v">${big}<small>sn</small></div><div class="l">${run?"0–100 ölçülüyor":"0–100 en iyi"}<br>${pf.last100!=null?"son "+f1(pf.last100,1)+" sn":"katalog 5,3 sn"}</div>`;
-}
-function pfPeaks(){
-  const r=(lab,v)=>`<div><span>${lab}</span><em>${v}</em></div>`;
-  $("pfPeaks").innerHTML =
-    r("Güç", f1(pf.kw)+" kW")+r("Rejen", pf.regen!=null&&pf.regen<0?f1(-pf.regen)+" kW":"–")+
-    r("Motor mili", pf.mech!=null?f1(pf.mech*PS)+" PS":"–")+r("Akım", f1(pf.cur)+" A")+
-    r("İvme", pf.gacc!=null?f1(pf.gacc,2)+" g":"–")+r("Fren", pf.gbrk!=null?f1(pf.gbrk,2)+" g":"–")+
-    r("Yanal", pf.glat!=null?f1(pf.glat,2)+" g":"–")+r("En düşük V", pf.vmin!=null?f1(pf.vmin)+" V":"–");
-}
 // Okuma sırası yüzünden bir değer bir anlığına boş gelirse ekranda "–" ile gidip gelmesin: son değer 4 sn tutulur
 const HOLD = {};
 function holdSnap(s){ if (!s) return s; const now=Date.now(), o=Object.assign({}, s);
@@ -3748,10 +3715,8 @@ const dvKwh = s => { const k = s.kwhLeft ?? (s.socAny!=null && (s.kwhCap ?? cfg.
 // Yolculuk bandı: ilk satırdan sonra, tüm genişlikte. Süren otomatik yolculuk; yoksa son yolculuk.
 // Sıcaklık kutuları: üst satırda Batarya, Soğutma suyu, Motor, En sıcak hücre; alt satırda Güç devresi, Kabin, Dış + 2 ısınma/soğuma göstergesi
 const DV_TEMPS = [["avg","Batarya"],["cin","Soğutma suyu"],["motor","Motor"],["max","En sıcak hücre"],["cout","Güç devresi"],["cab","Kabin"],["out","Dış"]];
-const DV_RATE = [["avg","Batarya",1.2],["motor","Motor",3]];   // [anahtar, ad, tam sapma °C/dk]
 // Isınma/soğuma: gösterge yerine renkli değer kutucukları (ısınma kırmızıya, soğuma maviye; renk tam sapmada doyar)
 const DV_RATE_T = [["avg","Batarya",1.2],["motor","Motor",3],["cin","Soğutma suyu",3]];
-const dvGauge = (k,l) => `<div class="dv-g" id="dvg-${k}"><svg viewBox="-60 -56 120 66" aria-hidden="true"><path class="bg" d="M-48 0 A48 48 0 0 1 48 0"/><path class="fg" d=""/><line class="nd" x1="0" y1="0" x2="0" y2="-40"/><circle r="4"/></svg><b>–</b><span>${l} °C/dk</span></div>`;
 const DV_TROW = `<div class="dv-temps" id="dvTemps">${DV_TEMPS.map(([k,l])=>`<div class="tt" id="dvt-${k}"><b>–</b><span>${l}</span></div>`).join("")}${DV_RATE_T.map(([k,l])=>`<div class="tt" id="dvr-${k}"><b>–</b><span>${l}</span></div>`).join("")}</div>`;
 const DV_PED = `<div class="dv-ped" id="dvPed"><div class="dv-pv brk"><i>Fren</i><b id="dvBrkPct" class="off">–</b></div><div class="dv-rib dv-prib" id="dvPedRib" title="Fren %100 … 0 … %100 Gaz"><div class="f b"></div><div class="f g"></div><div class="z" style="left:50%"></div></div><div class="dv-pv gas"><b id="dvGasPct" class="off">–</b><i>Gaz</i></div></div>`;
 const DV_BAND = `<div class="dv-band" id="dv-band">
@@ -3773,7 +3738,6 @@ function dvBuild(){
 }
 dvBuild();
 const tireCls = p => p==null ? "" : (p<33||p>45) ? "hot" : (p<36||p>42) ? "warn" : "";
-let dvLastT=0;
 let pwrM=null;
 function pwrMax(kw){
   if (!pwrM) pwrM = Object.assign({pos:171, neg:86.7}, store.get("pwrMax", {}));
@@ -3853,23 +3817,13 @@ function rateOf(k, win=60000){ const pts=rateRing[k], now=Date.now(), p=pts.filt
 let rateT=0;
 // Renk: ısınma kırmızıya, soğuma maviye; nötr soluk gri
 function rateColor(f){ const a=Math.min(1,Math.abs(f)); const n=[110,122,128], h=[236,90,79], c=[90,160,230], t=f>=0?h:c; return `rgb(${n.map((v,i)=>Math.round(v+(t[i]-v)*a)).join(",")})`; }
-function dvGaugeSet(k, r, full){
-  const el=$("dvg-"+k); if (!el) return; const fg=el.querySelector(".fg"), nd=el.querySelector(".nd"), b=el.querySelector("b");
-  if (r==null){ fg.setAttribute("d",""); nd.setAttribute("x2","0"); nd.setAttribute("y2","-40"); el.style.setProperty("--gc","#5D6870"); el.classList.add("idle"); b.textContent="–"; return; }
-  const f=Math.max(-1,Math.min(1,r/full)), ang=f*90*Math.PI/180, R=48, x=Math.sin(ang)*R, y=-Math.cos(ang)*R, c=rateColor(f);
-  el.classList.toggle("idle", Math.abs(r)<0.05);
-  el.style.setProperty("--gc", c);
-  fg.setAttribute("d", Math.abs(f)<0.01 ? "" : `M0 -48 A48 48 0 0 ${f>0?1:0} ${x.toFixed(2)} ${y.toFixed(2)}`);
-  nd.setAttribute("x2",(Math.sin(ang)*40).toFixed(2)); nd.setAttribute("y2",(-Math.cos(ang)*40).toFixed(2));
-  b.textContent = (r>0.005?"+":r<-0.005?"−":"")+f1(Math.abs(r), Math.abs(r)<10?1:0);
-}
 function dvTemps(s){
   for (const [k] of DV_TEMPS){ const el=$("dvt-"+k); if (!el) continue; const v = k==="avg" ? (s.avg ?? s.batT) : s[k];
     const b=el.firstElementChild; b.textContent = v==null ? "–" : f1(v, k==="out"||k==="cab"||k==="cin"||k==="cout"||k==="motor" ? 0 : 1)+"°"; b.className=tempCls(k,v);
     if (k==="cab") el.lastElementChild.textContent = s.cabSet!=null ? `Kabin · ayar ${f1(s.cabSet,0)}°` : "Kabin";
     if (k==="max") el.lastElementChild.textContent = s.tmin!=null ? `Hücre ${f1(s.tmin,0)}–${f1(s.max,0)}°` : "En sıcak hücre"; }
   const now=Date.now();
-  if (now-rateT>=2000){ rateT=now; for (const k of [...DV_RATE.map(x=>x[0]), "cin"]){ const v = k==="avg" ? (s.avg ?? s.batT) : s[k]; if (v!=null){ rateRing[k].push([now,v]); while (rateRing[k].length && rateRing[k][0][0]<now-200000) rateRing[k].shift(); } } }
+  if (now-rateT>=2000){ rateT=now; for (const [k] of DV_RATE_T){ const v = k==="avg" ? (s.avg ?? s.batT) : s[k]; if (v!=null){ rateRing[k].push([now,v]); while (rateRing[k].length && rateRing[k][0][0]<now-200000) rateRing[k].shift(); } } }
   // Kim kimi ısıtıyor/soğutuyor: batarya devresindeki su bataryadan sıcaksa ısıtır, soğuksa soğutur (2 °C'den az fark: etkisiz)
   const bT = s.avg ?? s.batT, wT = s.cin, gap = bT!=null && wT!=null ? wT-bT : null;
   const yon = r => r==null ? "" : r>=0.05 ? " ısınıyor" : r<=-0.05 ? " soğuyor" : " sabit";
@@ -3921,11 +3875,11 @@ function goTab(t){ tab=t;
   for (const s of document.querySelectorAll("section")) s.classList.toggle("act", s.id==="tab-"+t);
   window.scrollTo(0,0); renderAll(); }
 // ⚙ aç/kapa: Panel'de panel ayarları penceresi; diğer sekmelerde Canlı'daki ayarlar kartı (ikinci basış geri döner)
-let setFrom=null, setScrollY=0;
+let setFrom=null;
 function setBtnState(on){ $("btnSet").classList.toggle("act", !!on); }
 function panelDlg(){ try{ const d=$("panelFrame").contentWindow.document; return {d, dlg:d.getElementById("dlg")}; }catch{ return {}; } }
 $("btnSet").onclick = () => {
-  const {d, dlg} = panelDlg();
+  const {dlg} = panelDlg();
   if (dlg && dlg.open){ dlg.close(); return; }
   setFrom = tab!=="panel" ? {tab, y:window.scrollY} : null;
   goTab("panel");

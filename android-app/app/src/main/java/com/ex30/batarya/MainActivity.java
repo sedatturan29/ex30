@@ -24,8 +24,6 @@ public class MainActivity extends Activity {
     private volatile boolean foreground;
     private volatile long lastResumeMs;
     private boolean switchingDrive;
-    /** Surus basladigi icin EX30 Surus ekranina kendiliginden mi gecildi (durunca tam uygulamaya donmek icin) */
-    static volatile boolean autoDrive = false;
 
     /** ReaderService'ten: bağlantı açık/kapalı. */
     static void setKeepAlive(boolean on) { WebHost.setKeepAlive(on); }
@@ -139,13 +137,11 @@ public class MainActivity extends Activity {
             if (i.resolveActivity(getPackageManager()) == null) return;
             switchingDrive = true;
             try {
-                autoDrive = true;
                 startActivity(i);
                 WebHost.onCarStart(this);
                 finish();
             } catch (Throwable t) {
                 switchingDrive = false;
-                autoDrive = false;   // geçiş olmadı: durunca geri dönüş tetiklenmesin
                 android.util.Log.w("EX30Main", "EX30 Sürüş açılamadı", t);
             }
         });

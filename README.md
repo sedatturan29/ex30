@@ -1,24 +1,39 @@
-# EX30 Reader
+# Volvo EX30 için Reader ve Track
 
-Volvo EX30 için OBD ve araç verisi okuyucu. Batarya sağlığı ve hücre dengesi, şarj eğrisi,
-tüketim ve eko puanı, yolculuk kayıtları, ısı yönetimi ve sürüş ekranı.
-**Yalnızca okur; araca hiçbir şey yazmaz.**
+**EX30 Reader** günlük sürüş, şarj ve batarya verilerini gösterir. **EX30 Track** kapalı pistte tur sürelerini ölçen ayrı bir ön sürümdür. İki uygulama aynı cihazda birlikte kurulabilir.
 
-Gereken: Volvo EX30 ve bir OBD adaptörü (geliştirmede iCar Pro 2S kullanıldı; listede
-**IOS-Vlink** (Bluetooth LE) ya da **Android-Vlink** (klasik Bluetooth) olarak görünür).
+## İndir
 
-| | Bağlantı |
-| --- | --- |
-| Android uygulaması (telefon, Android Auto, orta ekran) | [EX30-Reader.apk](https://github.com/sedatturan29/ex30/releases/latest/download/EX30-Reader.apk) |
-| Web sürümü (kurulumsuz) | https://sedatturan29.github.io/ex30/ex30-reader.html |
-| iPhone uygulaması (imzasız, AltStore ile) | [EX30-Reader-iOS.ipa](https://github.com/sedatturan29/ex30/releases/latest/download/EX30-Reader-iOS.ipa) · [IOS-KURULUM.md](IOS-KURULUM.md) |
-| Orta ekrana kurulum rehberi | [AAOS-KURULUM.md](AAOS-KURULUM.md) |
-| Tüm sürümler | [Releases](https://github.com/sedatturan29/ex30/releases) |
-| Gizlilik | [gizlilik.html](https://sedatturan29.github.io/ex30/gizlilik.html) |
+| Kullanım | EX30 Reader | EX30 Track 0.1.6 |
+| --- | --- | --- |
+| Android telefon | [Reader APK](https://github.com/sedatturan29/ex30/releases/latest/download/EX30-Reader.apk) | [Track APK](https://github.com/sedatturan29/ex30/releases/download/track-v0.1.6/EX30-Track.apk) |
+| Orta ekran (AAOS) | [Kurulum rehberi](AAOS-KURULUM.md) | [Orta ekran APK](https://github.com/sedatturan29/ex30/releases/download/track-v0.1.6/EX30-Track-orta-ekran.apk) |
+| Google Play iç test · AAOS | [Reader AAB](https://github.com/sedatturan29/ex30/releases/latest/download/EX30-Reader-Play.aab) | [Track AAB](https://github.com/sedatturan29/ex30/releases/download/track-v0.1.6/EX30-Track-Play-orta-ekran.aab) |
+| Google Play · telefon | [Reader AAB](https://github.com/sedatturan29/ex30/releases/latest/download/EX30-Reader-Telefon-Play.aab) | — |
+| iPhone | [İmzasız IPA](https://github.com/sedatturan29/ex30/releases/latest/download/EX30-Reader-iOS.ipa) · [AltStore kurulumu](IOS-KURULUM.md) | — |
+| Tarayıcı | [Reader'ı aç](https://sedatturan29.github.io/ex30/ex30-reader.html) | — |
 
-## Ekranlar
+**APK** Android kurulum dosyasıdır. **AAB** Google Play Console'a yüklenir. EX30 orta ekranı doğrudan APK kurulumunu engelleyebilir. Araçta Google Play iç test kanalını tercih edin. Android Auto telefonda, Android Automotive OS (AAOS) ise aracın kendi ekranında çalışır.
 
-Görüntüler gerçek bir sürüş kaydının uygulamanın test modunda tekrar oynatılmasıyla alındı.
+[Tüm sürümler](https://github.com/sedatturan29/ex30/releases) · [Gizlilik](https://sedatturan29.github.io/ex30/gizlilik.html)
+
+## EX30 Track
+
+Park hâlindeyken **GPS**, desteklenen cihazlarda **GPS + IMU** veya **Simülasyon** seçin. GPS modunda hassas konum izni gerekir. İlk tur pisti öğrenir, sonraki turlar zamanlanır. Pist ve tur kayıtları oturum belleğinde kalır.
+
+- Telefon ve AAOS kendi GPS sağlayıcısını kullanır. Ekran son 5 saniyedeki konum sıklığını (Hz), oturumda gözlenen en yüksek sıklığı, kullanılan/görünen uydu sayısını ve yatay doğruluğu gösterir. Tepe Hz, alıcının donanım sınırını göstermez.
+- IMU, doğrusal ivme ve açısal hız değerlerini ekler. Tur zamanlaması GPS verisini kullanır.
+- NMEA 0183 RMC ayrıştırıcısı hazır. Dragy Pro, harici BLE/USB bağlantısı ve telefondan orta ekrana GPS aktarımı henüz desteklenmiyor.
+
+[Track kaynak kodu ve ölçüm koşulları](https://github.com/sedatturan29/ex30/tree/codex/track-device-gnss/android-track) · [Track 0.1.6 ön sürümü](https://github.com/sedatturan29/ex30/releases/tag/track-v0.1.6)
+
+## EX30 Reader
+
+Reader, Volvo EX30'un batarya sağlığını, hücre dengesini, şarj eğrisini ve yolculuk tüketimini izler. OBD üzerinden yalnızca veri okur. AAOS'un sağladığı hız ve güç gibi veriler adaptör olmadan da kullanılabilir. Ayrıntılı batarya ve motor ölçümleri için uyumlu bir OBD adaptörü gerekir.
+
+### Ekranlar
+
+Görüntüler Reader test modunda alınmıştır. Güncel tema ve tüketim çubuğu bu örneklerden farklı görünebilir.
 
 **EX30 Sürüş (orta ekran):** anlık güç ve rejen, hız, şarj, yolculuk tüketimi, batarya /
 motor / soğutma suyu sıcaklıkları ve ısınma hızı, pedallar, nominal batarya sıcaklığına
@@ -39,7 +54,7 @@ modül sıcaklıkları, ısı yönetimi ve klima devresi, ömür boyu sayaçlar.
 | --- | --- |
 | ![Yolculuklar](docs/img/trip.jpg) | ![Analiz](docs/img/ana.jpg) |
 
-## Sekmeler
+### Sekmeler
 
 - **Bağlantı:** OBD bağlantısı (otomatik bağlanma, adaptör seçimi), bağlantı adımları, Telegram durumu, hata raporu, test modu (kaydı tekrar oynatma).
 - **Sürüş:** sürüş sırasında bakılacak tek ekran. Telefonda, Android Auto'da ve orta ekranda (EX30 Sürüş).
@@ -55,7 +70,7 @@ Yolculuk ve şarj özetleri isteğe bağlı olarak Telegram'a gönderilir.
 
 ### Android telefon
 1. [EX30-Reader.apk](https://github.com/sedatturan29/ex30/releases/latest/download/EX30-Reader.apk) dosyasını indirip kurun ("bilinmeyen kaynaklardan yükleme" izni gerekir).
-2. İlk açılışta izinleri verin, Bağlantı sayfasında **Adaptör seç** → IOS-Vlink.
+2. İlk açılışta izinleri verin. **Bağlantı → Adaptör seç** altında cihazınızı seçin. Örneğin iCar Pro 2S için **IOS-Vlink** Bluetooth LE, **Android-Vlink** klasik Bluetooth bağlantısını kullanır.
 3. Yeni sürümü eskisinin üstüne kurun; kaldırıp kurmak kayıtları ve ayarları siler.
 
 ### Orta ekran (Android Automotive)
@@ -78,13 +93,13 @@ uygulamasında desteklenir. Arka planda kayıt, orta ekran ve Android Auto yaln�
 ## Gizlilik
 
 - OBD erişimi yalnızca okumadır (standart okuma komutları); araca yazma, ayar değiştirme yoktur.
-- Tüm kayıtlar cihazda tutulur; sunucuya gönderilmez.
+- Reader kayıtları varsayılan olarak cihazda saklanır. Eşitlemeyi açarsanız telefon ve orta ekran arasında kayıtlar aktarılabilir.
 - Telegram isteğe bağlıdır ve bot anahtarı yalnızca cihazda durur. Telegram'a koordinatlar, rota resmi, istasyon adı, kilometre sayacı, VIN ve cihaz adresleri gönderilmez. İrtifa ve boylamsal ivme CSV'de kalır. Rota cihazda çizilir. Varsayılan olarak kapalı olan çevrimiçi altlığı açarsanız CARTO görüntülenen bölgeyi görebilir.
 - Eski ham kayıtlar seçilen süreden sonra (varsayılan 30 gün) kendiliğinden silinir; özetler kalır.
 
 ## Görünüm
 
-Ayarlar → Tema ile açık veya karanlık görünümü seçebilirsiniz. Seçim cihazda saklanır. Sürüş ekranındaki çubuğun ortası yolculuk ortalamasıdır. Sol taraf ortalama altını, sağ taraf üstünü gösterir. Renk ve işaretli sayı birlikte değişir.
+Ayarlar → Tema ile açık veya karanlık görünümü seçebilirsiniz. Seçim cihazda saklanır. Sürüş ekranındaki çubuğun ortası yolculuk ortalamasıdır. Sol taraf ortalama altını, sağ taraf üstünü gösterir. Anlık değer son 10 saniyeye dayanır. Kesintisiz çubukta yeşil ortalamanın altını, turuncu üstünü, mavi rejenerasyonu gösterir. Çubuk ±12 kWh/100 km’de sınıra ulaşsa da sayısal fark gösterilmeye devam eder.
 
 ## Kayıtları yorumlama
 
@@ -93,16 +108,22 @@ Ayarlar → Tema ile açık veya karanlık görünümü seçebilirsiniz. Seçim 
 - `guc_kW` seçilen güçtür. `aaos_guc_kW`, `obd_guc_kW` ve `guc_kaynagi` karşılaştırma içindir. Tahmini tork için güç ve devir arasında en fazla 500 ms kabul edilir. 489C/489E güç sınırı olarak kullanılmaz. E348/E349/E350 için ilk bayt eksi 40 dönüşümü doğrulanmamıştır ve motor uyarılarına katılmaz.
 - Oturumlar bölümünde **Ham OBD teşhisi** varsayılan olarak kapalıdır. Açıkken sadece 4802/4803, 489C/489E, E303/E304, E348/E349/E350, 2B06–09 ve 2B11 yanıtları yerel indirmede `ham_obd` sütununa eklenir. Biçim `zaman_ms:ünite:DID:veri_hex`, ayraç `|` ve satır başına en fazla 512 yanıttır. Ek sorgu yapılmaz. Bu sütun Telegram'a ve cihaz eşitlemesine dahil edilmez.
 
-## Geliştirme
+## Reader geliştirme ve test
 
 - `src/app.html`: ana uygulama (sekmeler)
 - `src/panel.html`: veri motoru (OBD okuma, yolculuklar, kayıt, Telegram) ve ayar/oturum pencereleri
 - `tools/build.py`: ikisini tek dosyada birleştirir → `ex30-reader.html`
 - `android-app/`: Android uygulaması (aynı sayfayı gösterir; Bluetooth, araç verisi, Android Auto ve orta ekran köprüleri)
-- `tests/`: `npm test`
+- `tests/` içindeki JavaScript ve Java testleri Node.js ile JDK gerektirir.
 
-`src/` değişince `python3 tools/build.py` ve `npm test` çalıştırılır. GitHub her güncellemede
-APK ve AAB dosyalarını derleyip Releases'e koyar. Çalışma kuralları: [CLAUDE.md](CLAUDE.md).
+Kaynakları değiştirdikten sonra depo kökünde çalıştırın.
+
+```sh
+python3 tools/build.py
+npm test
+```
+
+`ex30-reader.html` derleme çıktısıdır. Değişiklikleri `src/` altında yapıp çıktıyı yeniden oluşturun. [Reader iş akışı](.github/workflows/build-apk.yml) normalde `main` dalına gönderimle başlar. Track kendi dalında ayrı derlenir.
 
 ## Arşiv
 
@@ -110,4 +131,4 @@ APK ve AAB dosyalarını derleyip Releases'e koyar. Çalışma kuralları: [CLAU
 [`arsiv/v1` dalı](https://github.com/sedatturan29/ex30/tree/arsiv/v1). Eski bağlantılar
 (`ex30-batarya.html`, `panel.html`) yeni sayfaya yönlenir.
 
-EX30 Reader resmi bir Volvo ürünü değildir; Volvo ile bağlantısı yoktur.
+EX30 Reader ve EX30 Track bağımsız projelerdir. Volvo ile bağlantıları yoktur.

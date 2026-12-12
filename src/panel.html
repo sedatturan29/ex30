@@ -113,7 +113,7 @@
 
   :root[data-theme="light"]{color-scheme:light;--bg:#eef2f4;--card:rgba(255,255,255,.93);--line:#ccd6dd;--fg:#132733;--mut:#496170;--muted:var(--mut);--acc:#095778;--ok:#106750;--warn:#995100;--bad:#b12731;--hot:#b12731;--draw:#855000;--regen:#006b87;background:var(--bg)}
   html[data-theme=light] body *{text-shadow:none}
-  [data-theme=light] :is(input,select,textarea,.log,dialog,.ask,.seg,.jr-seg,.rp,.banner,header,.pill,.al-c,.cs-st,.chk .ic,.chk.bad .d,.dv-leds,#aaosList){background-color:#fff!important;color:var(--fg)!important;border-color:var(--line)}
+  [data-theme=light] :is(input,select,textarea,.log,dialog,.ask,.seg,.jr-seg,.rp,header,.pill,.al-c,.cs-st,.chk .ic,.chk.bad .d,.dv-leds,#aaosList){background-color:#fff!important;color:var(--fg)!important;border-color:var(--line)}
   [data-theme=light] button:not(.sec):not(nav button):not(.seg button):not(.jr-seg button),[data-theme=light] :is(.seg,.jr-seg) button.act,[data-theme=light] #btnSet.act{background:#193d51;color:white}
   [data-theme=light] button.sec{background:#e3ebef;color:#183746;box-shadow:inset 0 0 0 1px #c5d3db}
   [data-theme=light] button.stop{background:#ae2a34!important;color:white}
@@ -1460,7 +1460,6 @@ function renderTrip(now, pct){
   const st=k=>a.st[k], T=(k,d=1)=>{ const s=st(k); return s ? `${fmt(s.f,d)} → ${fmt(s.l,d)} °C <small style="color:var(--mut)">(${fmt(s.min,d)}–${fmt(s.max,d)})</small>` : "–"; };
   const P=k=>{ const s=st(k); return s&&s.n ? fmt(s.sum/s.n,1) : "–"; };
   const odoKm = (a.odoStart!=null && a.odoEnd!=null) ? a.odoEnd-a.odoStart : null;
-  const altNow = (geo.alt!=null && now-geo.altT<15000) ? geo.alt : a.altEnd;
   const dur = Math.round((a.movingMsCar>60e3?a.movingMsCar:a.movingMs)/60000);
   const tp=["p_fl","p_fr","p_rl","p_rr"].map(P), hasTp=tp.some(x=>x!=="–");
   $("tripInfo").innerHTML =
@@ -1973,7 +1972,6 @@ $("bkApply").onclick=()=>bkDo($("bkText").value);
 $("tgTest").onclick=async()=>{ if (!TG.chat){ tgRender(); return; } const r=await tgCall("sendMessage",{chat_id:TG.chat, text:`Deneme (${tgDevice()}): ${new Date().toLocaleString("tr-TR")}`}); $("tgInfo").textContent = r.ok ? "Deneme mesajı gönderildi." : "Gönderilemedi: "+(r.description||""); };
 $("tgOff").onclick=async ()=>{ if (!await ASK("Telegram bağlantısı kaldırılsın mı? Bot anahtarını yeniden girmen gerekir.", "Kaldır")) return; Object.assign(TG,{token:"", chat:null, chatName:"", bot:""}); tgQ=[]; store.set("tg", TG); store.set("tgQueue", tgQ); tgRender(); };
 const ASK = (m, ok) => { try{ if (window.parent!==window && window.parent.ex30Ask) return window.parent.ex30Ask(m, ok); }catch{} return Promise.resolve(window.confirm(m)); };
-function confirmBtn(b){ if (b.dataset.ok) { delete b.dataset.ok; b.textContent=b.dataset.t; return true; } b.dataset.t=b.textContent; b.dataset.ok="1"; b.textContent="Emin misiniz?"; setTimeout(()=>{ if (b.dataset.ok){ delete b.dataset.ok; b.textContent=b.dataset.t; } },3000); return false; }
 tgRender(); setTimeout(tgFlush, 5000);
 
 // =====================================================================
