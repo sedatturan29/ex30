@@ -70,6 +70,7 @@ class HudSurfaceScreen(ctx: CarContext) : Screen(ctx) {
     }
 
     init {
+        TrackSessionController.restoreSource(carContext)
         runCatching { carContext.getCarService(AppManager::class.java).setSurfaceCallback(callback) }
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) { TrackSessionController.show(); invalidate() }
@@ -80,10 +81,22 @@ class HudSurfaceScreen(ctx: CarContext) : Screen(ctx) {
 
     override fun onGetTemplate(): Template {
         val running = TrackSessionController.running
+        val source = TrackSessionController.settings.source
+        val startLabel = when (source) {
+            Source.GPS -> R.string.gps_start
+            Source.GPS_IMU -> R.string.car_start_imu
+            Source.SIM -> R.string.car_start_sim
+        }
         val action = Action.Builder()
-            .setTitle(carContext.getString(if (running) R.string.car_stop else R.string.car_start_sim))
+            .setTitle(carContext.getString(if (running) R.string.car_stop else startLabel))
             .setOnClickListener {
-                if (TrackSessionController.running) TrackSessionController.stop() else TrackSessionController.start()
+                if (running && TrackSessionController.running) TrackSessionController.stop()
+                else if (!running && !TrackSessionController.running && source == TrackSessionController.settings.source) {
+                    TrackSessionController.startSelected(carContext)?.let { reason ->
+                        androidx.car.app.CarToast.makeText(carContext, carContext.getString(reason),
+                            androidx.car.app.CarToast.LENGTH_LONG).show()
+                    }
+                }
                 invalidate()
             }
             .build()

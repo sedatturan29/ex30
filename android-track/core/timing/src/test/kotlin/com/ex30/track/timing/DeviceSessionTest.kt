@@ -39,6 +39,25 @@ class DeviceSessionTest {
         assertFalse(session.learning)
     }
 
+    @Test fun timesLapsWithoutReportedSpeed() {
+        val session = DeviceSession()
+        for (i in 0..85) {
+            val s = sample(i).copy(speedMps = null)
+            session.accept(s, 4f, s.timeNanos)
+        }
+        assertNull(session.last?.speedMps)
+        assertEquals(40_000_000_000L, assertNotNull(session.engine).completedLaps.last().lapNanos)
+    }
+
+    @Test fun noFalseStartsFromNoiseOrSignalGaps() {
+        val session = DeviceSession()
+        for (i in listOf(0, 1, 5, 6)) {
+            val s = sample(i).copy(speedMps = null)
+            session.accept(s, 12f, s.timeNanos)
+            assertFalse(session.learning)
+        }
+    }
+
     @Test fun rateUsesUniqueMonotonicFixesAndExpires() {
         val rate = FixRate()
         repeat(11) { rate.add(it * 100_000_000L) }

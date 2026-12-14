@@ -84,7 +84,7 @@ jobs:
           make_latest: false
           prerelease: true
           body: |
-            EX30 Track (Faz 1, yalnızca simülasyon). EX30 Reader'dan ayrı uygulama.
+            EX30 Track (cihaz GPS, isteğe bağlı IMU ve simülasyon). EX30 Reader'dan ayrı uygulama.
             EX30-Track.apk: telefon (park hâlinde orta ekranda da açılır).
             EX30-Track-orta-ekran.apk: orta ekran paketi (doğrudan kurulum EX30'da çalışmıyor; Play iç test kullanın).
             EX30-Track-Play-orta-ekran.aab: Google Play iç test kanalına (Android Automotive OS) yüklenecek imzalı paket.

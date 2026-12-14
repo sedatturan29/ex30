@@ -29,4 +29,8 @@
     <string name="gps_wait">GPS bekleniyor · doğruluk ≤15 m</string>
     <string name="gps_ready">GPS hazır · Hareket bekleniyor</string>
     <string name="gps_learn">Pist öğreniliyor · Başlangıçtan tekrar geçin</string>
+    <string name="gps_missing">GPS sağlayıcısı bulunamadı.</string>
+    <string name="gps_disabled">GPS kapalı. Park hâlinde konumu açın.</string>
+    <string name="gps_settings">Konum ayarları</string>
+    <string name="gps_settings_missing">Ayarları araç veya telefon menüsünden açın.</string>
 </resources>

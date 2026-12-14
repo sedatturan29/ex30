@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        TrackSessionController.restoreSource(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(background = Color.Black, surface = Color(0xFF0E0E10))) {
                 App(viewModel())
@@ -111,11 +112,7 @@ private fun HomeScreen(vm: HudViewModel) {
     val imu = remember { hasImu(context) }
     var error by remember { mutableStateOf<Int?>(null) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        error = when {
-            context.checkSelfPermission(ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED -> R.string.gps_permission
-            !TrackSessionController.startGps(context) -> R.string.gps_off
-            else -> null
-        }
+        error = TrackSessionController.startSelected(context)
     }
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -129,7 +126,7 @@ private fun HomeScreen(vm: HudViewModel) {
                 add(Source.SIM to "SIM")
                 add(Source.GPS to "GPS")
                 if (imu) add(Source.GPS_IMU to "GPS + IMU")
-            }, s.source) { vm.settings = s.copy(source = it); error = null }
+            }, s.source) { TrackSessionController.selectSource(context, it); error = null }
             if (!imu) Text(stringResource(R.string.no_imu))
         }
         Section(stringResource(R.string.home_reference)) {
@@ -158,11 +155,24 @@ private fun HomeScreen(vm: HudViewModel) {
         if (s.source != Source.SIM) {
             Text(stringResource(R.string.gps_note), color = Color.Yellow)
             Button(onClick = {
-                permission.launch(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION))
+                if (context.checkSelfPermission(ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+                    error = TrackSessionController.startSelected(context)
+                else permission.launch(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION))
             }, modifier = Modifier.fillMaxWidth().height(64.dp)) {
                 Text(stringResource(R.string.gps_start), fontSize = 20.sp)
             }
-            error?.let { Text(stringResource(it), color = Color.Red) }
+            error?.let { reason ->
+                Text(stringResource(reason), color = Color.Red)
+                if (reason == R.string.gps_permission || reason == R.string.gps_disabled) {
+                    Button(onClick = {
+                        val intent = if (reason == R.string.gps_disabled)
+                            android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                        else android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:" + context.packageName))
+                        runCatching { context.startActivity(intent) }.onFailure { error = R.string.gps_settings_missing }
+                    }) { Text(stringResource(R.string.gps_settings)) }
+                }
+            }
         } else {
             Section(stringResource(R.string.home_speed)) {
                 Options(listOf(1 to "1×", 2 to "2×", 4 to "4×"), s.speed) { vm.settings = s.copy(speed = it) }

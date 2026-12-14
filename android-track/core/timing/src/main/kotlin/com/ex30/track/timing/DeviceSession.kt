@@ -17,6 +17,24 @@ class DeviceSession(
         private set
     private var projection: LocalProjection? = null
     private val points = mutableListOf<Vec2>()
+    private var motionAnchor: GpsSample? = null
+    private var anchorAccuracy = 0f
+
+    // Some AAOS receivers supply positions without Doppler speed. Require movement
+    // beyond both accuracy radii over a usable interval before learning a line.
+    private fun moving(s: GpsSample, accuracy: Float): Boolean {
+        s.speedMps?.let { motionAnchor = null; return it >= 3.0 }
+        val a = motionAnchor
+        val dt = if (a == null) 0L else s.timeNanos - a.timeNanos
+        if (a != null && dt < 1_000_000_000L) return false
+        motionAnchor = s
+        val uncertainty = anchorAccuracy + accuracy
+        anchorAccuracy = accuracy
+        if (a == null || dt > GAP_NS) return false
+        val distance = LocalProjection(a.position).toLocal(s.position).length
+        return distance > uncertainty && distance / (dt / 1e9) in 3.0..100.0
+    }
+
     private var started = 0L
     private var leftStart = false
     val learning get() = points.isNotEmpty()
@@ -30,10 +48,12 @@ class DeviceSession(
         engine?.let { it.onSample(s); return }
         if (prev == null || s.timeNanos - prev.timeNanos > GAP_NS || points.size >= 6000) {
             points.clear()
+            motionAnchor = null
             leftStart = false
         }
         if (points.isEmpty()) {
-            if ((s.speedMps ?: 0.0) < 3.0) return
+            if (!moving(s, accuracyM)) return
+            motionAnchor = null
             projection = LocalProjection(s.position)
             started = s.timeNanos
             points += Vec2(0.0, 0.0)

@@ -29,4 +29,8 @@
     <string name="gps_wait">Waiting for GPS · accuracy ≤15 m</string>
     <string name="gps_ready">GPS ready · Waiting for motion</string>
     <string name="gps_learn">Learning circuit · Cross the start again</string>
+    <string name="gps_missing">GPS provider unavailable.</string>
+    <string name="gps_disabled">GPS disabled. Enable location while parked.</string>
+    <string name="gps_settings">Location settings</string>
+    <string name="gps_settings_missing">Open settings from the vehicle or phone menu.</string>
 </resources>

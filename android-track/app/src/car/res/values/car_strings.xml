@@ -5,5 +5,6 @@
     <string name="car_start_sim">Start SIM</string>
     <string name="car_stop">Stop</string>
     <string name="car_track_mode_off">Track mode is off</string>
-    <string name="car_track_mode_off_hint">The racing HUD only appears during a track session. Open the main app for GPS.</string>
+    <string name="car_start_imu">Start GPS + IMU</string>
+    <string name="car_track_mode_off_hint">While parked, select a source in EX30 Track and allow precise location for GPS.</string>
 </resources>

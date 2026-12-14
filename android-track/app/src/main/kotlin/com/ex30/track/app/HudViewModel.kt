@@ -77,6 +77,31 @@ object TrackSessionController {
     /** null = pist modu kapalı. */
     val hud: StateFlow<HudUi?> = _hud
 
+    private var restored = false
+    fun restoreSource(context: Context) {
+        if (restored) return
+        val saved = context.getSharedPreferences("track", Context.MODE_PRIVATE).getString("source", null)
+        val choice = Source.entries.firstOrNull { it.name == saved } ?: Source.GPS
+        settings = settings.copy(source = if (choice == Source.GPS_IMU && !hasImu(context)) Source.GPS else choice)
+        restored = true
+    }
+
+    fun selectSource(context: Context, source: Source) {
+        settings = settings.copy(source = source)
+        context.getSharedPreferences("track", Context.MODE_PRIVATE).edit().putString("source", source.name).apply()
+    }
+
+    fun startSelected(context: Context): Int? {
+        if (settings.source == Source.SIM) { start(); return null }
+        if (context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED) return R.string.gps_permission
+        val manager = context.getSystemService(android.location.LocationManager::class.java)
+        val gps = android.location.LocationManager.GPS_PROVIDER
+        if (manager == null || gps !in manager.allProviders) return R.string.gps_missing
+        if (!manager.isProviderEnabled(gps)) return R.string.gps_disabled
+        return if (startGps(context)) null else R.string.gps_off
+    }
+
     private var device: DeviceFeed? = null
     val running: Boolean get() = device != null || job?.isActive == true
     private var screens = 0
@@ -91,7 +116,7 @@ object TrackSessionController {
         }
     }
 
-    fun startGps(context: Context): Boolean {
+    private fun startGps(context: Context): Boolean {
         stop()
         val feed = DeviceFeed(context.applicationContext, settings) { _hud.value = it }
         device = feed

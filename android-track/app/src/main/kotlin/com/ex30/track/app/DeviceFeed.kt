@@ -40,6 +40,7 @@ class DeviceFeed(private val context: Context, settings: SimSettings, private va
     private var accelerationTime = 0L
     private var rotationTime = 0L
     private var active = false
+    private var enabled = true
     private val status = object : GnssStatus.Callback() {
         override fun onSatelliteStatusChanged(s: GnssStatus) {
             statusTime = SystemClock.elapsedRealtimeNanos()
@@ -79,7 +80,7 @@ class DeviceFeed(private val context: Context, settings: SimSettings, private va
     override fun onLocationChanged(l: Location) {
         val time = l.elapsedRealtimeNanos
         val now = SystemClock.elapsedRealtimeNanos()
-        if (!active || time <= fixTime || now - time !in 0L..DeviceSession.GAP_NS) return
+        if (!active || !enabled || time <= fixTime || now - time !in 0L..DeviceSession.GAP_NS) return
         rate.add(time)
         fixTime = time
         accuracy = if (l.hasAccuracy()) l.accuracy else Float.NaN
@@ -90,8 +91,8 @@ class DeviceFeed(private val context: Context, settings: SimSettings, private va
             source = DataSource.PHONE_GPS), accuracy, now)
     }
 
-    override fun onProviderDisabled(provider: String) { statusTime = 0L }
-    override fun onProviderEnabled(provider: String) {}
+    override fun onProviderDisabled(provider: String) { enabled = false; statusTime = 0L }
+    override fun onProviderEnabled(provider: String) { enabled = true }
     @Deprecated("Android legacy callback")
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
@@ -112,14 +113,15 @@ class DeviceFeed(private val context: Context, settings: SimSettings, private va
         val now = SystemClock.elapsedRealtimeNanos()
         fun fresh(t: Long) = t > 0 && now - t <= DeviceSession.GAP_NS
         fun number(v: Double?) = v?.let { "%.1f".format(Locale.ROOT, it) } ?: "—"
-        val usable = fresh(session.last?.timeNanos ?: 0L)
+        val usable = enabled && fresh(session.last?.timeNanos ?: 0L)
         val sat = if (fresh(statusTime)) satellites else "—"
         val error = if (fresh(fixTime) && accuracy.isFinite()) number(accuracy.toDouble()) else "—"
-        val details = context.getString(R.string.gps_stats, number(rate.hz(now)), number(rate.peakHz), sat, error) +
+        val details = if (!enabled) context.getString(R.string.gps_disabled) else context.getString(R.string.gps_stats, number(rate.hz(now)), number(rate.peakHz), sat, error) +
             if (imu) " · IMU ${if (fresh(accelerationTime)) acceleration else "—"} m/s²  ${if (fresh(rotationTime)) rotation else "—"} rad/s" else ""
         val engine = session.engine
         if (engine == null) {
             val message = when {
+                !enabled -> R.string.gps_settings
                 !usable -> R.string.gps_wait
                 session.learning -> R.string.gps_learn
                 else -> R.string.gps_ready
