@@ -7,11 +7,11 @@ function block(a,b){
   return src.slice(i,j);
 }
 const schema=block("const LOG_COLS =", "const AA_KEYS=")+block("const TG_PRIVATE =", "let tgQ =");
-const {LOG_COLS,LOG_V2,tgRow,tgColumns}=new Function(schema+"return {LOG_COLS,LOG_V2,tgRow,tgColumns}")();
+const {LOG_COLS,LOG_V2,LOG_V3,tgRow,tgColumns}=new Function(schema+"return {LOG_COLS,LOG_V2,LOG_V3,tgRow,tgColumns}")();
 
 test("Telegram: eski/yeni başlık, koordinatlar ve özel alanlar",()=>{
-  for (const s of [{},{schema:2}]){
-    const cols=s.schema?LOG_V2:LOG_COLS;
+  for (const s of [{}, {schema:2}, {schema:3}]){
+    const cols=s.schema===3?LOG_V3:s.schema?LOG_V2:LOG_COLS;
     const row=["zaman",...cols.map(([k])=>k),"private-extra"].join(",");
     const fields=tgRow(s,row).split(","),names=tgColumns();
     assert.equal(fields.length,names.length);
@@ -74,4 +74,52 @@ test("Sürüş ekranında kesintisiz dolgu, ortalama işareti dışarıda",()=>{
   const css=read("app.html").split("  .dv-led{")[1].split("  @media")[0];
   assert.doesNotMatch(css,/repeating-linear-gradient/);
   assert.match(css,/bottom:calc\(100%/);
+});
+
+test("Değişime bağlı AAOS durumları korunur, hız eskiyince boş kalır",()=>{
+  const {stampLog,onChange}=load("panel.html",["onChange","fresh","stampLog"],`
+    const AGE_COLS=["a_gear","a_spd","a_chg","a_port","a_pb"].map(k=>["age_"+k]);
+    const gpsStatus=()=>"bekleniyor", logSess={},sensorTime=k=>k==="a_pb"?null:100;
+  `);
+  const v={a_gear:8,a_spd:90,a_chg:0,a_port:0,a_pb:1};
+  stampLog(v,4000100,{});
+  assert.equal(v.a_gear,8); assert.equal(v.age_a_gear,4000000);
+  assert.equal(v.a_chg,0); assert.equal(v.a_port,0);
+  assert.equal(v.a_spd,null); assert.equal(v.a_pb,null);
+  assert.ok(!onChange.has("a_kw"));
+});
+
+test("Güç seçiminde en yakın zaman, 500 ms sınırı ve güncellik",()=>{
+  const {matchPower}=load("panel.html",["fresh","matchPower"]);
+  const ring=[{t:8000,p:4,source:"AAOS"},{t:8100,p:2,source:"OBD"},{t:9800,p:7,source:"AAOS"}];
+  assert.equal(matchPower(10000,8090,ring).p,2);
+  assert.equal(matchPower(10000,8600,ring).p,2);
+  assert.equal(matchPower(10000,8601,ring),null);
+  assert.equal(matchPower(11000,8000,ring),null);
+});
+
+test("Enerjide kaynaklar, tekrarlar, rejen ve kesintiler",()=>{
+  const {integrateEnergy}=load("panel.html",["energyLast","integrateEnergy"]);
+  const a={start:1000};
+  for (const [t,p] of [[1,50],[1000,36],[2000,0],[2000,90],[1500,100],[8000,-36],[9000,0]]) integrateEnergy(a,"aaos",t,p);
+  integrateEnergy(a,"obd",1000,36); integrateEnergy(a,"obd",2000,36);
+  assert.deepEqual(a.aaos,{kWh:0,ms:2000});
+  assert.deepEqual(a.obd,{kWh:0.01,ms:1000});
+});
+
+test("Adaptör gecikmesi yavaş grubu sınırlar, ivme hızlı kalır",()=>{
+  const {slowEvery,DRIVE_FAST,PERF_FAST}=load("panel.html",["slowEvery","DRIVE_FAST","PERF_FAST"]);
+  assert.deepEqual([20,90,179,180,2500,50].map(slowEvery),[1,2,2,3,3,1]);
+  assert.ok(DRIVE_FAST.has("lacc") && PERF_FAST.has("lacc"));
+});
+
+test("GPS izni, kapalı sağlayıcı, güncel irtifa ve sinyal kaybı",()=>{
+  const {gpsStatus,geo,parent}=load("panel.html",["fresh","gpsStatus"],`
+    const geo={t:0},parent={},window={parent},geoIssue="irtifa geçerli",geoError=null;
+  `,["geo","parent"]);
+  parent.__gpsState="permission"; assert.match(gpsStatus(9000),/izni/);
+  parent.__gpsState="disabled"; assert.equal(gpsStatus(9000),"GPS kapalı");
+  parent.__gpsState="waiting"; geo.t=8100;
+  assert.equal(gpsStatus(9000),"irtifa geçerli");
+  assert.equal(gpsStatus(15000),"veri kesildi");
 });

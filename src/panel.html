@@ -305,7 +305,7 @@ const beN = d => { let v=0; for (const x of d) v=v*256+x; return v; };
 let perfMode=false, driveMode=false;
 const HOT_UNITS = new Set(["1DD01601","1DD01701"]);
 const curTx = id => { const x = pcfg.sources && pcfg.sources[id]; return x && x.tx ? String(x.tx).toUpperCase() : ""; };
-const DRIVE_FAST = new Set(["cur","volt","rpm","torque","vspd","brk0","brk1","ped","w_fl","w_fr","w_rl","w_rr"]);
+const DRIVE_FAST = new Set(["lacc","cur","volt","rpm","torque","vspd","brk0","brk1","ped","w_fl","w_fr","w_rl","w_rr"]);
 const PERF_FAST = new Set(["cur","volt","rpm","torque","vspd","brk0","brk1","w_fl","w_fr","w_rl","w_rr","ped","lacc"]);
 const OBC_ONLY = new Set(["obcT","obcTb","obcTc","obcInV","obcInA","obcOutV","obcOutKw","acV","acA","acT1","acT2","acLife","lastChW","lastChWh","gridV"]);
 const EXP_KEYS = new Set(["mdcv","minv","mtq2","mtq3","mrpm2","mlim","mx363","mx314","mx315","mx341","h28","h29","h30","h31","h32","h33","acp","pump","pump2","fan","vlvA","vlvR","mcool","mt1","mt2","mt3","dcdcT","dcSet","socd","bsup","csocMax","csocMin","lifeDis","lifeChg","igm","csum","soh2","soh","odo","modAvg"]);
@@ -498,7 +498,19 @@ function rate10(events,now){
   while (events.length && events[0]<=now-10000) events.shift();
   return events.length/10;
 }
-function send(cmd, timeout=2500){
+// Tekli ve çoklu okumaları, zaman aşımı dahil aynı saatle ölç.
+let responseMs=0, lastSlowCycle=0;
+function slowEvery(ms){ return ms>=180 ? 3 : ms>=90 ? 2 : 1; }
+async function send(cmd, timeout=2500){
+  if (!/^22/i.test(cmd)) return sendRaw(cmd,timeout);
+  const start=performance.now();
+  try { return await sendRaw(cmd,timeout); }
+  finally {
+    const ms=Math.max(1,performance.now()-start);
+    responseMs=responseMs ? 0.85*responseMs+0.15*ms : ms;
+  }
+}
+function sendRaw(cmd, timeout=2500){
   if (/^22/i.test(cmd)){ const now=Date.now(); traffic.requests.push(now); rate10(traffic.requests,now); }
   if (HOST) return HOST.send(cmd, timeout);
   const p = busy.then(()=>new Promise(async res=>{
@@ -628,7 +640,7 @@ async function readDid(did, rxA, txA){
   return r;
 }
 async function loop(){
-  if (running || loopBusy) return; running=true; loopBusy=true;
+  if (running || loopBusy) return; running=true; loopBusy=true; responseMs=lastSlowCycle=0;
   try{ await loopBody(); } finally { loopBusy=false; }
 }
 // ---- Çoklu okuma: aynı üniteden birkaç kodu tek istekte okur (UDS 22 çoklu DID, cevap ISO-TP ile birleşir) ----
@@ -763,7 +775,7 @@ async function loopBody(){
         if (!q) slowQ.set(k, {tx:g.tx, rx:g.rx, t:"s", items:g.items.slice()});
         else for (const it of g.items) if (!q.items.some(x=>x.did===it.did)) q.items.push(it); }
       rest = warm.slice();
-      const first = slowQ.keys().next(); if (!first.done){ rest.push(slowQ.get(first.value)); slowQ.delete(first.value); }
+      const first = slowQ.keys().next(); if (!first.done && cycle-lastSlowCycle>=slowEvery(responseMs)){ lastSlowCycle=cycle; rest.push(slowQ.get(first.value)); slowQ.delete(first.value); }
     } else { slowQ.clear(); rest = warm.concat(all.filter(g=>g.t==="s")); }
     // Gaz/fren tüm turu beklemesin: her gruptan önce sıcak üniteler yeniden okunur; ekran her gruptan sonra hemen çizilir
     for (const g of rest){
@@ -788,8 +800,32 @@ const aaos = k => { const v = carv[k]; if (STALE_RE.test(k) && Date.now()-(carT[
 const WHEEL_AREA = {fl:1, fr:2, rl:4, rr:8};
 let lastCarT=0;
 const carT = {};
+const powerRing=[];
+function rememberPower(t,p,source){
+  if (!Number.isFinite(p) || !t) return;
+  if (powerRing.some(x=>x.t===t && x.source===source)) return;
+  powerRing.push({t,p,source});
+  if (powerRing.length>256) powerRing.shift();
+}
+function matchPower(now,rpmTime,ring){
+  let best=null, delta=501;
+  for (const x of ring){
+    const d=Math.abs(x.t-rpmTime);
+    if (fresh(x.t,now,2500) && d<=500 && (d<delta || (d===delta && x.source==="AAOS"))){
+      best=x; delta=d;
+    }
+  }
+  return best;
+}
 const spdRing = [], carRate = {};   // aracın hızı (ölçüm anıyla) ve özellik başına gelen değer sayısı
-const carIn = o => { const now=Date.now(); lastCarT=now; const ck=o.area ? o.name+"@"+o.area : o.name; carv[ck] = o.value; carT[ck]=now;
+const carIn = o => { const now=Date.now(); lastCarT=now; const ck=o.area ? o.name+"@"+o.area : o.name; const isPower=ck==="EV_BATTERY_INSTANTANEOUS_CHARGE_RATE";
+  const t=isPower && o.ts>0 && Math.abs(now-o.ts)<10000 ? Math.min(now,o.ts) : now;
+  if (isPower && t<carT[ck]) return;
+  carv[ck] = o.value; carT[ck]=t;
+  if (isPower && Number.isFinite(o.value) && fresh(t,now,2500)){
+    rememberPower(t,o.value/1e6,"AAOS");
+    recordEnergy("aaos",t,o.value/1e6);
+  }
   const r = carRate[ck] || (carRate[ck]={n:0, t0:now, hz:null}); r.n++; if (now-r.t0>=3000){ r.hz=r.n*1000/(now-r.t0); r.n=0; r.t0=now; }
   if (o.name==="PERF_VEHICLE_SPEED" && typeof o.value==="number"){ const t=o.ts||now;
     if (!spdRing.length || t>spdRing.at(-1).t){ spdRing.push({t, v:Math.abs(o.value)*3.6}); while (spdRing.length && t-spdRing[0].t>3000) spdRing.shift(); } } };
@@ -881,7 +917,7 @@ function tripTick(now, vs){
 }
 let pEnded = null;   // P ile biten son yolculuk: kısa süre sonra hareket edilirse devam ettirilir
 function endAuto(byP){
-  const a = trips.auto; if (!a) return; trips.auto = null; pEnded = null;
+  const a = trips.auto; if (!a) return; energyLast.delete(a); trips.auto = null; pEnded = null;
   if (a.km>0.2 || a.kmCar>0.2) { const endT=Math.max(a.start, a.lastMove||Date.now()), h=summarizeAcc(a, endT); tripHist.push(h); saveHist(); log("Otomatik yolculuk kaydedildi");
     if (byP) pEnded = {a, h, t:Date.now()};
     try{ tgOnTrip(h, a, endT); }catch{} linkPoke(); }
@@ -891,10 +927,33 @@ const linkPoke = () => { try{ HOST && window.parent.ex30LinkPoke && window.paren
 const r0=v=>v==null||!isFinite(v)?null:Math.round(v), r1=v=>v==null||!isFinite(v)?null:Math.round(v*10)/10, r2=v=>v==null||!isFinite(v)?null:Math.round(v*100)/100;
 function tripKm(a){ return a.kmCar>0.5 ? a.kmCar : a.km; }
 function tripAvgSpeed(a){ const car = a.movingMsCar>60e3; const h=(car?a.movingMsCar:a.movingMs)/3600e3; return h>0.01 ? (car?a.kmCar:a.km)/h : null; }
+// Son örnek bellekte kalır. Yeniden açılışta kesintinin üstünden integral alma.
+const energyLast=new WeakMap();
+function integrateEnergy(a,key,t,p){
+  if (t<a.start || !Number.isFinite(p) || !Number.isFinite(t)) return;
+  if (!energyLast.has(a)) energyLast.set(a,{});
+  const prev=energyLast.get(a), last=prev[key];
+  if (last && t<=last.t) return;
+  prev[key]={t,p};
+  if (!last || t-last.t>5000) return;
+  const e=a[key]||(a[key]={kWh:0,ms:0});
+  e.kWh+=(p+last.p)*(t-last.t)/7200000;
+  e.ms+=t-last.t;
+}
+function recordEnergy(key,t,p){
+  for (const a of accs()){
+    if (CHG.on || CHG.cand) energyLast.delete(a);
+    else integrateEnergy(a,key,t,p);
+  }
+}
 function summarizeAcc(a, endT){
+  const measured=endT===a.lastMove && a.atMove ? a.atMove : a;
+  const coverage=e=>e?.ms ? Math.min(100,Math.round(100*e.ms/Math.max(1,endT-a.start))) : null;
   const st=k=>a.st[k]||{}, avg=k=>a.st[k]&&a.st[k].n ? a.st[k].sum/a.st[k].n : null, km=tripKm(a), net=a.eOut-a.eIn;
   return {tur:tripName(a), baslangic:localStamp(a.start).slice(0,16), bitis:localStamp(endT).slice(0,16), sure_dk:Math.round((endT-a.start)/60000), surus_dk:Math.round((a.movingMsCar>60e3?a.movingMsCar:a.movingMs)/60000),
     km_arac:r1(a.kmCar), km_gps:r1(a.km), km_sayac:(a.odoStart!=null&&a.odoEnd!=null)?a.odoEnd-a.odoStart:null,
+    aaos_net_kWh:measured.aaos?.ms ? r2(measured.aaos.kWh) : null, aaos_kapsama_pct:coverage(measured.aaos),
+    obd_net_kWh:measured.obd?.ms ? r2(measured.obd.kWh) : null, obd_kapsama_pct:coverage(measured.obd),
     harcanan_kWh:r2(a.eOut), rejen_kWh:r2(a.eIn), tuketim_kWh100:km>0.5?r1(net/km*100):null, ort_hiz_kmsa:r1(tripAvgSpeed(a)),
     irtifa_bas_m:r0(a.altStart), irtifa_bit_m:r0(a.altEnd), tirmanis_m:r0(a.up), inis_m:r0(a.down), irtifa_profil: a.prof && a.prof.length>=3 ? a.prof : undefined,
     sarj_bas:r1(a.socStart), sarj_bit:r1(a.socEnd),
@@ -1056,8 +1115,11 @@ function sample(fromLoop){
   const power=powerAt(now), P=power.selected;
   vals.kw=P;
   valT.kw=power.time;
-  vals.torqueCalc=torqueCalc(now);
-  valT.torqueCalc=vals.torqueCalc==null ? 0 : Math.min(valT.kw,valT.rpm);
+  if (power.obd!=null) rememberPower(power.ot,power.obd,"OBD");
+  const pair=matchPower(now,valT.rpm,powerRing);
+  vals.torqueCalc=pair ? torqueCalc(now,pair.p,pair.t) : null;
+  valT.torqueCalc=vals.torqueCalc==null ? 0 : Math.min(pair.t,valT.rpm);
+  vals.tqPower=pair?.p; vals.tqSource=pair?.source; vals.tqDelta=pair ? pair.t-valT.rpm : null;
   const vs = carSpeed().v;
   if (lastS){
     const dth = Math.min(now-lastS.t, 15000)/3600e3;
@@ -1088,7 +1150,12 @@ function sample(fromLoop){
     if (bk!=null && bk>15){ if (!ev) a.evBrk={t:now, v0:lastS.vs??vs, pk:bk, e:0}; else { ev.pk=Math.max(ev.pk,bk); ev.e+=bk*dth; } }
     else if (ev && (bk==null || bk<3)){ ev.v1=vs; (a.evB=a.evB||[]).push({t:ev.t, v0:r0(ev.v0), v1:r0(ev.v1), pk:r0(ev.pk), kWh:r2(ev.e)}); a.evB.sort((x,y)=>y.kWh-x.kWh); a.evB.length=Math.min(a.evB.length,3); a.evBrk=null; } }
   lastS={t:now, P, vs};
+  recordEnergy("aaos",power.at,power.aa);
+  recordEnergy("obd",power.ot,power.obd);
   tripTick(now, vs);
+  // Otomatik özetin bitiş saati son hareket anıdır. Sonraki beklemeyi dışarıda tut.
+  const auto=trips.auto;
+  if (auto && auto.lastMove===now) auto.atMove={aaos:{...auto.aaos},obd:{...auto.obd}};
   if (HOST && fromLoop && now-lastFeed>=500){ lastFeed=now; try{ HOST.feed({avg:vals.avg, max:vals.max, cool:vals.cin, soc:vals.soc, volt:power.obd==null?null:vals.volt, cur:power.obd==null?null:vals.cur, Pd:null, out:aaos("ENV_OUTSIDE_TEMPERATURE"), spd:vs, aa:autoSnap(now, vs)}); }catch{} }
   // OBD yokken aracın kendi verileri (orta ekran ya da köprüyle telefon): şarj kaydı ve günlüğü yine dolsun
   else if (HOST && !running && !fromLoop && now-lastFeed>=2000 && Date.now()-lastCarT<15000 && power.aa!=null){ lastFeed=now;
@@ -1124,9 +1191,22 @@ function gradeTick(now, P, vs){
 const gradeNow = () => GR.val!=null && Date.now()-GR.t<8000 ? GR.val : null;
 const geo={last:null, spd:null, t:0, alt:null, altT:0, hdg:null, hdgT:0, yaw:null, yawT:0};
 const ALT_STEP = 3;   // m: bu kadar değişmeden tırmanış/iniş sayılmaz (GPS gürültüsü)
+let geoIssue="bekleniyor",geoWatch=null,geoError=null;
+function gpsStatus(now){
+  if (fresh(geo.t,now,5000)) return geoIssue;
+  const code=window.parent.__gpsState;
+  if (code==="permission") return "hassas konum izni yok";
+  if (code==="disabled") return "GPS kapalı";
+  if (code==="missing") return "GPS sağlayıcısı yok";
+  if (code==="error") return "GPS başlatılamadı";
+  return geoError || (geo.t ? "veri kesildi" : geoIssue);
+}
 function geoStart(){
-  if (!navigator.geolocation) return;
-  try{ navigator.geolocation.watchPosition(p=>{ if (Date.now()-nativeGeoT>5000) onGeo(p); }, ()=>{}, {enableHighAccuracy:true, maximumAge:0}); }catch{}
+  if (!navigator.geolocation){ geoIssue="tarayıcı desteği yok"; return; }
+  if (geoWatch!=null) navigator.geolocation.clearWatch(geoWatch);
+  try{ geoWatch=navigator.geolocation.watchPosition(p=>{ if (Date.now()-nativeGeoT>5000) onGeo(p); }, e=>{
+    if (Date.now()-nativeGeoT>5000) geoError=["","konum izni yok","konum alınamadı","zaman aşımı"][e.code] || "konum hatası";
+  }, {enableHighAccuracy:true, maximumAge:0,timeout:20000}); }catch{ geoIssue="başlatılamadı"; }
 }
 // Android uygulaması konumu kendisi de gönderir: ekran kilitliyken/arka planda tarayıcı konumu durur, bu devam eder
 let nativeGeoT=0;
@@ -1134,6 +1214,9 @@ window.__ex30geo = o => { nativeGeoT=Date.now(); onGeo({timestamp:o.t, coords:{l
 function onGeo(p){
   {
     const c=p.coords, pt={lat:c.latitude, lon:c.longitude, t:p.timestamp};
+    geoError=null;
+    geoIssue=c.accuracy>40 ? "yatay hata >40 m" : !Number.isFinite(c.altitude) ? "irtifa yok" :
+      c.altitudeAccuracy>25 ? "dikey hata >25 m" : "irtifa geçerli";
     // Yön değişim hızı (rad/sn): Performans ekranındaki yanal ivme = hız × sapma hızı
     if (c.heading!=null && isFinite(c.heading) && c.speed!=null && c.speed>3){
       if (geo.hdg!=null){ const dt=(p.timestamp-geo.hdgT)/1000; if (dt>0.2 && dt<3){ let d=c.heading-geo.hdg; d=((d+540)%360)-180; geo.yaw=d*Math.PI/180/dt; geo.yawT=Date.now(); } }
@@ -1208,7 +1291,7 @@ let lastR=0;
 // Performans ekranı (ana sayfa) buradan okur
 // Canlı sekmesindeki okuma durumu: her ünitenin son cevaptan bu yana geçen süresi
 window.ex30Health = () => { const now=Date.now(), age=k=> valT[k] ? now-valT[k] : null;
-  return {running, reqHz:rate10(traffic.requests,now), didHz:rate10(traffic.values,now), hz: speed.cyc.length>2 ? (speed.cyc.length-1)*1000/(speed.cyc.at(-1)-speed.cyc[0]) : null, multi: window.ex30Multi ? window.ex30Multi() : {},
+  return {running,gps:gpsStatus(now),responseMs,slowTurns:driveMode||perfMode ? slowEvery(responseMs) : null, reqHz:rate10(traffic.requests,now), didHz:rate10(traffic.values,now), hz: speed.cyc.length>2 ? (speed.cyc.length-1)*1000/(speed.cyc.at(-1)-speed.cyc[0]) : null, multi: window.ex30Multi ? window.ex30Multi() : {},
     units: [["Batarya (BMS)", age("avg") ?? age("volt")], ["Isı yönetimi (VCU)", age("cout")], ["Arka motor", age("rpm") ?? age("motor")], ["Şasi (hız, fren)", age("vspd") ?? age("brake")], ["12 V akü (adaptör)", age("v12")]],
     car: Object.keys(carv).length };
 };
@@ -1330,7 +1413,7 @@ window.ex30Trips = {
   ctl(k, act, name){ if (MIRROR) return false; const a=trips[k];
     if (act==="add"){ let n=1; while (trips["c"+n]) n++; const nk="c"+n; trips[nk]=newAcc(nk, (name||"").trim() || ("Trip "+String.fromCharCode(66+n))); trips[nk].altStart=trips[nk].altRef=geo.alt; saveTrip(); lastR=0; return true; }
     if (!a || k==="auto") return false;
-    if (act==="pause"){ a.paused=!a.paused; log(tripName(a)+(a.paused?" durduruldu":" devam ediyor")); }
+    if (act==="pause"){ energyLast.delete(a); a.paused=!a.paused; log(tripName(a)+(a.paused?" durduruldu":" devam ediyor")); }
     else if (act==="reset" || act==="remove"){ if (a.km>0.2||a.kmCar>0.2){ tripHist.push(summarizeAcc(a, Date.now())); saveHist(); }
       if (act==="remove"){ if (!/^c\d+$/.test(k)) return false; delete trips[k]; if (tripView===k){ tripView="A"; store.set("tripView","A"); } }
       else { trips[k]=newAcc(a.kind, a.name); trips[k].altStart=trips[k].altRef=geo.alt; } }
@@ -1495,9 +1578,9 @@ function powerAt(now){
     Math.abs(valT.volt-valT.cur)<=1000 ? vals.volt*vals.cur*sign/1000 : null;
   return {aa,obd,at,ot,selected:aa??obd,source:aa!=null?"AAOS":obd!=null?"OBD":"",time:aa!=null?at:obd!=null?ot:0};
 }
-function torqueCalc(now){
-  if (!fresh(valT.kw,now,2500) || !fresh(valT.rpm,now,2500) || Math.abs(valT.kw-valT.rpm)>500) return null;
-  const P=vals.kw, rpm=vals.rpm; if (P==null || rpm==null || Math.abs(rpm)<500) return null;
+function torqueCalc(now,P=vals.kw,pt=valT.kw){
+  if (!fresh(pt,now,2500) || !fresh(valT.rpm,now,2500) || Math.abs(pt-valT.rpm)>500) return null;
+  const rpm=vals.rpm; if (P==null || rpm==null || Math.abs(rpm)<500) return null;
   const w=Math.abs(rpm)*2*Math.PI/60; return P>0 ? P*1000*0.9/w : P*1000/0.9/w;
 }
 const hex=b=>Array.from(b).map(x=>x.toString(16).padStart(2,"0")).join(" ").toUpperCase();
@@ -1524,7 +1607,8 @@ const AGE_COLS=LOG_COLS.filter(([k])=>!["lat","lon","odo","auto","a_kw"].include
 const experimental={pdis:"489E",pchg:"489C",mt1:"E348",mt2:"E349",mt3:"E350"};
 const v2Name=(k,n)=>experimental[k] ? n+"_"+experimental[k]+"_deneysel" : n;
 const LOG_V2=LOG_COLS.map(([k,n])=>[k,v2Name(k,n)]).concat(POWER_COLS,AGE_COLS);
-const logColumns=s=>s.schema===2 ? LOG_V2 : LOG_COLS;
+const LOG_V3=LOG_V2.concat([["tqPower","tork_guc_kW"],["tqSource","tork_guc_kaynagi"],["tqDelta","tork_guc_eksi_devir_ms"],["gpsStatus","gps_durum"]]);
+const logColumns=s=>s.schema===3 ? LOG_V3 : s.schema===2 ? LOG_V2 : LOG_COLS;
 const AA_KEYS={
   a_gear:"GEAR_SELECTION",a_port:"EV_CHARGE_PORT_CONNECTED",a_tRem:"EV_CHARGE_TIME_REMAINING",
   a_lim:"EV_CHARGE_PERCENT_LIMIT",a_stop:"EV_STOPPING_MODE",a_pb:"PARKING_BRAKE_ON",
@@ -1543,7 +1627,9 @@ function sensorTime(k,power){
   if (k.startsWith("p_") && aaosTire(k.slice(2))!=null) return carT["TIRE_PRESSURE@"+WHEEL_AREA[k.slice(2)]];
   return valT[k];
 }
+const onChange=new Set(["a_gear","a_port","a_lim","a_stop","a_pb","a_ign","a_rgn","a_chg"]);
 function stampLog(v,now,power){
+  v.gpsStatus=gpsStatus(now);
   const age=t=>t && t<=now ? now-t : null;
   Object.assign(v,{obd_kw:power.obd,powerSrc:power.source,obdAge:age(power.ot),aaAge:age(power.at)});
   for (const [id] of AGE_COLS){
@@ -1552,14 +1638,14 @@ function stampLog(v,now,power){
     // AAOS durum özellikleri yalnız değişince gelir. Akış verileri daha hızlı eskir.
     if (k.startsWith("a_") || k==="vspd" || k.startsWith("p_")){
       const ms=["a_spd","a_dsp","vspd"].includes(k) ? 5000 : k.startsWith("p_") && aaosTire(k.slice(2))==null ? 90000 : 1800000;
-      if (!fresh(t,now,ms)) v[k]=null;
+      if (onChange.has(k) ? age(t)==null : !fresh(t,now,ms)) v[k]=null;
     } else if (!["alt","gps","kw","grade","slip"].includes(k) && !sensorFresh(k,now)) v[k]=null;
   }
   for (const e of logSess.extra||[]){
     v["age_"+e.id]=age(valT[e.id]);
     if (!sensorFresh(e.id,now)) v[e.id]=null;
   }
-  if (v.kw==null || v.rpm==null || v.kw!==vals.kw) v.torqueCalc=null;
+  if (v.rpm==null || v.torqueCalc==null) v.torqueCalc=v.tqPower=v.tqSource=v.tqDelta=null;
 }
 // Ham cevaplar yalnız yerel parçada. Eşitleme ve Telegram sadece c.text okur.
 let diagPending=[], diagRows=[];
@@ -1570,7 +1656,7 @@ function captureDid(tx,did,b,t){
 }
 function extraColumns(s){
   const extras=s.extra||[];
-  return s.schema===2 ? extras.concat(extras.map(e=>({id:"age_"+e.id,name:e.name+"_yasi_ms"}))) : extras;
+  return s.schema>=2 ? extras.concat(extras.map(e=>({id:"age_"+e.id,name:e.name+"_yasi_ms"}))) : extras;
 }
 function localCsv(s,chunks){
   const diag=chunks.some(c=>c.diag?.some(Boolean));
@@ -1596,8 +1682,8 @@ async function logStart(src="obd"){
   if (!db) db = await openDb(); if (!db){ log("Kayıt veritabanı açılamadı"); return; }
   // Bağlantı koptu ve 5 dk içinde geri geldiyse aynı oturuma devam: kayıt bölünmez, kaybolmaz
   const prev = logLast && logLast.src===src && Date.now()-logLast.t < 300000 ? await idb(tx("sessions","readonly").get(logLast.id)) : null;
-  if (prev?.schema===2){ logSess = prev; log("Bağlantı geri geldi: önceki kayda devam ediliyor"); }
-  else logSess = {schema:2,id:String(Date.now()), start:Date.now(), end:Date.now(), rows:0, bytes:0, mode:pcfg.logMode, src, extra:src==="obd"?extras.map(e=>({id:e.id, name:e.name})):[]};
+  if (prev?.schema===3){ logSess = prev; log("Bağlantı geri geldi: önceki kayda devam ediliyor"); }
+  else logSess = {schema:3,id:String(Date.now()), start:Date.now(), end:Date.now(), rows:0, bytes:0, mode:pcfg.logMode, src, extra:src==="obd"?extras.map(e=>({id:e.id, name:e.name})):[]};
   await idb(tx("sessions","readwrite").put(logSess)); logBuf=[]; diagPending=[]; diagRows=[]; lastLogRow=0;
   $("recPill").style.display=""; logFlushTimer=setInterval(logFlush, 5000); if (!prev) log(src==="arac" ? "Araç verisi kaydı başladı (OBD yok)" : "Oturum kaydı başladı");
   } finally { logStarting=false; }
@@ -1613,10 +1699,10 @@ function logRow(now,power=powerAt(now)){
     a_lim: aaos("EV_CHARGE_PERCENT_LIMIT"), a_stop: aaos("EV_STOPPING_MODE"), a_pb: aaosBool("PARKING_BRAKE_ON"), a_ign: aaos("IGNITION_STATE"), a_eff: aaos("INSTANTANEOUS_EV_EFFICIENCY"), grade: gradeNow()!=null ? Math.round(gradeNow()*10)/10 : null});
   stampLog(v,now,power);
   v.slip = [v.w_fl,v.w_fr,v.w_rl,v.w_rr].every(x=>x!=null) ? (v.w_rl+v.w_rr-v.w_fl-v.w_fr)/2 : null;
-  const cols = LOG_V2.map(c=>c[0]).concat(extraColumns(logSess).map(e=>e.id));
+  const cols = LOG_V3.map(c=>c[0]).concat(extraColumns(logSess).map(e=>e.id));
   const line=localStamp(now)+","+cols.map(k=>{
     const x=v[k];
-    if (k==="powerSrc") return x;
+    if (["powerSrc","tqSource","gpsStatus"].includes(k)) return x??"";
     return x==null||!isFinite(x) ? "" : +(+x).toFixed(3);
   }).join(",");
   diagRows.push(pcfg.logRaw ? diagPending.join("|") : ""); diagPending=[];
@@ -1784,7 +1870,7 @@ $("btnTripAddNo").onclick=()=>{ $("tripAddBox").style.display="none"; };
 $("btnTripAddOk").onclick=()=>{ let n=1; while (trips["c"+n]) n++; const k="c"+n, name=$("tripName").value.trim() || ("Trip "+String.fromCharCode(66+n));
   trips[k]=newAcc(k, name); trips[k].altStart=trips[k].altRef=geo.alt; saveTrip(); tripView=k; store.set("tripView",k); $("tripAddBox").style.display="none"; lastR=0; render(); };
 $("tripName").onkeydown=e=>{ if (e.key==="Enter") $("btnTripAddOk").click(); };
-$("btnTripPause").onclick=()=>{ const a=trips[tripView]; if (!a || tripView==="auto") return; a.paused=!a.paused; log(tripName(a)+(a.paused?" durduruldu":" devam ediyor")); saveTrip(); lastR=0; render(); };
+$("btnTripPause").onclick=()=>{ const a=trips[tripView]; if (!a || tripView==="auto") return; energyLast.delete(a); a.paused=!a.paused; log(tripName(a)+(a.paused?" durduruldu":" devam ediyor")); saveTrip(); lastR=0; render(); };
 $("btnTripDel").onclick=async ()=>{ if (!/^c\d+$/.test(tripView)) return;
   if (!await ASK("Bu yolculuk sayacı kaldırılsın mı?", "Kaldır")) return;
   const a=trips[tripView]; if (a && (a.km>0.2||a.kmCar>0.2)){ tripHist.push(summarizeAcc(a, Date.now())); saveHist(); }
@@ -1825,7 +1911,7 @@ if (!MIRROR) bgEvery(()=>{
 const TG = Object.assign({token:"", chat:null, chatName:"", bot:"", sum:true, csv:true}, store.get("tg", {}));
 // Telemetri dışında özel sütunları ve ham teşhisi Telegram CSV dosyasına alma.
 const TG_PRIVATE = /^(?:enlem|boylam|lat|lon|lng|latitude|longitude)(?:_|$)|konum|km_sayac|odo|vin|sasi|şasi|plaka|mac|adres|rota_(?:iz|bas|bit)|ham_obd/i;
-const TG_COLS=LOG_V2.map(([,name],i)=>({name,i})).filter(c=>!TG_PRIVATE.test(c.name));
+const TG_COLS=LOG_V3.map(([,name],i)=>({name,i})).filter(c=>!TG_PRIVATE.test(c.name));
 function tgColumns(){ return ["zaman",...TG_COLS.map(c=>c.name)]; }
 function tgRow(s,line){
   const v=line.split(","), n=logColumns(s).length;
@@ -1866,6 +1952,8 @@ function tgTripText(h){
   L.push(`${h.baslangic.slice(8,10)}.${h.baslangic.slice(5,7)} ${h.baslangic.slice(11,16)} → ${h.bitis.slice(11,16)} (${h.sure_dk} dk)`);
   const km = h.km_arac || h.km_gps;
   L.push(`${f(km)} km` + (h.ort_hiz_kmsa!=null?`, ortalama ${f(h.ort_hiz_kmsa,0)} km/s`:""));
+  for (const key of ["aaos","obd"]) if (h[key+"_net_kWh"]!=null)
+    L.push(key.toUpperCase()+" net "+f(h[key+"_net_kWh"],2)+" kWh · kapsama %"+h[key+"_kapsama_pct"]);
   if (h.tuketim_kWh100!=null) L.push(`Tüketim ${f(h.tuketim_kWh100)} kWh/100 km (harcanan ${f(h.harcanan_kWh,2)}, rejen ${f(h.rejen_kWh,2)} kWh)`);
   if (h.eko_puan!=null) L.push(`Eko puanı ${h.eko_puan}/100`);
   if (h.klima_kWh_tahmini!=null && h.harcanan_kWh>0.3) L.push(`Isıtma/klima ≈ ${h.klima_kWh_tahmini.toFixed(1)} kWh (harcananın %${Math.round(h.klima_kWh_tahmini/h.harcanan_kWh*100)}, ~${h.klima_kW_tahmini.toFixed(1)} kW; dururken ölçülene göre tahmin)`);
@@ -1981,8 +2069,9 @@ const RP_CAR = {a_kw:["EV_BATTERY_INSTANTANEOUS_CHARGE_RATE",1e6], a_kwh:["EV_BA
   a_rng:["RANGE_REMAINING",1000], a_spd:["PERF_VEHICLE_SPEED",1/3.6], a_dsp:["PERF_VEHICLE_SPEED_DISPLAY",1/3.6], a_out:["ENV_OUTSIDE_TEMPERATURE",1],
   a_rgn:["EV_REGENERATIVE_BRAKING_STATE",1], a_chg:["EV_CHARGE_STATE",1], a_batT:["EV_BATTERY_AVERAGE_TEMPERATURE",1]};
 const RP_SKIP = new Set(["kw","gps","lat","lon","alt","auto","torqueCalc","slip","acc_g","brk_kw","inst"]);   // panelin kendi hesapladıkları
-window.ex30ReplayCols = () => LOG_COLS.concat(LOG_V2.filter(([k])=>experimental[k])).map(c=>c.slice());
+window.ex30ReplayCols = () => LOG_COLS.concat(LOG_V2.filter(([k])=>experimental[k] || ["aaAge","age_rpm","age_volt","age_cur"].includes(k))).map(c=>c.slice());
 window.ex30ReplayBegin = () => {
+  powerRing.length=0; for (const k in carT) delete carT[k];
   REPLAY.on = true; running = true; Object.assign(CHG, {on:false, since:0, cand:0, idle:0});
   // gerçek saatle tutulmuş kısıtlayıcılar sanal saatte kilitlenmesin
   lastR=0; lastFeed=0; lastSampleT=0; lastCarT=0;
@@ -1996,11 +2085,15 @@ window.ex30ReplayBegin = () => {
 // row: {t, v:{id:değer}}; t sanal zaman (ms)
 window.ex30ReplayApply = row => {
   const t=row.t, v=row.v;
+  for (const k of ["rpm","volt","cur"]) if (v[k]==null) vals[k]=null;
+  if (v.a_kw==null) delete carv[RP_CAR.a_kw[0]];
   for (const id in v){
-    if (RP_SKIP.has(id)) continue;
+    if (RP_SKIP.has(id) || id.startsWith("age_") || id==="aaAge") continue;
+    if (id==="a_kw"){ const at=t-(v.aaAge||0); rememberPower(at,v[id],"AAOS");
+      carv[RP_CAR.a_kw[0]]=v[id]*1e6; carT[RP_CAR.a_kw[0]]=at; continue; }
     if (RP_CAR[id]){ const [name,k]=RP_CAR[id]; carv[name]=v[id]*k; carT[name]=t; continue; }
     if (id.startsWith("a_")) continue;
-    vals[id]=v[id]; valT[id]=t;
+    vals[id]=v[id]; valT[id]=t-(v["age_"+id]||0);
   }
   if (v.lat!=null && v.lon!=null) onGeo({timestamp:t, coords:{latitude:v.lat, longitude:v.lon, speed:v.gps!=null?v.gps/3.6:null, accuracy:5, altitude:v.alt??null, altitudeAccuracy:v.alt!=null?5:null, heading:null}});
   else { if (v.alt!=null){ geo.alt=v.alt; geo.altT=t; } if (v.gps!=null){ geo.spd=v.gps; geo.t=t; } }
@@ -2044,7 +2137,13 @@ setInterval(()=>{ if (REMOTE.on && Date.now()-REMOTE.t>6000) window.ex30RemoteEn
 loadExtras();
 window.addEventListener("storage", e=>{ if (e.key==="ex30.panelExtras") window.ex30ReloadExtras(); });
 if (HOST){ try{ HOST.register(window); }catch{} }
-if (!MIRROR) geoStart(); render();
+if (!MIRROR){
+  geoStart();
+  navigator.permissions?.query({name:"geolocation"}).then(p=>{
+    p.onchange=()=>{ if (p.state==="granted") geoStart(); };
+  }).catch(()=>{});
+}
+render();
 </script>
 </body>
 </html>

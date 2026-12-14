@@ -2311,6 +2311,8 @@ function renderHealth(){
   const age = ms => ms==null ? ["cevap yok","no"] : ms<3000 ? ["canlı","ok"] : ms<60000 ? [Math.round(ms/1000)+" sn önce","old"] : [Math.round(ms/60000)+" dk önce","old"];
   let q = `<span>Ekran örnekleri</span><b>${H && H.running && H.hz ? fmt(H.hz,1)+" örnek/sn" : chW ? "başlıyor" : "bağlı değil"}</b>`;
   if (H?.running && H.reqHz!=null) q+=`<span>OBD · son 10 sn</span><b>${fmt(H.reqHz,1)} istek/sn · ${fmt(H.didHz,1)} değer/sn</b>`;
+  if (H?.gps) q+="<span>GPS</span><b>"+H.gps+"</b>";
+  if (H?.running && H.responseMs) q+="<span>OBD yanıtı</span><b>"+Math.round(H.responseMs)+" ms"+(H.slowTurns ? " · yavaş grup "+H.slowTurns+" turda bir" : "")+"</b>";
   if (H){ for (const [n,ms] of H.units){ const [t,c]=age(ms); q += `<span>${n}</span><b class="${c}">${t}</b>`; }
     const mu=Object.entries(H.multi||{}); if (mu.length) q += `<span>Çoklu okuma</span><b>${mu.map(([k,v])=>k+" "+v).join(", ")}</b>`;
     if (H.car) q += `<span>Aracın kendi verileri</span><b class="ok">${H.car} değer</b>`; }
@@ -2975,6 +2977,8 @@ function jrDetails(h){
   return `<dl>${[
     d("Mesafe", f1(jrKm(h),1)+" km"), d("Sürüş süresi", (h.surus_dk||h.sure_dk||0)+" dk"), d("Ortalama hız", h.ort_hiz_kmsa!=null?f1(h.ort_hiz_kmsa)+" km/s":null),
     d("Harcanan", h.harcanan_kWh!=null?f1(h.harcanan_kWh,2)+" kWh":null), d("Rejen", h.rejen_kWh!=null?f1(h.rejen_kWh,2)+" kWh":null),
+    ...["aaos","obd"].map(k=>d(k.toUpperCase()+" net", h[k+"_net_kWh"]==null ? null :
+      f1(h[k+"_net_kWh"],2)+" kWh · kapsama %"+h[k+"_kapsama_pct"])),
     d("Rejen oranı", h.harcanan_kWh>0.05&&h.rejen_kWh!=null?"%"+f1(h.rejen_kWh/h.harcanan_kWh*100):null),
     d("Eko puanı", jrEco(h)),
     d("Isıtma / klima (tahmini)", h.klima_kWh_tahmini!=null ? `${f1(h.klima_kWh_tahmini,1)} kWh · ~${f1(h.klima_kW_tahmini,1)} kW`+(h.harcanan_kWh>0.3?` · harcananın %${f1(h.klima_kWh_tahmini/h.harcanan_kWh*100,0)}`:"") : null),

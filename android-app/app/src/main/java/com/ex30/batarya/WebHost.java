@@ -166,11 +166,30 @@ final class WebHost {
 
     // Ekran kilitliyken WebView konumu durur; bağlıyken konumu doğrudan Android'den alıp sayfaya veririz
     private android.location.LocationListener geoL;
+    private void requestGeoPermission() {
+        if (geoCb == null || MainActivity.asking) return;
+        if (act != null) {
+            act.requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION}, MainActivity.REQ_GEO);
+        } else {
+            geoCb.invoke(geoOrigin, false, false);
+            geoCb = null;
+        }
+    }
+
+    private void gpsState(String code) {
+        web.evaluateJavascript("window.__gpsState='" + code + "'", null);
+    }
+
     private void geo(boolean on) {
         android.location.LocationManager lm = (android.location.LocationManager) app.getSystemService(Context.LOCATION_SERVICE);
-        if (lm == null) return;
+        if (lm == null) { if (on) gpsState("missing"); return; }
         if (geoL != null) { try { lm.removeUpdates(geoL); } catch (Exception ignored) { } geoL = null; }
-        if (!on || app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
+        if (!on) { gpsState(""); return; }
+        if (app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            gpsState("permission");
+            return;
+        }
         geoL = loc -> {
             String js = "window.__ex30geo&&__ex30geo({t:" + loc.getTime() + ",lat:" + loc.getLatitude() + ",lon:" + loc.getLongitude()
                     + ",spd:" + (loc.hasSpeed() ? String.valueOf(loc.getSpeed()) : "null")
@@ -180,8 +199,12 @@ final class WebHost {
                     + ",vacc:" + (Build.VERSION.SDK_INT >= 26 && loc.hasVerticalAccuracy() ? String.valueOf(loc.getVerticalAccuracyMeters()) : "null") + "})";
             web.evaluateJavascript(js, null);
         };
-        try { lm.requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 500, 0, geoL, Looper.getMainLooper()); }
-        catch (Exception e) { geoL = null; }
+        try {
+            String provider = android.location.LocationManager.GPS_PROVIDER;
+            if (!lm.getAllProviders().contains(provider)) { geoL = null; gpsState("missing"); return; }
+            gpsState(lm.isProviderEnabled(provider) ? "waiting" : "disabled");
+            lm.requestLocationUpdates(provider, 500, 0, geoL, Looper.getMainLooper());
+        } catch (Exception e) { geoL = null; gpsState("error"); }
     }
 
     private final Runnable beat = new Runnable() { @Override public void run() {
@@ -220,7 +243,7 @@ final class WebHost {
                 } else if (act != null) {
                     geoCb = callback;
                     geoOrigin = origin;
-                    act.requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, MainActivity.REQ_GEO);
+                    requestGeoPermission();
                 } else {
                     callback.invoke(origin, false, false);
                 }
@@ -350,6 +373,7 @@ final class WebHost {
 
     /** Ekran öne geldi: araç zaten sürüşteyse EX30 Sürüş'e devretmeyi kontrol et. */
     void onActivityResume() {
+        if (keepAlive) geo(true);
         if (carBridge != null) carBridge.checkUxNow();
     }
 
@@ -365,7 +389,10 @@ final class WebHost {
     }
 
     void onPermissionResult(int requestCode) {
+        if (keepAlive && (requestCode == MainActivity.REQ_FIRST || requestCode == MainActivity.REQ_GEO)) geo(true);
         if (requestCode == MainActivity.REQ_FIRST) {
+            // İlk izin penceresi açıkken Android ikinci isteği iptal edebilir.
+            requestGeoPermission();
             if (carBridge != null) carBridge.onPermissionResult();
             ble.onPermissionResult();
         } else if (requestCode == CarBridge.REQ_CAR) {
