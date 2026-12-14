@@ -4,11 +4,11 @@
 
 ## İndir
 
-| Kullanım | EX30 Reader | EX30 Track 0.1.6 |
+| Kullanım | EX30 Reader | EX30 Track 0.1.7 |
 | --- | --- | --- |
-| Android telefon | [Reader APK](https://github.com/sedatturan29/ex30/releases/latest/download/EX30-Reader.apk) | [Track APK](https://github.com/sedatturan29/ex30/releases/download/track-v0.1.6/EX30-Track.apk) |
-| Orta ekran (AAOS) | [Kurulum rehberi](AAOS-KURULUM.md) | [Orta ekran APK](https://github.com/sedatturan29/ex30/releases/download/track-v0.1.6/EX30-Track-orta-ekran.apk) |
-| Google Play iç test · AAOS | [Reader AAB](https://github.com/sedatturan29/ex30/releases/latest/download/EX30-Reader-Play.aab) | [Track AAB](https://github.com/sedatturan29/ex30/releases/download/track-v0.1.6/EX30-Track-Play-orta-ekran.aab) |
+| Android telefon | [Reader APK](https://github.com/sedatturan29/ex30/releases/latest/download/EX30-Reader.apk) | [Track APK](https://github.com/sedatturan29/ex30/releases/download/track-v0.1.7/EX30-Track.apk) |
+| Orta ekran (AAOS) | [Kurulum rehberi](AAOS-KURULUM.md) | [Orta ekran APK](https://github.com/sedatturan29/ex30/releases/download/track-v0.1.7/EX30-Track-orta-ekran.apk) |
+| Google Play iç test · AAOS | [Reader AAB](https://github.com/sedatturan29/ex30/releases/latest/download/EX30-Reader-Play.aab) | [Track AAB](https://github.com/sedatturan29/ex30/releases/download/track-v0.1.7/EX30-Track-Play-orta-ekran.aab) |
 | Google Play · telefon | [Reader AAB](https://github.com/sedatturan29/ex30/releases/latest/download/EX30-Reader-Telefon-Play.aab) | — |
 | iPhone | [İmzasız IPA](https://github.com/sedatturan29/ex30/releases/latest/download/EX30-Reader-iOS.ipa) · [AltStore kurulumu](IOS-KURULUM.md) | — |
 | Tarayıcı | [Reader'ı aç](https://sedatturan29.github.io/ex30/ex30-reader.html) | — |
@@ -19,13 +19,15 @@
 
 ## EX30 Track
 
-Park hâlindeyken **GPS**, desteklenen cihazlarda **GPS + IMU** veya **Simülasyon** seçin. GPS modunda hassas konum izni gerekir. İlk tur pisti öğrenir, sonraki turlar zamanlanır. Pist ve tur kayıtları oturum belleğinde kalır.
+0.1.6 APK’sını elle kurduysanız 0.1.7 için imza değiştiğinden önce yalnızca EX30 Track’i kaldırmanız gerekir. Kaldırma, uygulamanın yerel verilerini siler. Google Play iç test kullanıcıları Play üzerinden güncellemelidir.
+
+Park hâlindeyken **GPS**, desteklenen cihazlarda **GPS + IMU** veya **Simülasyon** seçin. Seçim cihazda saklanır. EX30 Track Sürüş aynı kaynağı kullanır. GPS modunda hassas konum izni gerekir. İlk tur pisti öğrenir, sonraki turlar zamanlanır. Pist ve tur kayıtları oturum belleğinde kalır.
 
 - Telefon ve AAOS kendi GPS sağlayıcısını kullanır. Ekran son 5 saniyedeki konum sıklığını (Hz), oturumda gözlenen en yüksek sıklığı, kullanılan/görünen uydu sayısını ve yatay doğruluğu gösterir. Tepe Hz, alıcının donanım sınırını göstermez.
 - IMU, doğrusal ivme ve açısal hız değerlerini ekler. Tur zamanlaması GPS verisini kullanır.
 - NMEA 0183 RMC ayrıştırıcısı hazır. Dragy Pro, harici BLE/USB bağlantısı ve telefondan orta ekrana GPS aktarımı henüz desteklenmiyor.
 
-[Track kaynak kodu ve ölçüm koşulları](https://github.com/sedatturan29/ex30/tree/codex/track-device-gnss/android-track) · [Track 0.1.6 ön sürümü](https://github.com/sedatturan29/ex30/releases/tag/track-v0.1.6)
+[Track kaynak kodu ve ölçüm koşulları](https://github.com/sedatturan29/ex30/tree/codex/track-device-gnss/android-track) · [Track 0.1.7 ön sürümü](https://github.com/sedatturan29/ex30/releases/tag/track-v0.1.7)
 
 ## EX30 Reader
 
