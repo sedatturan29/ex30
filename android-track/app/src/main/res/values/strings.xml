@@ -13,7 +13,7 @@
     <string name="home_speed">Simulation speed</string>
     <string name="home_gps_dropout">Simulate a GPS dropout (lap 4)</string>
     <string name="home_exit_hint">In the HUD, use Back to leave track mode.</string>
-    <string name="home_phase2">Dragy Pro (Phase 2), lap logging and track library come later. See PLAN.md.</string>
+    <string name="home_phase2">Dragy Pro is not connected in this version.</string>
     <string name="ref_pb">All-time PB</string>
     <string name="ref_sb">Session best</string>
     <string name="ref_last">Last lap</string>

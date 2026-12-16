@@ -44,7 +44,7 @@ jobs:
           EX30_STORE_PASSWORD: ${{ secrets.EX30_STORE_PASSWORD }}
           EX30_KEY_ALIAS: ${{ secrets.EX30_KEY_ALIAS }}
           EX30_KEY_PASSWORD: ${{ secrets.EX30_KEY_PASSWORD }}
-        run: ./gradlew :app:assemblePhoneDebug :app:assembleCarDebug :app:bundleCarRelease --no-daemon --stacktrace
+        run: ./gradlew :app:assemblePhoneRelease :app:assembleCarRelease :app:bundleCarRelease --no-daemon --stacktrace
 
       - name: İmza anahtarını temizle
         if: always()
@@ -55,13 +55,14 @@ jobs:
           if unzip -l app/build/outputs/bundle/carRelease/app-car-release.aab | grep -q 'META-INF/.*\.RSA\|META-INF/.*\.SF'; then
             echo "AAB imzalı"
           else
-            echo "::warning::AAB imzasız (secret'lar bu çalışmaya gelmedi)"
+            echo "::error::İmza doğrulanamadı"
+            exit 1
           fi
 
       - name: Çıktıları adlandır
         run: |
-          cp app/build/outputs/apk/phone/debug/app-phone-debug.apk ../EX30-Track.apk
-          cp app/build/outputs/apk/car/debug/app-car-debug.apk ../EX30-Track-orta-ekran.apk
+          cp app/build/outputs/apk/phone/release/app-phone-release.apk ../EX30-Track.apk
+          cp app/build/outputs/apk/car/release/app-car-release.apk ../EX30-Track-orta-ekran.apk
           cp app/build/outputs/bundle/carRelease/app-car-release.aab ../EX30-Track-Play-orta-ekran.aab
 
       - uses: actions/upload-artifact@v4
@@ -85,6 +86,9 @@ jobs:
           prerelease: true
           body: |
             EX30 Track (cihaz GPS, isteğe bağlı IMU ve simülasyon). EX30 Reader'dan ayrı uygulama.
+            İstanbul Park, Körfez (sanal başlangıç çizgisi), isteğe bağlı performans kaydı ve yerel tekrar oynatma.
+            GPS kayıtları cihazda tutulur. Otomatik silme varsayılan olarak kapalıdır.
+            0.1.7 veya önceki elle kurulan debug APK sürümlerinin imzası farklıdır. Kaldırma yerel verileri siler.
             EX30-Track.apk: telefon (park hâlinde orta ekranda da açılır).
             EX30-Track-orta-ekran.apk: orta ekran paketi (doğrudan kurulum EX30'da çalışmıyor; Play iç test kullanın).
             EX30-Track-Play-orta-ekran.aab: Google Play iç test kanalına (Android Automotive OS) yüklenecek imzalı paket.

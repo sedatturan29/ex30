@@ -7,8 +7,8 @@ import android.location.*
 import android.os.*
 import com.ex30.track.hud.*
 import com.ex30.track.model.*
-import com.ex30.track.timing.DeviceSession
-import com.ex30.track.timing.FixRate
+import com.ex30.track.timing.*
+
 import java.util.Locale
 import kotlin.math.sqrt
 
@@ -20,13 +20,20 @@ fun hasImu(context: Context): Boolean {
         sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null
 }
 
-/** All callbacks run on the main looper. No storage, network or background service. */
-class DeviceFeed(private val context: Context, settings: SimSettings, private val emit: (HudUi) -> Unit) :
+/** All callbacks run on the main looper. Recordings stay in app-private storage. */
+class DeviceFeed(private val context: Context, private val settings: SimSettings, private val sprint: Boolean, private val emit: (HudUi) -> Unit) :
     LocationListener, SensorEventListener {
     private val location = context.getSystemService(LocationManager::class.java)
     private val sensors = context.getSystemService(SensorManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
-    private val session = DeviceSession(settings.miniSectors, settings.reference.toChoice())
+    private val session = if (sprint) null else DeviceSession(settings.miniSectors,
+        settings.reference.toChoice(), Circuits.layout(settings.circuit))
+    private var journal: Journal? = null
+    private var performance: Performance? = null
+    private val results = linkedMapOf<String,RunResult>()
+    private var armedAt = 0L
+    private var origin = 0L
+    private var speed: Double? = null
     private val presenter = HudPresenter(DeltaBarModel(settings.scale))
     private val imu = settings.source == Source.GPS_IMU
     private var map: TrackMapModel? = null
@@ -60,8 +67,11 @@ class DeviceFeed(private val context: Context, settings: SimSettings, private va
                     if (!sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME, handler)) return false
                 }
             }
+            armedAt = SystemClock.elapsedRealtimeNanos()
             manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0L, 0f, this, handler.looper)
             runCatching { manager.registerGnssStatusCallback(status, handler) }
+            journal = Journal(context, if (sprint) "sprint" else settings.circuit, settings.source)
+            if (sprint) performance = Performance()
             active = true
             update()
             true
@@ -71,6 +81,9 @@ class DeviceFeed(private val context: Context, settings: SimSettings, private va
 
     fun close() {
         active = false
+        journal?.close()
+        journal = null
+        performance = null
         handler.removeCallbacksAndMessages(null)
         runCatching { location?.removeUpdates(this) }
         runCatching { location?.unregisterGnssStatusCallback(status) }
@@ -80,18 +93,37 @@ class DeviceFeed(private val context: Context, settings: SimSettings, private va
     override fun onLocationChanged(l: Location) {
         val time = l.elapsedRealtimeNanos
         val now = SystemClock.elapsedRealtimeNanos()
-        if (!active || !enabled || time <= fixTime || now - time !in 0L..DeviceSession.GAP_NS) return
+        if (!active || !enabled || time < armedAt || time <= fixTime || now - time !in 0L..DeviceSession.GAP_NS) return
         rate.add(time)
         fixTime = time
         accuracy = if (l.hasAccuracy()) l.accuracy else Float.NaN
-        session.accept(GpsSample(time, null, l.latitude, l.longitude,
-            speedMps = if (l.hasSpeed()) l.speed.toDouble() else null,
+        speed = if (l.hasSpeed() && l.speed.isFinite() && l.speed >= 0) l.speed.toDouble() else null
+        val logger = journal ?: return
+        if (accuracy !in 0f..15f || logger.failed && sprint) {
+            performance?.interrupt()
+            return
+        }
+        if (origin == 0L) origin = time
+        val altitude = if (l.hasAltitude() && l.altitude.isFinite() &&
+            (!l.hasVerticalAccuracy() || l.verticalAccuracyMeters in 0f..10f)) l.altitude else null
+        val sample = GpsSample(time, null, l.latitude, l.longitude, altitude, speed,
             headingDeg = if (l.hasBearing()) l.bearing.toDouble() else null,
             fix = if (l.hasAltitude()) FixQuality.FIX_3D else FixQuality.FIX_2D,
-            source = DataSource.PHONE_GPS), accuracy, now)
+            source = DataSource.PHONE_GPS)
+        session?.accept(sample, accuracy, now)
+        val completed = performance?.add(time,speed,altitude).orEmpty()
+        completed.forEach { results[it.name] = it }
+        val snap = session?.engine?.snapshot(time)
+        fun current(t: Long, value: String) = if (t > 0 && now-t <= DeviceSession.GAP_NS) value else "—"
+        logger.write(Frame((time-origin)/1000000, l.latitude, l.longitude, speed, altitude, accuracy,
+            current(statusTime,satellites), current(accelerationTime,acceleration), current(rotationTime,rotation),
+            snap?.lapNumber ?: 0, snap?.currentLapNanos, snap?.deltaNanos, performance?.grade,
+            snap?.lastLapNanos, snap?.lastLapValid == true), completed)
     }
 
-    override fun onProviderDisabled(provider: String) { enabled = false; statusTime = 0L }
+    override fun onProviderDisabled(provider: String) {
+        enabled = false; statusTime = 0L; fixTime = 0L; performance?.interrupt()
+    }
     override fun onProviderEnabled(provider: String) { enabled = true }
     @Deprecated("Android legacy callback")
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
@@ -113,11 +145,42 @@ class DeviceFeed(private val context: Context, settings: SimSettings, private va
         val now = SystemClock.elapsedRealtimeNanos()
         fun fresh(t: Long) = t > 0 && now - t <= DeviceSession.GAP_NS
         fun number(v: Double?) = v?.let { "%.1f".format(Locale.ROOT, it) } ?: "—"
-        val usable = enabled && fresh(session.last?.timeNanos ?: 0L)
+        val usable = enabled && fresh(fixTime) && accuracy in 0f..15f
         val sat = if (fresh(statusTime)) satellites else "—"
         val error = if (fresh(fixTime) && accuracy.isFinite()) number(accuracy.toDouble()) else "—"
-        val details = if (!enabled) context.getString(R.string.gps_disabled) else context.getString(R.string.gps_stats, number(rate.hz(now)), number(rate.peakHz), sat, error) +
+        val stats = if (!enabled) context.getString(R.string.gps_disabled) else context.getString(R.string.gps_stats, number(rate.hz(now)), number(rate.peakHz), sat, error) +
             if (imu) " · IMU ${if (fresh(accelerationTime)) acceleration else "—"} m/s²  ${if (fresh(rotationTime)) rotation else "—"} rad/s" else ""
+        val hz = rate.hz(now)
+        val quality = if (!enabled || fixTime == 0L || !fresh(fixTime)) Signal.LOST else signal((now-fixTime)/1000000,accuracy,hz,speed)
+        val interval = if (hz != null && hz > 0 && speed != null && usable) " · "+number(speed!!/hz)+" m" else ""
+        val log = journal
+        val rec = if (log == null || log.failed) "KAYIT HATASI" else "REC "+sizeText(log.bytes)
+        val label = when (quality) {
+            Signal.LOST -> "Sinyal yok"
+            Signal.WARMING -> "Hazırlanıyor"
+            Signal.INACCURATE -> "Düşük doğruluk"
+            Signal.SPARSE -> "Seyrek"
+            Signal.READY -> "Hazır"
+        }
+        val course = if (sprint) "" else when(settings.circuit) {
+            "istanbul" -> "İstanbul Park   ·   "
+            "korfez" -> "Körfez / sanal çizgi   ·   "
+            else -> ""
+        }
+        val details = "$course$rec   ·   $stats   ·   $label$interval"
+        if (sprint) {
+            val message = when {
+                log?.failed != false -> "Depolama hatası · Ölçüm durdu"
+                !usable -> context.getString(R.string.gps_wait)
+                speed == null -> "GPS hız verisi bekleniyor"
+                else -> "PERFORMANS"
+            }
+            emit(HudUi(null,null,null,details,message,HudFormat.speedKmh(speed.takeIf { usable }),
+                true,results.values.toList(),performance?.grade.takeIf { usable }))
+            handler.postDelayed(::update,100L)
+            return
+        }
+        val session = checkNotNull(session)
         val engine = session.engine
         if (engine == null) {
             val message = when {
@@ -132,7 +195,13 @@ class DeviceFeed(private val context: Context, settings: SimSettings, private va
             if (map == null) map = TrackMapModel.from(engine.geometry)
             engine.onTick(now)
             val snap = engine.snapshot(now)
-            val hud = presenter.present(snap, now, DataSource.PHONE_GPS, false)
+            val hud = presenter.present(snap, now, DataSource.PHONE_GPS, log?.failed == false).copy(
+                gpsQuality = when (quality) {
+                    Signal.LOST -> GpsQuality.LOST
+                    Signal.READY -> GpsQuality.GOOD
+                    Signal.WARMING -> GpsQuality.FAIR
+                    else -> GpsQuality.POOR
+                })
             emit(HudUi(if (usable) hud else hud.copy(speedKmh = "—"),
                 snap.positionLocal?.takeIf { usable }?.let { map?.normalize(it) }, map, details))
         }

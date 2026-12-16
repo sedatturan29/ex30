@@ -6,12 +6,15 @@ import com.ex30.track.model.*
 class DeviceSession(
     private val miniSectors: Int = 20,
     private val reference: ReferenceChoice = ReferenceChoice.SessionBest,
+    layout: TrackLayout? = null,
 ) {
     companion object {
         const val GAP_NS = 2_500_000_000L // allow ordinary 1 Hz receivers
     }
 
-    var engine: SessionEngine? = null
+    var engine: SessionEngine? = layout?.let {
+        SessionEngine(it, "gps", RecordBook(), TimingConfig(maxGapNanos = GAP_NS, miniSectorCount = miniSectors), reference)
+    }
         private set
     var last: GpsSample? = null
         private set

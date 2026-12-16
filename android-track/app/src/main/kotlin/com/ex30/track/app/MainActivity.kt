@@ -61,6 +61,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val ctx=applicationContext
+        Library.io.execute { Library.clean(ctx); runCatching { ArchiveCleanup.schedule(ctx) } }
         TrackSessionController.restoreSource(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(background = Color.Black, surface = Color(0xFF0E0E10))) {
@@ -84,7 +86,12 @@ private fun App(vm: HudViewModel) {
             }
             BackHandler { vm.stop() }
             // Sistem çubukları ve araç göstergeleri kapatılmaz: yalnızca güvenli alan kullanılır.
-            SessionHud(current, Modifier.safeDrawingPadding())
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                Box(Modifier.weight(1f)) { SessionHud(current) }
+                if (current.details != null) Button(onClick={vm.stop()},modifier=Modifier.fillMaxWidth()) {
+                    Text("Kaydı durdur ve sakla")
+                }
+            }
         } else {
             HomeScreen(vm)
         }
@@ -95,8 +102,8 @@ private fun App(vm: HudViewModel) {
 fun SessionHud(frame: HudUi, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
-        frame.details?.let { Text(it, color = Color.White, fontSize = 13.sp) }
-        if (frame.state == null) {
+        frame.details?.let { Strip(it, if(it.contains("HATASI")) Color.Red else ice) }
+        if (frame.sprint) SprintHud(frame) else if (frame.state == null) {
             Text(frame.message, color = Color.Yellow, fontSize = 20.sp)
             Text("${frame.speed} km/h", color = Color.White, fontSize = 36.sp)
         } else {
@@ -109,17 +116,30 @@ fun SessionHud(frame: HudUi, modifier: Modifier = Modifier) {
 private fun HomeScreen(vm: HudViewModel) {
     val s = vm.settings
     val context = LocalContext.current
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    val sprint = tab == 1
+    var pendingSprint by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val imu = remember { hasImu(context) }
     var error by remember { mutableStateOf<Int?>(null) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        error = TrackSessionController.startSelected(context)
+        if (sprint == pendingSprint && tab != 2) error = TrackSessionController.startSelected(context,pendingSprint)
     }
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(key(tab) { rememberScrollState() }).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(stringResource(R.string.home_title), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-        Text(stringResource(R.string.home_subtitle), color = Color(0xFF8E8E93), fontSize = 16.sp)
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Text("EX30", color=Color.White, fontSize=30.sp, fontWeight=FontWeight.Black)
+            Text("  TRACK",color=ice,fontSize=30.sp,fontWeight=FontWeight.Black)
+            Spacer(Modifier.weight(1f))
+            Text("▰▰▰", color=ice,fontSize=22.sp)
+        }
+        Options(listOf(0 to "PİST",1 to "PERFORMANS",2 to "KAYITLAR"),tab) { tab=it; error=null }
+        if (tab==2) { ArchiveScreen(); return@Column }
+        if (sprint) {
+            Strip("0–100   /   100–200   /   400 m   /   100–0")
+            Text("Yalnızca kapalı pistte kullanın. Kayıt başlayana kadar ölçüm yapılmaz. Eğim, GPS irtifasından tahmin edilir.",color=dim)
+        }
 
         Section(stringResource(R.string.gps_source)) {
             Options(buildList {
@@ -128,6 +148,14 @@ private fun HomeScreen(vm: HudViewModel) {
                 if (imu) add(Source.GPS_IMU to "GPS + IMU")
             }, s.source) { TrackSessionController.selectSource(context, it); error = null }
             if (!imu) Text(stringResource(R.string.no_imu))
+        }
+        if (!sprint) {
+        if (s.source!=Source.SIM) {
+            Options(listOf("learn" to "Öğren","istanbul" to "İstanbul Park","korfez" to "Körfez"),s.circuit) {
+                vm.settings=s.copy(circuit=it)
+                context.getSharedPreferences("track",0).edit().putString("circuit",it).apply()
+            }
+            CircuitInfo(s.circuit)
         }
         Section(stringResource(R.string.home_reference)) {
             Options(
@@ -152,14 +180,19 @@ private fun HomeScreen(vm: HudViewModel) {
             val off = stringResource(R.string.home_minis_off)
             Options(listOf(0 to off, 10 to "10", 20 to "20", 40 to "40"), s.miniSectors) { vm.settings = s.copy(miniSectors = it) }
         }
+        }
         if (s.source != Source.SIM) {
-            Text(stringResource(R.string.gps_note), color = Color.Yellow)
+            if (!sprint && s.circuit=="learn") Text(stringResource(R.string.gps_note),color=Color.Yellow)
+            Text("GPS konumu ve telemetri yalnızca bu cihazda saklanır.",color=dim)
             Button(onClick = {
                 if (context.checkSelfPermission(ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
-                    error = TrackSessionController.startSelected(context)
-                else permission.launch(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION))
+                    error = TrackSessionController.startSelected(context,sprint)
+                else {
+                    pendingSprint=sprint
+                    permission.launch(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION))
+                }
             }, modifier = Modifier.fillMaxWidth().height(64.dp)) {
-                Text(stringResource(R.string.gps_start), fontSize = 20.sp)
+                Text(if(sprint) "Performans kaydını başlat" else "Pist kaydını başlat", fontSize = 20.sp)
             }
             error?.let { reason ->
                 Text(stringResource(reason), color = Color.Red)
@@ -174,6 +207,7 @@ private fun HomeScreen(vm: HudViewModel) {
                 }
             }
         } else {
+            if (sprint) { Text("Ölçüm için GPS veya GPS + IMU seçin.",color=ice); return@Column }
             Section(stringResource(R.string.home_speed)) {
                 Options(listOf(1 to "1×", 2 to "2×", 4 to "4×"), s.speed) { vm.settings = s.copy(speed = it) }
             }
@@ -211,13 +245,13 @@ private fun <T> Options(items: List<Pair<T, String>>, selected: T, onSelect: (T)
                 Modifier
                     .weight(1f)
                     .clip(shape)
-                    .background(if (on) Color(0xFF2C2C2E) else Color.Transparent)
-                    .border(1.dp, if (on) Color.White else Color(0xFF3A3A3C), shape)
+                    .background(if (on) Color(0xFF12324A) else Color.Transparent)
+                    .border(1.dp, if (on) ice else Color(0xFF3A3A3C), shape)
                     .clickable { onSelect(value) }
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = if (on) Color.White else Color(0xFFAEAEB2), fontSize = 14.sp, maxLines = 2)
+                Text(label, color = if (on) Color.White else Color(0xFFAEAEB2), fontSize = if(label=="PERFORMANS") 11.sp else 14.sp, maxLines = 2)
             }
         }
     }

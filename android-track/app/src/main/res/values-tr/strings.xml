@@ -13,7 +13,7 @@
     <string name="home_speed">Simülasyon hızı</string>
     <string name="home_gps_dropout">GPS kesintisi ekle (4. tur)</string>
     <string name="home_exit_hint">HUD\'dan çıkmak için Geri hareketini kullanın.</string>
-    <string name="home_phase2">Dragy Pro (Faz 2), tur kaydı ve pist kütüphanesi sonraki aşamalarda. Bkz. PLAN.md.</string>
+    <string name="home_phase2">Dragy Pro bağlantısı henüz desteklenmiyor.</string>
     <string name="ref_pb">Tüm zamanların en iyisi</string>
     <string name="ref_sb">Seansın en iyisi</string>
     <string name="ref_last">Son tur</string>

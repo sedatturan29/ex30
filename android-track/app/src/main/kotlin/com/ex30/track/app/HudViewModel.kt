@@ -40,7 +40,8 @@ enum class RefOption { PB, SB, LAST, OPT, SOPT;
 }
 
 data class SimSettings(
-    val source: Source = Source.SIM,
+    val source: Source = Source.GPS,
+    val circuit: String = "learn",
     val reference: RefOption = RefOption.SB,
     val scale: DeltaScale? = null, // null = otomatik
     val miniSectors: Int = 20,
@@ -55,6 +56,9 @@ data class HudUi(
     val details: String? = null,
     val message: String = "",
     val speed: String = "—",
+    val sprint: Boolean = false,
+    val results: List<com.ex30.track.timing.RunResult> = emptyList(),
+    val grade: Double? = null,
 )
 
 /**
@@ -82,7 +86,8 @@ object TrackSessionController {
         if (restored) return
         val saved = context.getSharedPreferences("track", Context.MODE_PRIVATE).getString("source", null)
         val choice = Source.entries.firstOrNull { it.name == saved } ?: Source.GPS
-        settings = settings.copy(source = if (choice == Source.GPS_IMU && !hasImu(context)) Source.GPS else choice)
+        val circuit = context.getSharedPreferences("track",0).getString("circuit",null)
+        settings = settings.copy(circuit = circuit?.takeIf { it in listOf("istanbul","korfez") } ?: "learn", source = if (choice == Source.GPS_IMU && !hasImu(context)) Source.GPS else choice)
         restored = true
     }
 
@@ -91,7 +96,8 @@ object TrackSessionController {
         context.getSharedPreferences("track", Context.MODE_PRIVATE).edit().putString("source", source.name).apply()
     }
 
-    fun startSelected(context: Context): Int? {
+    fun startSelected(context: Context, sprint: Boolean = false): Int? {
+        if (sprint && settings.source == Source.SIM) return R.string.gps_permission
         if (settings.source == Source.SIM) { start(); return null }
         if (context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED) return R.string.gps_permission
@@ -99,7 +105,7 @@ object TrackSessionController {
         val gps = android.location.LocationManager.GPS_PROVIDER
         if (manager == null || gps !in manager.allProviders) return R.string.gps_missing
         if (!manager.isProviderEnabled(gps)) return R.string.gps_disabled
-        return if (startGps(context)) null else R.string.gps_off
+        return if (startGps(context,sprint)) null else R.string.gps_off
     }
 
     private var device: DeviceFeed? = null
@@ -116,9 +122,9 @@ object TrackSessionController {
         }
     }
 
-    private fun startGps(context: Context): Boolean {
+    private fun startGps(context: Context, sprint: Boolean): Boolean {
         stop()
-        val feed = DeviceFeed(context.applicationContext, settings) { _hud.value = it }
+        val feed = DeviceFeed(context.applicationContext, settings, sprint) { _hud.value = it }
         device = feed
         if (feed.start()) return true
         stop()
