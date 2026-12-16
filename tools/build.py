@@ -5,11 +5,18 @@ Panel, ana sayfanın içine <template id="panelSrc"> olarak gömülür; Panel se
 açılınca bir iframe'e (srcdoc) yüklenir. İki sayfanın kodu böylece birbirine
 karışmaz ama tek dosya ve tek link olur.
 """
-import pathlib, re, sys
+import os, pathlib, re, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
 app = (root / "src/app.html").read_text(encoding="utf-8")
 panel = (root / "src/panel.html").read_text(encoding="utf-8")
+
+version = os.getenv("READER_VERSION") or (root / "VERSION").read_text(encoding="utf-8").strip()
+if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,2}", version):
+    sys.exit("Geçersiz Reader sürümü")
+panel = panel.replace("__READER_VERSION__", version)
+(root / "ios-app/Version.xcconfig").write_text(
+    f"MARKETING_VERSION = {version}\nCURRENT_PROJECT_VERSION = 1\n", encoding="utf-8")
 
 panel = re.sub(r"^\s*<!DOCTYPE html>\s*", "", panel, flags=re.I)
 if "</template" in panel.lower():

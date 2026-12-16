@@ -101,6 +101,15 @@ public class BleBridge {
 
     private android.content.SharedPreferences prefs() { return ctx.getSharedPreferences("ex30", Context.MODE_PRIVATE); }
 
+    @JavascriptInterface
+    public String readerVersion() {
+        try {
+            return ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException e) {
+            return "";
+        }
+    }
+
     /** Son seçilen adaptör (Android Auto'dan otomatik bağlanmak için). {"id","name"} ya da "". */
     @JavascriptInterface
     public String lastDevice() {

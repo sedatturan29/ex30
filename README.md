@@ -123,6 +123,10 @@ Ayarlar → Tema ile açık veya karanlık görünümü seçebilirsiniz. Seçim 
 
 ## Reader geliştirme ve test
 
+**Ayarlar** başlığında Android, AAOS ve iOS için kurulu paketin sürümü görünür. Web sürümü çevrimdışıyken de HTML içine gömülen numarayı gösterir.
+
+Reader yayınlarında `2.N` içindeki `N`, GitHub Actions çalıştırma numarasıdır. Web yayını için `VERSION` dosyasını güncelleyip `python3 tools/build.py` çalıştırın. Üretilen `ex30-reader.html` ve `ios-app/Version.xcconfig` dosyalarını aynı değişikliğe ekleyin.
+
 - `src/app.html`: ana uygulama (sekmeler)
 - `src/panel.html`: veri motoru (OBD okuma, yolculuklar, kayıt, Telegram) ve ayar/oturum pencereleri
 - `tools/build.py`: ikisini tek dosyada birleştirir → `ex30-reader.html`

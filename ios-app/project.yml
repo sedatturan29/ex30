@@ -3,6 +3,9 @@ options:
   bundleIdPrefix: app.ex30
   deploymentTarget:
     iOS: "15.0"
+configFiles:
+  Debug: Version.xcconfig
+  Release: Version.xcconfig
 targets:
   EX30Reader:
     type: application
@@ -17,8 +20,8 @@ targets:
       path: EX30Reader/Info.plist
       properties:
         CFBundleDisplayName: EX30 Reader
-        CFBundleShortVersionString: "2.0"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSBluetoothAlwaysUsageDescription: "OBD adaptörüne (IOS-Vlink) bağlanıp araç verilerini okumak için."

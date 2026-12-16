@@ -131,6 +131,10 @@
     #logTable td:nth-child(3)::after{content:" satır"}
     #logTable td:last-child{white-space:normal!important;display:flex;flex-wrap:wrap;gap:5px}
   }
+  .settings-heading{display:flex;align-items:baseline;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;margin-bottom:16px}
+  .settings-heading h2{margin:0;font-size:19px}
+  .settings-heading>span{color:var(--mut);font-size:13px}
+  #readerVersion{font-weight:650;font-variant-numeric:tabular-nums;color:var(--fg)}
   .theme-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 14px;margin-bottom:14px;border-bottom:1px solid var(--line);font-size:16px}
   .theme-row button{font:inherit;display:flex;align-items:center;gap:7px;min-height:44px;padding:8px 15px;border-radius:0}
   .theme-row svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -241,7 +245,10 @@ try{ document.documentElement.dataset.theme=localStorage.getItem("ex30.theme")==
 </dialog>
 
 <dialog id="dlg">
-  <h2>Ayarlar</h2>
+  <div class="settings-heading">
+    <h2>Ayarlar</h2>
+    <span>EX30 Reader · <span id="readerVersion" aria-label="Uygulama sürümü">__READER_VERSION__</span></span>
+  </div>
   <div class="theme-row"><b>Tema</b><div class="seg" role="group" aria-label="Tema">
     <button type="button" data-mode="light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Açık</button>
     <button type="button" data-mode="dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z"/></svg>Karanlık</button>
@@ -2125,6 +2132,15 @@ function tgOnTrip(h, a, endT){
 }
 // Ayarlar > İzinler (yalnız Android uygulamasında)
 const AB = () => { try{ return window.AndroidBle || (window.parent!==window && window.parent.AndroidBle) || null; }catch{ return window.AndroidBle||null; } };
+// Kurulu paketin sürümü önceliklidir. Web için sürüm derleme sırasında gömülür.
+function readerVersion(embedded){
+  try{
+    const native=AB()?.readerVersion?.() || window.parent.__readerVersion;
+    if (typeof native==="string" && native.trim()) return native.trim();
+  }catch{}
+  return embedded;
+}
+$("readerVersion").textContent=readerVersion($("readerVersion").textContent);
 function permDraw(){ const B=AB(); if (!B || !B.permList) return; $("permBox").style.display="";
   let L=[]; try{ L=JSON.parse(B.permList()); }catch{}
   $("permList").innerHTML = L.map(p=>`<div class="row" style="justify-content:space-between;padding:3px 0"><span>${p.name}</span><b style="color:${p.ok?"var(--ok,#59D68A)":"var(--hot,#FF6B5B)"}">${p.ok?"✓ verildi":"✗ verilmedi"}</b></div>`).join("");

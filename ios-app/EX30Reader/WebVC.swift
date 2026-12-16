@@ -16,6 +16,9 @@ final class WebVC: UIViewController, WKScriptMessageHandler, WKUIDelegate, WKNav
         let cfg = WKWebViewConfiguration()
         let uc = WKUserContentController()
         // Köprü betikleri sayfadan önce: önce iOS uyarlaması (AndroidBle), sonra Android'deki navigator.bluetooth uyarlaması
+        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+            uc.addUserScript(WKUserScript(source: "window.__readerVersion=" + jsString(version) + ";", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         let last = UserDefaults.standard.string(forKey: "lastDevice") ?? ""
         uc.addUserScript(WKUserScript(source: "window.__iosLast=" + jsString(last) + ";", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         for f in ["ios-shim", "ble-polyfill"] {

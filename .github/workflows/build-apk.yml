@@ -8,6 +8,9 @@ on:
 permissions:
   contents: write
 
+env:
+  READER_VERSION: 2.${{ github.run_number }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -70,8 +73,8 @@ jobs:
       - name: Release olarak yayınla
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.${{ github.run_number }}
-          name: EX30 Reader 2.${{ github.run_number }}
+          tag_name: v${{ env.READER_VERSION }}
+          name: EX30 Reader ${{ env.READER_VERSION }}
           body: |
             EX30-Reader.apk: telefon, Android Auto ve orta ekran için tek uygulama.
             EX30-Reader-Telefon-Play.aab: Google Play telefon kanalı (Android Auto'da görünmesi için Play'den kurulur).
@@ -104,12 +107,12 @@ jobs:
         run: |
           cd ios-app
           xcodebuild -project EX30Reader.xcodeproj -target EX30Reader -sdk iphoneos -configuration Release \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" SYMROOT=build build | tail -40
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" SYMROOT=build build | tail -40
           mkdir -p Payload && cp -R build/Release-iphoneos/EX30Reader.app Payload/
           zip -qr ../EX30-Reader-iOS.ipa Payload
       - name: Sürüme ekle
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.${{ github.run_number }}
+          tag_name: v${{ env.READER_VERSION }}
           files: EX30-Reader-iOS.ipa
 
