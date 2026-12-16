@@ -243,6 +243,15 @@ final class PhoneLink {
         }
     }
 
+    @JavascriptInterface
+    public void gpsBackup(boolean enabled) {
+        if (isCar) return;
+        main.post(() -> {
+            WebHost host = WebHost.peek();
+            if (host != null) host.requestGpsBackup(enabled && connected());
+        });
+    }
+
     /** Sayfadan gelen mesaj (tek satır JSON). Kuyruk doluysa düşer. */
     @JavascriptInterface
     public boolean send(String line) {

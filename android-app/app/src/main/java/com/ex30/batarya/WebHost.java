@@ -145,13 +145,33 @@ final class WebHost {
     /** Telefon: araçtaki uygulamaya bağlanınca ekran kapalı olsa da sayfa çalışsın (eşitleme ve canlı veri). */
     static void onLink(Context c, boolean up) {
         linkHold = up;
-        if (up) get(c); else maybeRelease();
+        if (up) get(c);
+        else {
+            if (inst != null) inst.endGpsBackup.run();
+            maybeRelease();
+        }
+    }
+
+    // Bluetooth yedeği yeni izin istemez. İstekler kesilince dinleyiciyi bırak.
+    private boolean gpsBackup;
+    private final Runnable endGpsBackup = () -> {
+        if (!gpsBackup) return;
+        gpsBackup = false;
+        if (!keepAlive) geo(false);
+    };
+
+    void requestGpsBackup(boolean enabled) {
+        h.removeCallbacks(endGpsBackup);
+        if (!enabled || !linkHold) { endGpsBackup.run(); return; }
+        if (!gpsBackup && !keepAlive) geo(true);
+        gpsBackup = true;
+        h.postDelayed(endGpsBackup, 6000);
     }
 
     static void setKeepAlive(boolean on) {
         keepAlive = on;
         WebHost w = inst;
-        if (w != null) w.h.post(() -> { w.h.removeCallbacks(w.tick); if (on) w.h.post(w.tick); w.geo(on); });
+        if (w != null) w.h.post(() -> { w.h.removeCallbacks(w.tick); if (on) w.h.post(w.tick); w.geo(on || w.gpsBackup); });
         if (!on) maybeRelease();
     }
 
@@ -373,7 +393,7 @@ final class WebHost {
 
     /** Ekran öne geldi: araç zaten sürüşteyse EX30 Sürüş'e devretmeyi kontrol et. */
     void onActivityResume() {
-        if (keepAlive) geo(true);
+        if (keepAlive || gpsBackup) geo(true);
         if (carBridge != null) carBridge.checkUxNow();
     }
 
@@ -385,11 +405,11 @@ final class WebHost {
         ble.setActivity(null);
         if (carBridge != null) carBridge.setActivity(null);
         if (!inCar) wrap.setBaseContext(app);
-        if (!keepAlive && !carSession && !inCar) destroy();
+        if (!keepAlive && !carSession && !inCar && !linkHold) destroy();
     }
 
     void onPermissionResult(int requestCode) {
-        if (keepAlive && (requestCode == MainActivity.REQ_FIRST || requestCode == MainActivity.REQ_GEO)) geo(true);
+        if ((keepAlive || gpsBackup) && (requestCode == MainActivity.REQ_FIRST || requestCode == MainActivity.REQ_GEO)) geo(true);
         if (requestCode == MainActivity.REQ_FIRST) {
             // İlk izin penceresi açıkken Android ikinci isteği iptal edebilir.
             requestGeoPermission();

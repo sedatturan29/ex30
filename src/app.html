@@ -574,6 +574,8 @@ try{ document.documentElement.dataset.theme=localStorage.getItem("ex30.theme")==
       <h2>Telefon ve orta ekran</h2>
       <p class="note" style="margin-top:0" id="lkInfo"></p>
       <div id="lkState"></div>
+      <label class="note"><input type="checkbox" id="lkGps" style="width:auto"> Telefon GPS yedeği</label>
+      <p class="note">Araç GPS’i 5 saniye veri vermezse bağlı telefondan Bluetooth ile hız, irtifa, doğruluk ve ölçüm yaşı alınır. Bu özellik koordinat göndermez. İki cihazda da açık olmalı.</p>
       <p class="note" id="lkProg" style="display:none;color:var(--warn)"></p>
       <p class="note" id="lkLast"></p>
     </div>
@@ -1144,7 +1146,7 @@ bgEvery(() => { if (!window.AndroidCar) return;
   if (g!=null){ if (csGear===4 && g!==4) window.ex30CarStart("vites P'den çıktı"); csGear=g; }   // 4 = P
 }, 1000);
 window.ex30AutoConnect = async () => {
-  if (autoBusy || chW || !window.AndroidBle || !navigator.bluetooth || !navigator.bluetooth.lastDevice) return;
+  if (window.ex30Replay || autoBusy || chW || !window.AndroidBle || !navigator.bluetooth || !navigator.bluetooth.lastDevice) return;
   if (obdHold()){ autoStatus((window.AndroidCar?"Araç verileriyle kayıt sürüyor. ":"")+"OBD otomatik bağlanması durduruldu; Bağlan'a basınca devam eder."); return; }
   // Telefon orta ekrana bağlıyken adaptörü orta ekran kullanır (iki cihaz aynı adaptör için yarışmasın); veriler bağlantı üzerinden gelir
   if (!window.AndroidCar && linkSt.up){ autoStatus("Orta ekran bağlı: OBD'yi orta ekran kullanıyor, veriler oradan geliyor."); clearTimeout(autoTimer); autoTimer=setTimeout(()=>{ if (autoMode() && !obdHold()) ex30AutoConnect(); }, 30000); return; }
@@ -1160,6 +1162,7 @@ window.ex30AutoConnect = async () => {
 // Aynı anda iki bağlanma akışı (otomatik + elle) ortak kanalı ve tamponu bozar: ikincisi yok sayılır
 let connecting=false;
 async function connect(all=false, auto=false){
+  if (window.ex30Replay) return;
   if (connecting){ log("Bağlanma zaten sürüyor; yeni istek yok sayıldı"); return; }
   connecting=true; try{ return await connectRun(all, auto); } finally{ connecting=false; } }
 async function connectRun(all=false, auto=false){
@@ -1392,9 +1395,9 @@ window.EX30_HOST = {
   disconnect: () => disconnect(),
   feed(v){ fedByPanel=true; for (const k in v) vals[k] = v[k]; onSample(makeSample(Date.now())); }
 };
-window.__ex30geo = o => { try{ panelWin && panelWin.__ex30geo && panelWin.__ex30geo(o); }catch{} };
-window.__car = o => { try{ panelWin && panelWin.__car && panelWin.__car(o); }catch{} };
-window.__carB = a => { try{ if (panelWin && panelWin.__carB) panelWin.__carB(a); else for (const o of a) window.__car(o); }catch{} };
+window.__ex30geo = o => { if (window.ex30Replay) return; try{ panelWin && panelWin.__ex30geo && panelWin.__ex30geo(o); }catch{} };
+window.__car = o => { if (window.ex30Replay) return; try{ panelWin && panelWin.__car && panelWin.__car(o); }catch{} };
+window.__carB = a => { if (window.ex30Replay) return; try{ if (panelWin && panelWin.__carB) panelWin.__carB(a); else for (const o of a) window.__car(o); }catch{} };
 window.__tgDone = (id, ok, body) => { try{ panelWin && panelWin.__tgDone && panelWin.__tgDone(id, ok, body); }catch{} };
 window.__carStatus = t => { try{ panelWin && panelWin.__carStatus && panelWin.__carStatus(t); }catch{} };
 
@@ -1506,12 +1509,13 @@ function geoStart(){
   if (!navigator.geolocation){ geo.err="Bu tarayıcıda konum yok"; return; }
   try{
     geo.watch = navigator.geolocation.watchPosition(p=>{
-      const c=p.coords; if (c.accuracy>40) return;
+      const c=p.coords, age=Date.now()-p.timestamp;
+      if (window.ex30Replay || !Number.isFinite(c.accuracy) || c.accuracy>40 || age<0 || age>=5000) return;
       const pt={lat:c.latitude, lon:c.longitude, t:p.timestamp};
       if (geo.last){
         const d=hav(geo.last,pt), dt=(pt.t-geo.last.t)/1000;
-        if (d<5) return;
-        if (dt>0 && d/dt<70) geo.dist+=d;
+        if (dt<=0 || (dt<5 && d<5)) return;
+        if (dt<5 && d/dt<70) geo.dist+=d;
       }
       geo.last=pt; geo.err=null;
       renderTrip();
@@ -3284,7 +3288,7 @@ function sizePanel(){ const f=$("panelFrame"); const h=document.querySelector("h
 // =====================================================================
 const LINK = (!/mirror/.test(location.hash) && window.AndroidLink) || null;
 let linkSt = {up:false}, linkStat = store.get("linkStat", {});
-const linkSend = m => { try{ return !!(LINK && LINK.send(JSON.stringify(m))); }catch{ return false; } };
+const linkSend = m => { try{ return !!(!window.ex30Replay && LINK && LINK.send(JSON.stringify(m))); }catch{ return false; } };
 function withPanel(fn, tries=0){ ensurePanel(); if (panelWin && panelWin.ex30Sync) return fn(panelWin); if (tries<100) setTimeout(()=>withPanel(fn, tries+1), 200); }
 function linkHello(ask){
   withPanel(async pw => {
@@ -3317,8 +3321,36 @@ async function linkOnHello(m){
   } finally { linkBusy=false; }
 }
 let linkGot = (()=>{ try{ const g=JSON.parse(sessionStorage.getItem("linkGot")); sessionStorage.removeItem("linkGot"); if (g) return g; }catch{} return {trips:0, sess:0, logs:0}; })();
+// İstek ve dönüş arasındaki süreyi yaşa ekle. Telefon ve AAOS saatleri farklı olabilir.
+let gpsRequest=null;
+$("lkGps").checked=store.get("phoneGpsBackup",true)===true;
+$("lkGps").onchange=()=>{
+  store.set("phoneGpsBackup",$("lkGps").checked);
+  if (!$("lkGps").checked){ LINK?.gpsBackup?.(false); gpsRequest=null; panelWin?.ex30DropPhone?.(); }
+};
+bgEvery(()=>{
+  if (!LINK || !linkSt.up || linkSt.role!=="car" || window.ex30Replay || !$("lkGps").checked ||
+      !panelWin?.ex30NeedsGps?.()) return;
+  const now=Date.now();
+  if (gpsRequest && now-gpsRequest<2000) return;
+  gpsRequest=now;
+  if (!linkSend({k:"gpsAsk",id:now})) gpsRequest=null;
+},1000);
 function linkRecv(m){
-  if (!m || !m.k) return;
+  if (!m || !m.k || window.ex30Replay) return;
+  if (m.k==="gpsAsk" || m.k==="gpsFix"){
+    if (!linkSt.up || !$("lkGps").checked || !Number.isSafeInteger(m.id)) return;
+    if (m.k==="gpsAsk" && linkSt.role==="phone"){
+      ensurePanel();
+      LINK?.gpsBackup?.(true);
+      const fix=panelWin?.ex30PhoneFix?.();
+      if (fix) linkSend({k:"gpsFix",id:m.id,age:fix.age,spd:fix.spd,alt:fix.alt,acc:fix.acc});
+    } else if (m.k==="gpsFix" && linkSt.role==="car" && m.id===gpsRequest){
+      gpsRequest=null;
+      panelWin?.ex30UsePhone?.(m,Date.now()-m.id);
+    }
+    return;
+  }
   if (m.k==="car"){ if (linkSt.role==="phone")window.__car(m.o); return; }
   if (m.k==="hello") return linkOnHello(m);
   if (m.k==="trips") return withPanel(pw=>{ const n=pw.ex30Sync.addTrips(m.list); linkGot.trips+=n; if (n) renderAll(); });
@@ -3379,7 +3411,7 @@ function renderLink(){
 // Yeni yolculuk, kayıt ya da şarj bitince bağlantı açıksa karşı tarafla hemen yeniden eşitle
 let pokeT=null;
 window.ex30LinkPoke = () => { if (!LINK) return; clearTimeout(pokeT); pokeT=setTimeout(()=>{ if (linkSt.up) linkHello(true); }, 4000); };
-window.__linkState = st => { const was=linkSt.up; linkSt = st || {up:false}; renderLink(); if (linkSt.up && !was) linkHello(true); };
+window.__linkState = st => { const was=linkSt.up; linkSt = st || {up:false}; if (!linkSt.up){ gpsRequest=null; panelWin?.ex30DropPhone?.(); } renderLink(); if (linkSt.up && !was) linkHello(true); };
 window.__link = line => { let m; try{ m=JSON.parse(line); }catch{ return; } try{ linkRecv(m); }catch(e){ log("Köprü mesajı işlenemedi: "+e.message); } };
 if (LINK) setTimeout(()=>{ try{ window.__linkState(JSON.parse(LINK.state())); }catch{} }, 500);
 
@@ -3900,7 +3932,7 @@ function openSessions(){
     evFwd("Oturumlar penceresi açıldı"); panelWin.ex30OpenSessions();
     for (const x of document.querySelectorAll("nav button")) x.classList.toggle("act", x.dataset.tab==="sess");
     const sd = panelWin.document.getElementById("dlgSess");
-    sd.addEventListener("close", ()=>{ if (back){ goTab(back.tab); setTimeout(()=>window.scrollTo({top:back.y}), 30); } }, {once:true}); };
+    sd.addEventListener("close", ()=>{ if (back && !window.ex30Replay){ goTab(back.tab); setTimeout(()=>window.scrollTo({top:back.y}), 30); } }, {once:true}); };
   open();
 }
 $("tabs").onclick = e => { const b=e.target.closest("button[data-tab]"); if(b){ setFrom=null; setBtnState(false); if (b.dataset.tab==="sess") openSessions(); else goTab(b.dataset.tab); } };
@@ -3978,13 +4010,19 @@ function rpSeek(target){
 }
 async function rpStart(file){
   $("rpMsg").textContent="";
-  if (chW){ $("rpMsg").textContent="Test modu için önce adaptör bağlantısını kesin."; return; }
+  if (chW || connecting || autoBusy || window.ex30Replay){ $("rpMsg").textContent="Oynatma için önce adaptör bağlantısını veya açık testi sonlandırın."; return; }
   let text; try{ text = await file.text(); }catch{ $("rpMsg").textContent="Dosya okunamadı."; return; }
   await rpWaitPanel();
+  if (chW || connecting || autoBusy || window.ex30Replay || Object.values(active).some(Boolean) || panelWin.ex30ReplayBusy()){
+    $("rpMsg").textContent="Oynatmak için aktif kaydı ve adaptör bağlantısını sonlandırın."; return;
+  }
   const {rows, known} = rpParse(text, panelWin.ex30ReplayCols());
   if (rows.length<2 || known<3){ $("rpMsg").textContent="Bu dosya bir EX30 Reader kaydı gibi görünmüyor (zaman ve bilinen sütunlar bulunamadı)."; return; }
   Object.assign(RP, {on:true, rows, i:0, t0:rows[0].t, t1:rows.at(-1).t, vt:rows[0].t, playing:true, rate:+$("rpRate").value, lastReal:realNow()});
   window.ex30Replay = true;
+  clearTimeout(autoTimer);
+  const dlg=panelWin.document.getElementById("dlgSess");
+  if (dlg?.open) dlg.close();
   Date.now = () => RP.vt; try{ panelWin.Date.now = () => RP.vt; }catch{}
   rpResetApp(); panelWin.ex30ReplayBegin();
   $("rpName").textContent = file.name; $("rpBar").hidden=false; document.body.classList.add("replay");
@@ -3992,6 +4030,10 @@ async function rpStart(file){
   RP.timer = setInterval(rpTick, 100);
   rpUi(); goTab("drive");
 }
+window.ex30PlaySession = async (csv,name)=>{
+  await rpStart({name,text:async()=>csv});
+  return $("rpMsg").textContent;
+};
 $("rpFile").onchange = e => { const f=e.target.files && e.target.files[0]; if (f) rpStart(f); e.target.value=""; };
 $("rpPlay").onclick = () => { if (RP.vt>=RP.t1){ rpSeek(RP.t0); } RP.playing=!RP.playing; RP.lastReal=realNow(); rpUi(); };
 $("rpBar").addEventListener("click", e => { const b=e.target.closest("[data-rj]"); if (b) rpSeek(RP.vt + +b.dataset.rj); });

@@ -101,7 +101,10 @@ uygulamasında desteklenir. Arka planda kayıt, orta ekran ve Android Auto yaln�
 - OBD erişimi yalnızca okumadır (standart okuma komutları); araca yazma, ayar değiştirme yoktur.
 - Reader kayıtları varsayılan olarak cihazda saklanır. Eşitlemeyi açarsanız telefon ve orta ekran arasında kayıtlar aktarılabilir.
 - Telegram isteğe bağlıdır ve bot anahtarı yalnızca cihazda durur. Telegram'a koordinatlar, rota resmi, istasyon adı, kilometre sayacı, VIN ve cihaz adresleri gönderilmez. İrtifa ve boylamsal ivme CSV'de kalır. Rota cihazda çizilir. Varsayılan olarak kapalı olan çevrimiçi altlığı açarsanız CARTO görüntülenen bölgeyi görebilir.
-- Eski ham kayıtlar seçilen süreden sonra (varsayılan 30 gün) kendiliğinden silinir; özetler kalır.
+- **Oturumlar** ekranında kayıtların yaklaşık boyutu ve toplamı görünür. Yeni yerel kayıtlarda ham teşhis boyutu da dahildir. Tamamlanmış, en az iki satırlık bir kaydı **Oynat** ile doğrudan açabilirsiniz. Önce canlı kaydı ve adaptör bağlantısını sonlandırın. Testten çıkış gerçek verileri yeniden yükler.
+- Yeni kurulumlarda ham oturumlar için **Silinmesin** seçilidir. Mevcut 30, 60, 90 gün veya süresiz seçimleri korunur. Süre kısaltılırsa onaydan sonra süresi dolmuş ham kayıtlar temizlenir. Şarj ayrıntıları seyreltilir, özetler korunur.
+- **Telefon ve orta ekran → Telefon GPS yedeği** iki cihazda da açıkken AAOS beş saniye güncel bir GPS ölçümü alamazsa Bluetooth ile bağlı Reader telefondan hız, irtifa, yatay doğruluk ve ölçüm yaşını ister. Bu ileti koordinat içermez. Telefon GPS’i için hassas konum ve arka planda Android’in izin verdiği konum erişimi gerekir. İki cihazı da güncelleyin.
+- Araç ve OBD hızı önceliklidir. Geçerli hız kalmayınca anlık tüketim boş görünür. GPS kesintisi veya kaynak değişiminde iki konum arasındaki boşluk mesafeye eklenmez. Yedek GPS, koordinat paylaşmadan hız üzerinden mesafe tahmin eder.
 
 ## Görünüm
 

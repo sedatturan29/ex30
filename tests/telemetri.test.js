@@ -123,3 +123,51 @@ test("GPS izni, kapalı sağlayıcı, güncel irtifa ve sinyal kaybı",()=>{
   assert.equal(gpsStatus(9000),"irtifa geçerli");
   assert.equal(gpsStatus(15000),"veri kesildi");
 });
+
+test("Kapalı otoparkta eski GPS hızı tüketim üretmez, araç hızına öncelik verilir",()=>{
+  const {instCons,gpsSpeed,gpsAltitude,cons60,geo,clock,car}=load("panel.html",
+    ["fresh","gpsSpeed","gpsAltitude","instCons","cons60"],`
+    const clock={t:10000},Date={now:()=>clock.t},geo={t:10000,spd:72,alt:50,altT:10000};
+    const car={v:null},carSpeed=()=>car,powerAt=()=>({selected:18}),icBuf=[];
+    `,["geo","clock","car"]);
+  for(let i=0;i<4;i++){instCons();clock.t+=1000}
+  assert.equal(instCons(),25);
+  clock.t+=1000;
+  assert.equal(gpsSpeed(clock.t),null); assert.equal(gpsAltitude(clock.t),null);
+  assert.equal(instCons(),null); assert.equal(cons60(),null);
+  clock.t+=60000; assert.equal(instCons(),null);
+  car.v=36;
+  for(let i=0;i<5;i++){instCons();clock.t+=1000}
+  assert.equal(instCons(),50);
+  geo.t=clock.t; assert.equal(instCons(),50);
+});
+
+test("Telefon GPS yedeği koordinat içermez, gecikmiş ve hatalı örnekler reddedilir",()=>{
+  const code=block("let ownFix=null;", "function gpsStatus(now)");
+  const {w,geo,time}=new Function(`
+    const w={},window=w,geo={},time={now:10000},Date={now:()=>time.now},
+      REPLAY={on:false},MIRROR=false,accs=()=>[],inPark=()=>false,render=()=>{},
+      updateAltitude=(h,t)=>{geo.alt=h;geo.altT=t};
+    let geoIssue,geoError;
+    ${block("function fresh(","function sensorFresh(")}
+    ${code}
+    ownFix={t:9900,lat:1,lon:2,spd:52,alt:12,acc:4};
+    return {w,geo,time};
+  `)();
+  const m=w.ex30PhoneFix();
+  assert.deepEqual(m,{age:100,spd:52,alt:12,acc:4});
+  for(const bad of [{acc:41},{age:-1},{age:4900},{age:NaN},{spd:Infinity,alt:null}])
+    w.ex30UsePhone({...m,...bad},100);
+  w.ex30UsePhone(m,2200); assert.equal(geo.spd,undefined);
+  w.ex30UsePhone(m,100); assert.equal(geo.spd,52); assert.equal(geo.t,9800);
+  time.now+=6000; assert.equal(w.ex30PhoneFix(),null);
+  w.ex30DropPhone(); assert.equal(geo.spd,null);
+  Object.assign(geo,{t:time.now,spd:0});
+  w.ex30UsePhone(m,100); assert.equal(geo.spd,0);
+});
+
+test("Oturum boyutu eski kayıtlarda ve yerel teşhiste",()=>{
+  const {logBytes}=load("panel.html",["logBytes"]);
+  assert.equal(logBytes({bytes:1536}),1536);
+  assert.equal(logBytes({bytes:1536,diagBytes:2048}),3584);
+});
