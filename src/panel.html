@@ -1514,6 +1514,9 @@ function autoSnap(now, vs){
 function render(){
   if (REPLAY.quiet) return;
   const now=Date.now(); if (now-lastR<250) return; lastR=now;
+  { vals.inst=instCons(); vals.cons60=cons60(); valT.inst=valT.cons60=valT.kw; }
+  renderRate();
+  if (HOST) return;   // uygulamanın içinde kutular (main#grid) hiç görünmez: yalnız hesap yapılır
   tile("avg", vals.avg, "°C", 1, raw.avg?"ham "+hex(raw.avg):"");
   tile("cin", vals.cin, "°C", 0);
   tile("soc", vals.soc, "%", 1, [vals.socRaw!=null ? "ham BMS %"+fmt(vals.socRaw,1) : "", vals.socd!=null ? "gösterge %"+fmt(vals.socd,0) : "", aaos("EV_BATTERY_LEVEL")!=null ? "kalan "+fmt(aaos("EV_BATTERY_LEVEL")/1000,1)+(aaos("EV_CURRENT_BATTERY_CAPACITY")!=null?" / "+fmt(aaos("EV_CURRENT_BATTERY_CAPACITY")/1000,1):"")+" kWh" : vals.erem!=null ? "kalan ≈ "+fmt(vals.erem,1)+" kWh" : ""].filter(Boolean).join(" · "));
@@ -1568,7 +1571,7 @@ function render(){
   const cs = carSpeed(), car = cs.v;
   if (vals.avg==null && aaos("EV_BATTERY_AVERAGE_TEMPERATURE")!=null) tile("avg", aaos("EV_BATTERY_AVERAGE_TEMPERATURE"), "°C", 1, "Kaynak: araç (Android Automotive)");
   if (vals.kw==null && powerAt(now).aa!=null){ const k=aaosPower(); tile("kw", k, "kW", 1, "Kaynak: araç (Android Automotive)", k>0.3?"pos":k<-0.3?"neg":""); }
-  { const ic=instCons(); vals.inst=ic; vals.cons60=cons60(); valT.inst=valT.cons60=valT.kw; const s=$("t-kw").querySelector(".s"); if (ic!=null) s.textContent = (s.textContent.split(" · anlık")[0]) + " · anlık " + fmt(ic,1) + " kWh/100 km"; }
+  { const ic=vals.inst, s=$("t-kw").querySelector(".s"); if (ic!=null) s.textContent = (s.textContent.split(" · anlık")[0]) + " · anlık " + fmt(ic,1) + " kWh/100 km"; }
   { const out=aaos("ENV_OUTSIDE_TEMPERATURE"), rng=aaos("RANGE_REMAINING"); const el=$("t-soc").querySelector(".s");
     const extra=[out!=null?`Dış ${fmt(out,1)} °C`:null, rng!=null?`Menzil ${fmt(rng/1000,0)} km`:null].filter(Boolean);
     if (extra.length) el.textContent = [el.textContent, ...extra].filter(Boolean).join(" · "); }
@@ -1590,6 +1593,8 @@ function render(){
   $("tireSrc").textContent = fromCar ? "Araç" : anyTire ? (cand ? "aday" : "tanımlı") : "tanımsız"; $("t-tires").classList.toggle("na", !anyTire);
   $("t-tires").classList.toggle("empty", !anyTire && !fromCar);
   $("tireNote").textContent = fromCar ? "Kaynak: aracın kendi lastik basıncı verisi." : !anyTire ? "OBD'de lastik basıncı kodu henüz bulunamadı. Orta ekranda araç bu veriyi verirse burada görünür." : cand ? "Kaynak doğrulanmadı: araç ekranındaki basınçla karşılaştırın." : "";
+}
+function renderRate(){
   if (speed.cyc.length>1){ const hz=(speed.cyc.length-1)/((speed.cyc.at(-1)-speed.cyc[0])/1000||1), ms=speed.req.reduce((a,b)=>a+b,0)/(speed.req.length||1);
     $("rateInfo").textContent=`${fmt(hz,1)} örnek/sn · istek ${fmt(ms,0)} ms · tek-cevap ${suffix?"açık":"kapalı"} · çoklu okuma ${Object.entries(window.ex30Multi()).map(([k,v])=>k+" "+v).join(", ")||"–"}`; }
 }
