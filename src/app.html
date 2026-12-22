@@ -3372,7 +3372,7 @@ function linkRecv(m){
   if (m.k==="live"){ liveWanted = m.on ? Date.now() : 0; phoneObdT = m.obd ? Date.now() : 0; return; }
   // Orta ekran adaptörü istiyor: telefon elle bağlandıysa da bırakır (iki cihaz aynı adaptörle konuşamaz)
   if (m.k==="release"){ if (!window.AndroidCar && chW){ log("Orta ekran adaptörü istedi: telefonun OBD bağlantısı bırakılıyor"); disconnect(); } return; }
-  if (m.k==="st"){ if (linkSt.role==="phone" && !chW && m.p) withPanel(pw=>{ pw.ex30RemoteApply(m.p); remoteT=Date.now(); }); return; }
+  if (m.k==="st"){ if (linkSt.role==="phone" && !chW && m.p) withPanel(pw=>{ pw.ex30RemoteApply(m.p); remoteT=Date.now(); pfGApply(m.g); }); return; }
   if (m.k==="prog"){ linkProg(m.n ? `Alınıyor: sürüş kaydı ${m.n}/${m.total}` : `Eşitleniyor: ${m.total} sürüş kaydı gelecek`); return; }
   if (m.k==="done"){ linkProg(""); linkStat={t:Date.now(), peer:linkSt.peer, got:Object.assign({}, linkGot)}; store.set("linkStat", linkStat); renderLink(); }
 }
@@ -3392,7 +3392,7 @@ setInterval(()=>{ if (!LINK || !linkSt.up || linkSt.role!=="phone" || Date.now()
   if (cS && Date.now()-cS>12000 && typeof LINK.reconnect==="function"){ linkDogT=Date.now(); log("Araç verisi durdu, orta ekran bağlantısı yenileniyor"); try{ LINK.reconnect(); }catch{} } }, 5000);
 // Orta ekran: telefon canlı istiyorsa (son 8 sn içinde istemişse) panel durumunu yolla
 setInterval(()=>{ if (!LINK || !linkSt.up || linkSt.role!=="car" || Date.now()-liveWanted>8000) return;
-  try{ ensurePanel(); const p = panelWin && panelWin.ex30MirrorState ? panelWin.ex30MirrorState() : null; if (p) linkSend({k:"st", p}); }catch{} }, 1000);
+  try{ ensurePanel(); const p = panelWin && panelWin.ex30MirrorState ? panelWin.ex30MirrorState() : null; if (p) linkSend({k:"st", p, g:pfGState()}); }catch{} }, 1000);
 // Telefon OBD'ye bağlıyken değişen değerleri orta ekrana saniyede 2 kez yolla (arka planda da: nabız ile)
 bgEvery(()=>{ if (!LINK || !linkSt.up || linkSt.role!=="phone" || !chW) return;
   try{ const a = panelWin && panelWin.ex30ObdDelta ? panelWin.ex30ObdDelta() : null; if (a) linkSend({k:"obd", a}); }catch{} }, 500);
@@ -3579,17 +3579,27 @@ function pfCar(s){
   $("pfCar").innerHTML=g;
 }
 const GV = {tx:0, ty:0, x:0, y:0, on:false};
-// G-metre zarfı ve oturum en yüksekleri sürüş başına: vites P'den çıkınca (yeni sürüş) sıfırlanır. Performans rekorları (pf) korunur.
-let pfGear=null;
-setInterval(() => { let g=null; try{ const cv=panelWin&&panelWin.ex30Car?panelWin.ex30Car():null; g = cv && cv.v ? (cv.v.GEAR_SELECTION ?? cv.v.CURRENT_GEAR) : null; }catch{}
-  if (g==null || typeof g!=="number") return;
-  if (pfGear===4 && g!==4){ pfEnv.fill(0); pfSess={up:0,dn:0,lt:0,rt:0}; pfTrail=[]; log("G-metre: vites P'den çıktı, sürüş en yüksekleri sıfırlandı"); }
-  pfGear=g; }, 1000);
 // Oturum boyunca G-metrede ulaşılan en yüksek ivme zarfı (72 açısal dilim = 5° çözünürlük)
 const G_BINS = 72;
 let pfEnv = new Float32Array(G_BINS);
 let pfSess = {up:0, dn:0, lt:0, rt:0};
-function pfRecordG(lon, lat){
+// G en yüksekleri yolculuğa bağlıdır: Performans ne zaman açılırsa açılsın o yolculuğun tamamı görünür.
+// Aynı yolculuk sürdükçe (kısa P molası, uygulamanın yeniden başlaması) korunur, yeni yolculukta sıfırlanır.
+// pfPend: henüz yolculuk başlamamışken ölçülenler (kalkışın ilk anı); yolculuk başlayınca ona eklenir.
+let pfTripId=null, pfPend={env:new Float32Array(G_BINS), sess:{up:0,dn:0,lt:0,rt:0}}, pfTripDirty=false, pfRemT=0;
+{ const g=store.get("pfTrip",null); if (g && g.env && g.env.length===G_BINS){ pfTripId=g.id; pfEnv.set(g.env); Object.assign(pfSess, g.sess); } }
+const pfPendClear = () => { pfPend.env.fill(0); pfPend.sess={up:0,dn:0,lt:0,rt:0}; };
+function pfMerge(env, sess){ for (let i=0;i<G_BINS;i++) if (env[i]>pfEnv[i]) pfEnv[i]=env[i]; for (const k in pfSess) if (sess[k]>pfSess[k]) pfSess[k]=sess[k]; }
+function pfTripSync(id, spd){
+  if (id==null){ if (spd!=null && spd<=1) pfPendClear(); return false; }
+  if (id!==pfTripId){ pfTripId=id; pfEnv.fill(0); pfSess={up:0,dn:0,lt:0,rt:0}; pfTrail=[]; pfTripDirty=true; }
+  if (pfPend.env.some(Boolean)){ pfMerge(pfPend.env, pfPend.sess); pfPendClear(); pfTripDirty=true; }
+  return true; }
+const pfGState = () => ({id:pfTripId, env:Array.from(pfEnv, v=>Math.round(v*100)/100), sess:Object.assign({}, pfSess)});
+// Başka ekrandan gelen durum (ayna, orta ekran → telefon) olduğu gibi alınır
+function pfGApply(g){ if (!g || !Array.isArray(g.env) || g.env.length!==G_BINS) return; pfRemT=Date.now(); pfTripId=g.id; pfEnv.set(g.env); pfSess=Object.assign({up:0,dn:0,lt:0,rt:0}, g.sess); }
+bgEvery(()=>{ if (!pfTripDirty || Date.now()-pfRemT<5000) return; pfTripDirty=false; store.set("pfTrip", pfGState()); }, 5000);
+function pfRecordG(lon, lat, env=pfEnv, sess=pfSess){
   if (lon==null || !isFinite(lon)) return;
   const gx = -(lat!=null && isFinite(lat) ? lat : 0), gy = lon;
   const r = Math.min(1.18, Math.hypot(gx, gy));
@@ -3600,13 +3610,13 @@ function pfRecordG(lon, lat){
     const d = Math.atan2(Math.sin(th - ang), Math.cos(th - ang));
     if (Math.abs(d) < 0.75){
       const v = r * Math.pow(Math.cos(d), 5);
-      if (v > pfEnv[i]) pfEnv[i] = v;
+      if (v > env[i]){ env[i] = v; pfTripDirty = true; }
     }
   }
-  if (gy < 0 && -gy > pfSess.up) pfSess.up = -gy;
-  if (gy > 0 && gy > pfSess.dn) pfSess.dn = gy;
-  if (gx < 0 && -gx > pfSess.lt) pfSess.lt = -gx;
-  if (gx > 0 && gx > pfSess.rt) pfSess.rt = gx;
+  if (gy < 0 && -gy > sess.up) sess.up = -gy;
+  if (gy > 0 && gy > sess.dn) sess.dn = gy;
+  if (gx < 0 && -gx > sess.lt) sess.lt = -gx;
+  if (gx > 0 && gx > sess.rt) sess.rt = gx;
 }
 function gEnvPath(env, S){
   let peak = 0; for (let i=0;i<G_BINS;i++) if (env[i]>peak) peak=env[i];
@@ -3663,21 +3673,30 @@ function holdSnap(s){ if (!s) return s; const now=Date.now(), o=Object.assign({}
   for (const k in s){ const v=s[k]; if (v!=null && typeof v!=="object") HOLD[k]=[v,now]; }
   for (const k in HOLD){ if (o[k]==null && now-HOLD[k][1]<4000) o[k]=HOLD[k][0]; }
   return o; }
-function pfTick(){
-  let s=null; try{ s = panelWin && panelWin.ex30Snap ? holdSnap(panelWin.ex30Snap()) : null; }catch{}
-  const live = s && s.t && Date.now()-s.t<5000;
-  if (s) pfUpdatePeaks(s);
-  if (live){ pfAccel(s); const G=pfGs(s); pfRecordG(G.lon, G.lat); let ch=false;
+// G ölçümü: ekrandan bağımsız, gelen her veriyle (en çok 5/sn). Uygulama arka plandayken sayfa zamanlayıcıları
+// durabildiği için yalnız pfTick'e bağlı olsaydı en yüksekler kaçardı.
+let pfMeasT=0;
+window.ex30GSample = () => { if (Date.now()-pfMeasT<200) return; try{ pfMeasure(holdSnap(panelWin.ex30Snap())); }catch{} };
+function pfMeasure(s){ const now=Date.now(); if (now-pfMeasT<200 || !(s && s.t && now-s.t<5000)) return; pfMeasT=now;
+  { pfAccel(s); const G=pfGs(s); let ch=false;
+    if (!MIRROR_PAGE && now-pfRemT>5000){ let id=null; try{ id=panelWin.ex30Trips.activeStart(); }catch{}
+      if (pfTripSync(id, s.spd)) pfRecordG(G.lon, G.lat); else pfRecordG(G.lon, G.lat, pfPend.env, pfPend.sess); }
     if (G.lon!=null && G.lon>0 && (pf.gacc==null||G.lon>pf.gacc)){ pf.gacc=G.lon; ch=true; }
     if (G.lon!=null && G.lon<0 && (pf.gbrk==null||-G.lon>pf.gbrk)){ pf.gbrk=-G.lon; ch=true; }
     if (G.lat!=null && (pf.glat==null||Math.abs(G.lat)>pf.glat)){ pf.glat=Math.abs(G.lat); ch=true; }
     if (ch) store.set("perfPeaks", pf); }
+}
+function pfTick(){
+  let s=null; try{ s = panelWin && panelWin.ex30Snap ? holdSnap(panelWin.ex30Snap()) : null; }catch{}
+  const live = s && s.t && Date.now()-s.t<5000;
+  if (s) pfUpdatePeaks(s);
+  if (live) pfMeasure(s);
   if (tab!=="perf") return;
   $("pfStat").textContent = live ? [s.hz!=null?f1(s.hz,1)+" örnek/sn":"", pfAxSrc?"ivme "+pfAxSrc:"", s.spd>5 && s.yaw==null ? "yanal ivme için GPS yönü bekleniyor":""].filter(Boolean).join(" · ") : (typeof chW!=="undefined" && chW) ? "Veri bekleniyor" : document.body.classList.contains("mirror") ? "Veri bekleniyor" : "Bağlı değil";
   pvHero(live?s:null); pfMeters(live?s:null); pvPedals(live?s:null); pfCar(live?s:null); pfGCircle(s, live);
 }
 setInterval(pfTick, 250);
-$("pfReset").onclick=async ()=>{ if (!await ask("Performans rekorları sıfırlansın mı?", "Sıfırla")) return; pfTrail=[]; pfEnv.fill(0); pfSess={up:0,dn:0,lt:0,rt:0}; pf={since:Date.now()}; store.set("perfPeaks",pf); pfTick(); };
+$("pfReset").onclick=async ()=>{ if (!await ask("Performans rekorları sıfırlansın mı?", "Sıfırla")) return; pfTrail=[]; pfEnv.fill(0); pfSess={up:0,dn:0,lt:0,rt:0}; pfPendClear(); pfTripDirty=true; pf={since:Date.now()}; store.set("perfPeaks",pf); pfTick(); };
 
 
 // =====================================================================
@@ -3986,7 +4005,7 @@ const rpWaitPanel = () => new Promise(res=>{ ensurePanel(); const w=()=>{ try{ i
 function rpResetApp(){
   hist.length=0; for (const k in active) active[k]=null; chgDetect=0; chgIdle=0; prevSampleT=0;
   lastRender=0; lastPublish=0; lastActiveSave=0; if (renderTimer){ clearTimeout(renderTimer); renderTimer=null; }
-  for (const k in pf) pf[k]=null; pf.since=RP.vt; pfTrail=[]; pfHist.length=0; pfAx=null;
+  for (const k in pf) pf[k]=null; pf.since=RP.vt; pfTrail=[]; pfHist.length=0; pfAx=null; pfTripId=null; pfEnv.fill(0); pfSess={up:0,dn:0,lt:0,rt:0}; pfPendClear();
 }
 function rpQuiet(q){ RP.quiet=q; window.__rpQuiet=q; try{ panelWin.ex30ReplayQuiet(q); }catch{} }
 function rpAdvance(target){
@@ -4134,9 +4153,8 @@ window.ex30MirrorState = () => { try{ ensurePanel(); const p = panelWin && panel
   let chg = null;
   if (c){ const sm=c.samples, step=Math.max(1, Math.ceil(sm.length/240));
     chg = {start:c.start, eIn:c.eIn, pts: sm.filter((x,i)=>i%step===0 || i===sm.length-1).map(x=>[x.soc, x.P, x.avg, x.t])}; }
-  const gEnv = Array.from(pfEnv, v => Math.round(v*100)/100);
   const leds = ledList();
-  return {p, tab, chg, leds, last: last ? {P:last.P, soc:last.soc, avg:last.avg} : null, nS: sessions.length, tr: tRing.slice(-40), gEnv, gSess: pfSess}; }catch{ return null; } };
+  return {p, tab, chg, leds, last: last ? {P:last.P, soc:last.soc, avg:last.avg} : null, nS: sessions.length, tr: tRing.slice(-40), g: pfGState()}; }catch{ return null; } };
 let mirrorFollow = false, mirrorNS = -1;
 // Ayna sayfası: ana sayfanın bağlantı ışıkları simgeyle (📱 telefon bağlantısı, 📶 Bluetooth, 🚗 araç verisi, 🔌 OBD, ⏺ kayıt)
 const DV_LED_IC = {ledLink:"📱", ledBt:"📶", ledCar:"🚗", ledObd:"🔌", ledRec:"⏺"};
@@ -4198,8 +4216,7 @@ window.ex30MirrorApply = s => { try{
     if (s.last){ hist.length=0; hist.push(Object.assign({t:Date.now()}, s.last)); }
     if (s.nS !== mirrorNS){ mirrorNS = s.nS; sessions = store.get("sessions", []); }
     if (s.tr){ tRing.length=0; tRing.push(...s.tr); }
-    if (s.gEnv && s.gEnv.length===G_BINS){ if (!s.gEnv.some(Boolean)){ pfEnv.fill(0); pfSess={up:0,dn:0,lt:0,rt:0}; } else for (let i=0;i<G_BINS;i++) if (s.gEnv[i]>pfEnv[i]) pfEnv[i]=s.gEnv[i]; }
-    if (s.gSess){ for (const k of ["up","dn","lt","rt"]) if (s.gSess[k]>pfSess[k]) pfSess[k]=s.gSess[k]; }
+    pfGApply(s.g);
     if (mirrorFollow && s.tab && s.tab!==tab && MIRROR_TABS.includes(s.tab)) goTab(s.tab);
     if (tab==="charge") renderCharge();
     if (tab==="bat") renderBat();

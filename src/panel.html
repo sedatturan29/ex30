@@ -850,7 +850,8 @@ const carIn = o => { const now=Date.now(); lastCarT=now; const ck=o.area ? o.nam
     if (!spdRing.length || t>spdRing.at(-1).t){ spdRing.push({t, v:Math.abs(o.value)*3.6}); while (spdRing.length && t-spdRing[0].t>3000) spdRing.shift(); } } };
 // OBD çalışırken de aracın hızlı değerleri (güç, hız: saniyede onlarca) Sürüş ekranını beklemeden güncellesin (en çok ~7/sn)
 let carDrawT=0;
-const carDraw = () => { if (!running){ render(); return; } const n=Date.now(); if (n-carDrawT<150) return; carDrawT=n;
+const gHook = () => { try{ HOST && window.parent.ex30GSample && window.parent.ex30GSample(); }catch{} };   // G en yüksekleri ekrandan bağımsız ölçülür
+const carDraw = () => { gHook(); if (!running){ render(); return; } const n=Date.now(); if (n-carDrawT<150) return; carDrawT=n;
   if (driveMode || perfMode){ try{ sample(false); HOST && window.parent.ex30OnSample && window.parent.ex30OnSample(); }catch{} } };
 // Park: vites P'ye alınınca ya da araç kapanınca yolculuk BEKLEMEDEN biter ve Telegram özeti hemen gider.
 // Önceden P'de 20 sn bekleniyordu; araçtan hemen inilince orta ekran uykuya geçip yolculuk ertesi sürüşe kadar açık kalıyordu.
@@ -1180,6 +1181,7 @@ function sample(fromLoop){
   // OBD yokken aracın kendi verileri (orta ekran ya da köprüyle telefon): şarj kaydı ve günlüğü yine dolsun
   else if (HOST && !running && !fromLoop && now-lastFeed>=2000 && Date.now()-lastCarT<15000 && power.aa!=null){ lastFeed=now;
     try{ HOST.feed({avg:batTemp(), max:null, cool:null, soc:aaosSoc(), volt:null, cur:null, Pd:power.aa, out:aaos("ENV_OUTSIDE_TEMPERATURE"), spd:speedNow, src:"arac"}); }catch{} }
+  gHook();
   if (fromLoop){ try{ HOST && window.parent.ex30OnSample && window.parent.ex30OnSample(); }catch{} }
   if (fromLoop) logRow(now,power);   // okuma duraklatıldığında (Tarayıcı/terminal) eski değerleri tekrar tekrar yazma
   render();
@@ -1485,6 +1487,7 @@ window.ex30Trips = {
   remove(key){ if (MIRROR) return false; const i=tripHist.findIndex(h=>tripKey(h)===key); if (i<0) return false; tripHist.splice(i,1); saveHist(); return true; },
   key: tripKey,
   active(){ return !!trips.auto; },
+  activeStart(){ return trips.auto ? trips.auto.start : null; },
   // Yolculuklar sekmesindeki sayaçlar (Trip A/B ve eklenenler): hepsi, km 0 olsa da
   counters(){ const now=Date.now(), out=[]; for (const k of Object.keys(trips)){ const a=trips[k]; if (!a || !a.start || k==="auto") continue;
       out.push(Object.assign(summarizeAcc(a, now), {_k:k, _paused:!!a.paused, _custom:/^c\d+$/.test(k)})); } return out; },
