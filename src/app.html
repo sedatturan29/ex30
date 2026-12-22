@@ -2971,7 +2971,7 @@ function peAt(el, frac){ const P=PROF[el.dataset.pk]; if (!P) return; P.frac=fra
   const v=el.querySelector(".pe-v"); v.setAttribute("x1",x); v.setAttribute("x2",x);
   el.querySelector(".pe-info").innerHTML = `<b>${f1(km-x0,1)} km</b> · ${Math.round(alt)} m · eğim ${slope>0?"+":""}${f1(slope,1)} %`+(c!=null?` · <span style="color:${P.avg>0?relColor(c,P.avg):rtColor(c)}">${f1(c,1)} kWh/100 km</span>`+(P.avg>0&&c>=0?` (ortalamanın ${c>=P.avg?"%"+Math.round((c/P.avg-1)*100)+" üstü":"%"+Math.round((1-c/P.avg)*100)+" altı"})`:""):""); }
 // Yeniden çizimden sonra aracı son konumuna (ilk seferde başlangıca) koy
-new MutationObserver(()=>{ document.querySelectorAll(".jr-elev:not([data-init])").forEach(el=>{ el.dataset.init=1; peAt(el, PROF[el.dataset.pk]?.frac ?? 0); }); }).observe(document.body, {childList:true, subtree:true});
+new MutationObserver(()=>{ document.querySelectorAll(".jr-elev:not([data-init])").forEach(el=>{ el.dataset.init=1; peAt(el, PROF[el.dataset.pk]?.frac ?? 0); }); }).observe($("jrList"), {childList:true, subtree:true});
 document.addEventListener("pointerdown", e => { const el=e.target.closest(".jr-elev"); if (!el) return; const svg=el.querySelector("svg");
   const mv = ev => { const r=svg.getBoundingClientRect(); peAt(el, (ev.clientX-r.left)/r.width); };
   mv(e); try{ svg.setPointerCapture(e.pointerId); }catch{} svg.onpointermove=mv; svg.onpointerup=svg.onpointercancel=()=>{ svg.onpointermove=null; }; });
@@ -3024,7 +3024,7 @@ function renderTrip(){
       <div class="c">${c==null?"–":f1(c,1)}<small>kWh/100</small></div></div>`; }).join("");
   // günlük
   const list = inP.filter(h=> jrKind==="all" || (jrKind==="auto" ? jrIsAuto(h) : !jrIsAuto(h) && !h._legacy));
-  if (!list.length){ $("jrList").innerHTML = `<div class="jr-empty">${all.length ? "Bu dönemde kayıt yok." : "Henüz yolculuk yok. Araç hareket edince otomatik yolculuk kendiliğinden başlar, 5 dakika durunca biter ve buraya eklenir. Yukarıdaki Trip A/B sayaçları sıfırlanınca da buraya kaydedilir."}</div>`; return; }
+  if (!list.length){ jrSetList(`<div class="jr-empty">${all.length ? "Bu dönemde kayıt yok." : "Henüz yolculuk yok. Araç hareket edince otomatik yolculuk kendiliğinden başlar, 5 dakika durunca biter ve buraya eklenir. Yukarıdaki Trip A/B sayaçları sıfırlanınca da buraya kaydedilir."}</div>`); return; }
   const today=new Date(); today.setHours(0,0,0,0);
   const days=new Map(); for (const h of list){ const k=(h.baslangic||"").slice(0,10); if (!days.has(k)) days.set(k, []); days.get(k).push(h); }
   let html="";
@@ -3042,8 +3042,12 @@ function renderTrip(){
         ${open?`<div class="jr-det">${jrDetails(h)}${routeSvg(h)}${jrProfile(h)}<div class="jr-act"><input id="jrRen" maxlength="40" placeholder="${escHtml(jrName(h))}" value="${escHtml(jrNames()[h._key]||"")}"><button class="sec mini" data-jact="ren">Adı kaydet</button><button class="sec mini" data-jact="del">Sil</button></div></div>`:""}
       </div>`; }
   }
-  $("jrList").innerHTML = html;
+  jrSetList(html);
 }
+// Liste yalnızca içerik değişince yenilenir (3 sn'de bir açık haritayı ve profili baştan kurmasın)
+var jrHtml=null;
+function jrSetList(html){ if (html===jrHtml) return; jrHtml=html; $("jrList").innerHTML=html; }
+addEventListener("online", ()=>{ jrHtml=null; });   // internet gelince eksik harita karoları yeniden denensin
 const escHtml = s => String(s??"").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 $("jrPeriod").onclick = e => { const b=e.target.closest("[data-p]"); if (!b) return; jrPeriod=+b.dataset.p; store.set("jrPeriod", jrPeriod); renderTrip(); };
 $("jrKind").onclick = e => { const b=e.target.closest("[data-k]"); if (!b) return; jrKind=b.dataset.k; renderTrip(); };
@@ -3645,9 +3649,10 @@ function pfGCircle(s, live){
   const envEl = $("gEnv"); if (envEl){ envEl.setAttribute("d", ep); envEl.style.opacity = ep ? "1" : "0"; }
   $("gTrail").innerHTML = pfTrail.length>1 ? pfTrail.map((p,i)=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${2+i/14}" fill="#ECEFEC" fill-opacity="${(i/pfTrail.length*0.3).toFixed(2)}"/>`).join("") : "";
 }
-// G noktası her karede hedefe yumuşak kayar (sıçramadan)
-(function gAnim(){ const d=$("gDot");
-  if (d){ GV.x += (GV.tx-GV.x)*0.18; GV.y += (GV.ty-GV.y)*0.18; if (!GV.on){ GV.tx=0; GV.ty=0; }
+// G noktası her karede hedefe yumuşak kayar (sıçramadan). Yalnızca Performans açıkken ve nokta hareket ederken çizilir:
+// eskiden sayfa bir kez açılınca her sekmede her karede çizmeyi sürdürüyordu.
+(function gAnim(){ if (tab!=="perf"){ setTimeout(gAnim, 300); return; } const d=$("gDot");
+  if (d && (GV.on!==gAnim.on || Math.abs(GV.tx-GV.x)>0.05 || Math.abs(GV.ty-GV.y)>0.05)){ gAnim.on=GV.on; GV.x += (GV.tx-GV.x)*0.18; GV.y += (GV.ty-GV.y)*0.18; if (!GV.on){ GV.tx=0; GV.ty=0; }
     d.setAttribute("cx", GV.x.toFixed(1)); d.setAttribute("cy", GV.y.toFixed(1));
     const lon=GV.y/100; d.setAttribute("fill", lon>0.05?"#D6C45C":lon<-0.05?"#8DB5D6":"#ECEFEC");
     const t=$("gTot"); if (t) t.innerHTML = GV.on ? `${f1(Math.hypot(GV.x,GV.y)/100,2)}<tspan fill="#8E999F" font-size="12" font-weight="500"> g</tspan>` : ""; }
