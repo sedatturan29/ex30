@@ -1113,6 +1113,8 @@ function pedLat(now){
 window.ex30PedLat = () => { const m=a=>a.length?Math.round(a.reduce((p,q)=>p+q,0)/a.length):null; return {gaz:m(pedL.ped), fren:m(pedL.brk), istek:Math.round(avgReq())}; };
 // Bildirimlerde ayrı "Süren sürüş" bildirimi (Android). Zamanlayıcıyla değil, gelen her veriyle (15 sn'de bir) güncellenir:
 // uygulama arka plandayken sayfanın zamanlayıcıları duruyor, OBD/araç verisi akmaya devam ediyor (10.12: bildirim 10 dk eski kaldı)
+// Ortalama batarya sıcaklığı: OBD değeri 2 dk'dan eskiyse (bağlantı koptu) aracın kendi verisi; o da yoksa "–"
+function noteTemp(now){ return vals.avg!=null && fresh(valT.avg,now,120000) ? vals.avg : aaos("EV_BATTERY_AVERAGE_TEMPERATURE"); }
 let tnT=0, tnOn=false;
 function tripNoteTick(){ const now=Date.now(); if (now-tnT<15000) return; tnT=now;
   let B=null; try{ B = window.AndroidBle || (window.parent!==window && window.parent.AndroidBle) || null; }catch{}
@@ -1121,7 +1123,7 @@ function tripNoteTick(){ const now=Date.now(); if (now-tnT<15000) return; tnT=no
   if (!j || !j.live || !(j.km>0.05)){ if (tnOn){ try{ B.tripNote("",""); }catch{} tnOn=false; } return; }
   const n=(v,d)=>v==null||!isFinite(v)?"–":(+v).toFixed(d).replace(".",",");
   const title=`Süren sürüş · ${n(j.km,1)} km · ${j.min!=null?Math.round(j.min)+" dk":"–"}`;
-  const lines=[`Ortalama ${n(j.cons,1)} kWh/100 km · ${n(j.avgSpd,0)} km/s`,
+  const lines=[`Batarya ort. ${n(noteTemp(now),1)} °C · ${n(j.cons,1)} kWh/100 km · ${n(j.avgSpd,0)} km/s`,
     `Harcanan ${n(j.out,2)} kWh · rejen ${n(j.reg,2)} kWh · net ${n(j.net,2)} kWh`,
     (j.eko!=null?`Eko puanı ${j.eko}/100`:"")+(j.altNet!=null?`${j.eko!=null?" · ":""}irtifa ${j.altNet>0?"+":""}${j.altNet} m`:"")].filter(Boolean);
   try{ B.tripNote(title, lines.join("\n")); tnOn=true; }catch{} }
