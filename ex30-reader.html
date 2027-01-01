@@ -1826,7 +1826,7 @@ const TESTS = [
    how:["OBD bağlıyken park halinde Batarya sekmesini aç ve 1 dk bekle: modül haritası (20 kutu) doluyor mu?","Aynı anda Ölç'e bas (EE83'ü 5 kez okur).","Dolmazsa bu sayfanın JSON'unu ve olay kaydını gönder."], read:tsList(TB,["EE83"]), n:5, ms:500},
   {id:"sonkul", t:"Son kullanılanlardan EX30 Sürüş", why:"Volvo'nun son uygulamalar çubuğundan dokununca tam uygulama değil EX30 Sürüş açılmalı.", how:["Sürüş sırasında son uygulamalardan EX30 Reader'a dokun.","EX30 Sürüş mü açıldı, tam uygulama mı (ya da Volvo'nun engel ekranı mı)? Yaz."]},
   {id:"klavye", t:"EX30 Sürüş'te klavye", why:"Yazı alanına dokununca Volvo'nun kendi klavyeli giriş ekranı açılmalı.", how:["Araç P'de: EX30 Sürüş > ☰ > Bağlantı ya da Tam uygulama > ⚙ Ayarlar > Telegram anahtarı alanına dokun.","Giriş ekranı açıldı mı, yazdığın alana geldi mi? Açılmadıysa hata raporunu gönder."]},
-  {id:"bildirim", t:"Süren sürüş bildirimi", why:"Uygulama arka plandayken de 15 sn'de bir güncellenmeli; 2 km'den sonra eko puanı görünmeli.", how:["Sürüşte uygulamayı açma; 10 dk sonra bildirimlere bak.","km ve dakika güncel mi, eko puanı satırı görünüyor mu (Volvo kısaltıyorsa söyle)?","Üstten indirince 'Batarya ort. … °C' satır başında görünüyor mu, Batarya sayfasındaki ortalama sıcaklıkla aynı mı?"]},
+  {id:"bildirim", t:"Süren sürüş bildirimi", why:"Uygulama arka plandayken de 15 sn'de bir güncellenmeli; 2 km'den sonra eko puanı görünmeli.", how:["Sürüşte uygulamayı açma; 10 dk sonra bildirimlere bak.","km ve dakika güncel mi, eko puanı satırı görünüyor mu (Volvo kısaltıyorsa söyle)?","Üstten indirince 'Batarya ort. … °C' satır başında görünüyor mu, Batarya sayfasındaki ortalama sıcaklıkla aynı mı?","P'ye al: bildirim 'Son sürüş' olarak kalıyor mu? 5 dk'dan uzun bekleyip D'ye al: bildirimler duruyor mu, kalkınca 'Süren sürüş' oluyor mu?","'Rakım … m' görünüyor ve yolda değişiyor mu? '–' ise Ayarlar > İzinler'de konum 'her zaman' mı?"]},
   {id:"harita", t:"Yolculuk haritası ve yükseklik", why:"Yeni yolculuklarda tüketime göre renkli harita ve sürüklenebilir araçlı yükseklik profili çıkmalı.", how:["Bir yolculuktan sonra Yolculuklar'da aç; harita altlığı yüklendi mi, renkler mantıklı mı?","Yükseklik profilinde aracı sürükle: km, yükseklik, eğim ve tüketim değişiyor mu?","İstersen Ayarlar > Telegram > Harita'yı açıp görselin gelip gelmediğine bak."]},
   {id:"sarjsure", t:"Şarjda kalan süre ve %80 önerisi", why:"Şarj sırasında %80/%90/%100'e kalan süreler ve öneri gösterilmeli; tahminler gerçeğe yakın olmalı.", how:["Şarj başında Şarj sayfasındaki kalan süreleri not al.","%80'e gelince gerçek süreyle karşılaştır."]},
   {id:"yedek", t:"Ayar yedeği", why:"Silip kurunca Telegram anahtarı ve adaptör yedekten geri gelmeli.", how:["Ayarlar > Ayar yedeği > Yedeği dosyaya kaydet.","(İstersen) başka bir cihazda ya da silip kurduktan sonra Yedekten geri yükle; Telegram ve adaptör geldi mi?"]},
@@ -4535,7 +4535,7 @@ try{ document.documentElement.dataset.theme=localStorage.getItem("ex30.theme")==
 <dialog id="dlg">
   <div class="settings-heading">
     <h2>Ayarlar</h2>
-    <span>EX30 Reader · <span id="readerVersion" aria-label="Uygulama sürümü">2.234</span></span>
+    <span>EX30 Reader · <span id="readerVersion" aria-label="Uygulama sürümü">2.235</span></span>
   </div>
   <div class="theme-row"><b>Tema</b><div class="seg" role="group" aria-label="Tema">
     <button type="button" data-mode="light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Açık</button>
@@ -5200,7 +5200,7 @@ function tripTick(now, vs){
   if (moving){
     if (!trips.auto){
       const r = pEnded && now - pEnded.t < AUTO_STOP_MS ? pEnded : null; pEnded = null;
-      const i = r ? tripHist.indexOf(r.h) : -1;
+      const i = r ? tripHist.indexOf(r.h) : -1; tnT = 0;   // bildirim hemen "Süren sürüş"e dönsün
       if (r && i>=0){ tripHist.splice(i,1); saveHist(); trips.auto = r.a; log("P'den kısa süre sonra yola devam: aynı yolculuk sürüyor"); }
       else { trips.auto = newAcc("auto"); trips.auto.altStart = trips.auto.altRef = gpsAltitude(now); log("Otomatik yolculuk başladı"); } }
     for (const a of accs()) a.lastMove = now;
@@ -5225,7 +5225,7 @@ function tripTick(now, vs){
 }
 let pEnded = null;   // P ile biten son yolculuk: kısa süre sonra hareket edilirse devam ettirilir
 function endAuto(byP){
-  const a = trips.auto; if (!a) return; energyLast.delete(a); trips.auto = null; pEnded = null;
+  const a = trips.auto; if (!a) return; energyLast.delete(a); trips.auto = null; pEnded = null; tnT = 0;   // bildirim 15 sn beklemeden "Son sürüş" olsun
   if (a.km>0.2 || a.kmCar>0.2) { const endT=Math.max(a.start, a.lastMove||Date.now()), h=summarizeAcc(a, endT); tripHist.push(h); saveHist(); log("Otomatik yolculuk kaydedildi");
     if (byP) pEnded = {a, h, t:Date.now()};
     try{ tgOnTrip(h, a, endT); }catch{} linkPoke(); }
@@ -5403,17 +5403,22 @@ window.ex30PedLat = () => { const m=a=>a.length?Math.round(a.reduce((p,q)=>p+q,0
 // uygulama arka plandayken sayfanın zamanlayıcıları duruyor, OBD/araç verisi akmaya devam ediyor (10.12: bildirim 10 dk eski kaldı)
 // Ortalama batarya sıcaklığı: OBD değeri 2 dk'dan eskiyse (bağlantı koptu) aracın kendi verisi; o da yoksa "–"
 function noteTemp(now){ return vals.avg!=null && fresh(valT.avg,now,120000) ? vals.avg : aaos("EV_BATTERY_AVERAGE_TEMPERATURE"); }
+// Güncel rakım (GPS): tünel/garajda son ölçüm 2 dk gösterilir, sonra "–"
+function noteAlt(now){ return geo.alt!=null && fresh(geo.altT,now,120000) ? geo.alt : null; }
+// Yolculuk bitince (P) bildirim kalkmaz, "Son sürüş" olarak kalır: eskiden P'de siliniyor, D'ye alınca da ilk 50 m gidilene kadar
+// bildirim olmuyordu (01.01). Orta ekranda hep, telefonda yalnızca bu oturumda sürüş görüldüyse ve OBD hâlâ bağlıysa durur.
 let tnT=0, tnOn=false;
 function tripNoteTick(){ const now=Date.now(); if (now-tnT<15000) return; tnT=now;
   let B=null; try{ B = window.AndroidBle || (window.parent!==window && window.parent.AndroidBle) || null; }catch{}
   if (!B || !B.tripNote || MIRROR) return;
   let j=null; try{ j=journalNow(); }catch{}
-  if (!j || !j.live || !(j.km>0.05)){ if (tnOn){ try{ B.tripNote("",""); }catch{} tnOn=false; } return; }
+  const show = !!j && (j.live ? tnOn || j.km>0.05 : !!CARAPI || (tnOn && running));
+  if (!show){ if (tnOn){ try{ B.tripNote("",""); }catch{} tnOn=false; } return; }
   const n=(v,d)=>v==null||!isFinite(v)?"–":(+v).toFixed(d).replace(".",",");
-  const title=`Süren sürüş · ${n(j.km,1)} km · ${j.min!=null?Math.round(j.min)+" dk":"–"}`;
-  const lines=[`Batarya ort. ${n(noteTemp(now),1)} °C · ${n(j.cons,1)} kWh/100 km · ${n(j.avgSpd,0)} km/s`,
+  const title=`${j.live?"Süren":"Son"} sürüş · ${n(j.km,1)} km · ${j.min!=null?Math.round(j.min)+" dk":"–"}`;
+  const lines=[`Batarya ort. ${n(noteTemp(now),1)} °C · Rakım ${n(noteAlt(now),0)} m · ${n(j.cons,1)} kWh/100 km · ${n(j.avgSpd,0)} km/s`,
     `Harcanan ${n(j.out,2)} kWh · rejen ${n(j.reg,2)} kWh · net ${n(j.net,2)} kWh`,
-    (j.eko!=null?`Eko puanı ${j.eko}/100`:"")+(j.altNet!=null?`${j.eko!=null?" · ":""}irtifa ${j.altNet>0?"+":""}${j.altNet} m`:"")].filter(Boolean);
+    (j.eko!=null?`Eko puanı ${j.eko}/100`:"")+(j.altNet!=null?`${j.eko!=null?" · ":""}irtifa farkı ${j.altNet>0?"+":""}${j.altNet} m`:"")].filter(Boolean);
   try{ B.tripNote(title, lines.join("\n")); tnOn=true; }catch{} }
 function sample(fromLoop){
   if (!REPLAY.on) try{ tripNoteTick(); }catch{}
