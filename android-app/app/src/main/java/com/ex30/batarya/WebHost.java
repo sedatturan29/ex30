@@ -120,6 +120,11 @@ final class WebHost {
     private static volatile long bootUntil;
     static volatile boolean connected;
     static boolean bootHold() { return System.currentTimeMillis() < bootUntil; }
+    /** Orta ekran: uygulama elle açılıp OBD'ye bağlandıysa da (onBoot hiç çağrılmadan) hizmet araç açık kaldıkça sürsün.
+     *  Yoksa P'de adaptör kopunca ya da D'de yeniden bağlanma başarısız olunca hizmet duruyor, bildirimler de siliniyordu (01.01). */
+    static void holdInCar(Context c) {
+        if (c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)) bootUntil = Long.MAX_VALUE;
+    }
     static void onBoot(Context c) {
         // Orta ekranda araç açık kaldıkça çalış: OBD olmasa da aracın kendi verileriyle kayıt tutulur.
         // Araç kapanınca sistem uykuya geçer ve hizmet onunla durur.

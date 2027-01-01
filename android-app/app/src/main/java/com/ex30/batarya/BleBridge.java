@@ -154,6 +154,7 @@ public class BleBridge {
     public void keepAlive(final boolean on) {
         main.post(() -> {
             WebHost.connected = on;
+            if (on) WebHost.holdInCar(ctx);
             if (on || !WebHost.bootHold()) WebHost.setKeepAlive(on);
             if (on) {
                 Activity a = act;
